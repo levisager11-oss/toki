@@ -393,6 +393,8 @@ export async function playerScores(userId: string): Promise<PlayerScore[]> {
  * Servers before 20261127090000_daily_and_weekly.sql only send best and new.
  */
 export interface ScoreResult {
+  /** The score is outside the limits the developer set for the list: nothing was saved. */
+  refused?: boolean;
   best: number;
   new: boolean;
   week?: number;

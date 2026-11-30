@@ -21,3 +21,19 @@ export function formatScore(score: number, format: ScoreFormat | undefined, lang
 /** Where a shared score leads. With the player's name, the link preview shows their best score as a picture. */
 export const scoreSharePath = (slug: string, username?: string | null) =>
   `/game/${slug}${username ? `?by=${encodeURIComponent(username)}` : ""}#scores`;
+
+/** Reads a score typed in the form: a number, or for times "m:ss.mmm" / seconds. null: empty; NaN: not a score. */
+export function readScoreInput(text: string, format: "points" | "time"): number | null {
+  const s = text.trim().replace(/[\s'’]/g, "");
+  if (!s) return null;
+  if (format === "time") {
+    const m = /^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(s.replace(",", "."));
+    if (!m) return NaN;
+    const parts = [m[1], m[2], m[3]].filter((x) => x !== undefined).map(Number);
+    const secs = parts.reduce((a, x) => a * 60 + x, 0);
+    return Math.round(secs * 1000);
+  }
+  // Points are whole numbers: "1,000", "1.000" and "1'000" are all a thousand.
+  const n = /^-?\d{1,3}([.,]\d{3})+$/.test(s) ? Number(s.replace(/[.,]/g, "")) : Number(s);
+  return Number.isFinite(n) && Math.abs(n) <= 1e12 ? Math.round(n) : NaN;
+}

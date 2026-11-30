@@ -73,6 +73,7 @@ export function useScoreBridge(frame: RefObject<HTMLIFrameElement>, game: Game |
         submitScore(gameId, score, board).then(
           (r) => {
             if (!r) return void unknown.add(board);
+            if (r.refused) return; // outside the list's limits (set by the developer)
             s.best = r.best;
             s.bar = r.bar ?? r.best;
             s.barDay = utcDay(new Date());

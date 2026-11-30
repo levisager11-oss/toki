@@ -37,7 +37,7 @@ const wait = async (visitor: string, seconds: number, who?: { id: string }) => {
 };
 type Analytics = {
   plays: number; seconds: number; players: number; active_players: number; scores: number; saves: number;
-  open_feedback: number; days: [string, number, number][]; releases: { version: string }[];
+  open_feedback: number; days: [string, number, number, number, number][]; releases: { version: string }[];
 };
 const analytics = (who: Who, days = 7) => rpc<Analytics>(who, "game_analytics", [game.id, days], ["uuid", "integer"]);
 
@@ -112,8 +112,9 @@ describe("game stats page", () => {
     await time(b, v, 100);
     const s = await analytics(dev, 7);
     expect(s.days).toHaveLength(14);
-    expect(s.days.at(-1)?.slice(1)).toEqual([1, 100]);
-    expect(s.days[0].slice(1)).toEqual([0, 0]);
+    // plays, seconds, new players, returning players
+    expect(s.days.at(-1)?.slice(1)).toEqual([1, 100, 1, 0]);
+    expect(s.days[0].slice(1)).toEqual([0, 0, 0, 0]);
     expect({ plays: s.plays, seconds: Number(s.seconds), players: s.players, active: s.active_players }).toEqual({ plays: 1, seconds: 100, players: 1, active: 1 });
   });
 

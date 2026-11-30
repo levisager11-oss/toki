@@ -1,10 +1,13 @@
-/* Toki save support v11. Put this in the game's HTML <head>, before the game's own scripts.
+/* Toki save support v12. Put this in the game's HTML <head>, before the game's own scripts.
    Inside Toki, it keeps a copy of everything the game stores in localStorage, so progress
    survives closing the app (iPhone deletes storage of games shown inside other sites) and
    follows logged-in players to other devices. Outside Toki it does nothing.
    High scores: call toki.score(points) when a round ends (for times: milliseconds).
    toki.score(points, "id") sends it to another of the game's lists instead (ids as set on Toki).
    Achievements: call toki.achievement("id") when the player earns one (ids as set on Toki).
+   Stats: call toki.event("name") at moments the developer wants counted (like "level-3" or
+   "won"); the game's stats page on Toki shows how many players got there. Letters, digits,
+   "_", "-" and "." only, at most 32. Toki counts each once per player and day.
    Multiplayer: call toki.room(code) when the player is in a room others can join with that
    code (toki.room(null) when they leave it), so they can invite their Toki friends.
    toki.onHost(fn): Toki calls fn when the player invites friends before a room is open; open a
@@ -44,6 +47,9 @@
   };
   window.toki.achievement = function (id) {
     if (inToki && (typeof id === "string" || typeof id === "number") && String(id)) top.postMessage({ toki: 1, type: "achievement", data: String(id).slice(0, 32) }, origin);
+  };
+  window.toki.event = function (name) {
+    if (inToki && (typeof name === "string" || typeof name === "number") && String(name)) top.postMessage({ toki: 1, type: "event", data: String(name).slice(0, 32) }, origin);
   };
   window.toki.room = function (code) {
     if (inToki) top.postMessage({ toki: 1, type: "room", data: code == null || code === "" ? null : String(code) }, origin);

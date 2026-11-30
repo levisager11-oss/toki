@@ -2,6 +2,7 @@ import { TokiBadge } from "../components/TokiBadge";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { DevBadges } from "../components/DevBadges";
 import { useI18n } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
 import { compact, likes, myGameStats, plays } from "../lib/games";
@@ -111,6 +112,7 @@ export function MyGames() {
       )}
       {/* Only the developer's own games, also for admins: the others are their developers' to update. */}
       <DevUpdates games={list.filter((g) => g.created_by === profile.id)} />
+      <DevBadges userId={profile.id} own />
       <TokiBadge games={list.filter((g) => g.created_by === profile.id)} />
       {list.length > 0 && <MultiplayerSetup id="toki-features" open={location.hash === "#toki-features"} />}
       {hosting?.enabled && <UploadKeys />}

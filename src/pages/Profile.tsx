@@ -19,6 +19,7 @@ import { ReportButton } from "../components/ReportButton";
 import { formatDuration } from "../lib/analytics";
 import { currentStreak, playerStreak, utcDay, type Streak } from "../lib/daily";
 import { playerAchievements, type Badge } from "../lib/achievements";
+import { DevBadges } from "../components/DevBadges";
 import { BadgeRow } from "../components/Achievements";
 import { boardLabel } from "../lib/boardRules";
 import { useCatalog, useLook, tradingOpen, useCollection } from "../lib/cosmetics";
@@ -278,6 +279,8 @@ export function Profile() {
           <GameGrid games={made} />
         </section>
       )}
+
+      {made.length > 0 && <DevBadges userId={p.id} />}
 
       {recent.length > 0 && (
         <section>
