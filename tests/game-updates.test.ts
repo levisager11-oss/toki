@@ -47,7 +47,7 @@ describe("updates for developers' games", () => {
 
 describe("all the updates a game is missing, at once", () => {
   it("go into one run, each feature once", () => {
-    expect(updateFeatures(GAME_UPDATES).sort()).toEqual(["achievements", "boards", "multiplayer"]);
+    expect(updateFeatures(GAME_UPDATES).sort()).toEqual(["achievements", "boards", "events", "multiplayer"]);
     expect(updateFeatures([host, gameUpdate("name")!])).toEqual(["multiplayer"]);
   });
 
@@ -82,7 +82,7 @@ describe("all the updates a game is missing, at once", () => {
   });
 
   it("all count as added by that one run", () => {
-    const run = [job({ features: ["multiplayer", "achievements", "boards"], pr_url: "https://github.com/dev/game/pull/9", pr_state: "merged" })];
+    const run = [job({ features: ["multiplayer", "achievements", "boards", "events"], created_at: "2026-12-01T10:00:00Z", pr_url: "https://github.com/dev/game/pull/9", pr_state: "merged" })];
     for (const u of GAME_UPDATES) expect(isDone(updateState(u, { id: "g1" }, run))).toBe(true);
   });
 });

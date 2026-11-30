@@ -8,7 +8,8 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { markPlayed, visitorId } from "../lib/local";
 import { findGame, plays, recordPlay } from "../lib/games";
 import { dailyChanged } from "../lib/daily";
-import { usePlaytime } from "../lib/analytics";
+import { useGameEvents, usePlaytime } from "../lib/analytics";
+import { cameFrom, playSource } from "../lib/sources";
 import { useGames } from "../lib/useGames";
 import { browserStorage, useSaveBridge } from "../lib/saves";
 import { listenForPickup, needsPickup, readList } from "../lib/movedSaves";
@@ -127,12 +128,18 @@ export function GamePage() {
 
   useEffect(() => {
     if (!gameId) return;
+    // What led here, for the game's stats (src/lib/sources.ts): read now, before the layout notes this page.
+    const source = playSource({
+      from: cameFrom(window.location.pathname), referrer: document.referrer, origin: window.location.origin,
+      invited: /[?&](room|party)=/.test(window.location.search),
+    });
     // A play of Today's game counts for the streak: the home page's card asks again.
-    const id = setTimeout(() => recordPlay(gameId, visitorId()).then(() => dailyChanged(gameId), () => {}), PLAY_AFTER_MS);
+    const id = setTimeout(() => recordPlay(gameId, visitorId(), source).then(() => dailyChanged(gameId), () => {}), PLAY_AFTER_MS);
     return () => clearTimeout(id);
   }, [gameId]);
 
   usePlaytime(gameId, session?.access_token);
+  useGameEvents(gameFrame, gameId, game?.play_url);
 
   useEffect(() => {
     if (game) markPlayed(game.slug);

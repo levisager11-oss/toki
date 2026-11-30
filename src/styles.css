@@ -1723,3 +1723,29 @@ main.content:focus { outline: none; }
   .profile-card > .avatar { grid-row: 1; }
   .more-list { right: auto; left: 0; }
 }
+
+/* The stats page: moments, sources, achievements, high-score lists */
+.count-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--surface); }
+.count-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.count-list li:last-child { border-bottom: 0; }
+.count-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.count-value { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count-bar { grid-column: 1 / -1; height: 6px; background: var(--line); }
+.count-bar i { display: block; height: 100%; background: var(--accent); }
+.board-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.board-stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.board-controls { border: 1px solid var(--line); border-top: 0; padding: 10px 14px; background: var(--surface); }
+.board-controls .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.board-controls input { width: 9em; max-width: 100%; }
+
+/* Developer badges (profile, My games) */
+.dev-badges ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.dev-badges li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.dev-badges li.locked { opacity: .6; }
+.dev-badges li.tier-bronze { border-color: #b0703a; }
+.dev-badges li.tier-silver { border-color: #9aa3ad; }
+.dev-badges li.tier-gold { border-color: #d4a82a; box-shadow: 2px 2px 0 #d4a82a; }
+.dev-badge-icon { font-size: 26px; line-height: 1; }
+.dev-badge-text { display: flex; flex-direction: column; min-width: 0; }
+.dev-badge-text .sub { overflow-wrap: anywhere; }
+.top-list .top-game .cover { width: 48px; height: 36px; flex: none; object-fit: cover; aspect-ratio: auto; }

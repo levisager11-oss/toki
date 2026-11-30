@@ -47,6 +47,13 @@ window.toki?.score(points, "hard");`,
     code: `// When the player earns one, with its id as on Toki:
 window.toki?.achievement("first-win");`,
   },
+  events: {
+    lang: "js",
+    code: `// At the moments you want counted on your stats page:
+window.toki?.event("tutorial-done");
+window.toki?.event("level-3");
+window.toki?.event("won");`,
+  },
   rooms: {
     lang: "js",
     code: `// The player opened or joined a room:

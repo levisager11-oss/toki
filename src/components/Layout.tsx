@@ -21,6 +21,7 @@ import { keepPush } from "../lib/push";
 import { LEVEL_UP, refreshProgress, useMyProgress } from "../lib/cosmetics";
 import { levelProgress } from "../lib/progress";
 import { LevelBadge, TokenCoin, Tokens } from "./Looks";
+import { notePath } from "../lib/sources";
 
 // The admin pages, all reached through "Admin" in the sidebar.
 const ADMIN_PAGE = /^\/(admin|applications|invites|reports)(\/|$)/;
@@ -81,6 +82,8 @@ export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const navType = useNavigationType();
+  // Which page led to a game, for its stats (src/lib/sources.ts).
+  useEffect(() => notePath(location.pathname + location.search), [location.pathname, location.search]);
   const searchRef = useRef<HTMLInputElement>(null);
   const tabbarRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
