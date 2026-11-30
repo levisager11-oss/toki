@@ -6,6 +6,8 @@ import { useTitle } from "../lib/useTitle";
 import { saveIdeaBanner, useIdeaBanner } from "../lib/ideas";
 import { dailySchedule, setDailyGame, utcDay, type DailyPlan } from "../lib/daily";
 import { useGames } from "../lib/useGames";
+import { KOFI_URL, saveSupportUrl, useSupportUrl } from "../lib/support";
+import { termsApply } from "../lib/terms";
 
 // The admin pages, in one place, so the sidebar needs only one link for them.
 const PAGES = [
@@ -48,6 +50,7 @@ export function Admin() {
         ))}
       </ul>
       <IdeaBannerSwitch />
+      <SupportSetting />
       <DailyPicker />
     </section>
   );
@@ -80,6 +83,46 @@ function IdeaBannerSwitch() {
         </span>
       </label>
       {err && <p className="error" role="alert">{t("error")}</p>}
+    </div>
+  );
+}
+
+/** Toki's Ko-fi page. While it is empty, Toki asks for no support and the privacy policy says nothing about Ko-fi. */
+function SupportSetting() {
+  const { t } = useI18n();
+  const saved = useSupportUrl();
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<"" | "saved" | "bad" | "error">("");
+  useEffect(() => {
+    if (saved !== undefined) setValue(saved ?? "");
+  }, [saved]);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = value.trim();
+    if (v && !KOFI_URL.test(v)) return setMsg("bad");
+    setBusy(true);
+    setMsg("");
+    try {
+      await saveSupportUrl(v);
+      setMsg("saved");
+    } catch {
+      setMsg("error");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="admin-setting">
+      <h2>{t("support.admin.title")}</h2>
+      <p className="sub">{t(termsApply("support") ? "support.admin.help" : "support.admin.waiting")}</p>
+      <form className="form" onSubmit={save}>
+        <label htmlFor="support-url">{t("support.admin.url")}</label>
+        <input id="support-url" type="url" inputMode="url" placeholder="https://ko-fi.com/…" value={value} disabled={saved === undefined} onChange={(e) => setValue(e.target.value)} />
+        <button type="submit" className="btn" disabled={busy || saved === undefined || value.trim() === (saved ?? "")}>{t("support.admin.save")}</button>
+      </form>
+      {msg === "saved" && <p className="sub" role="status">{t("support.admin.saved")}</p>}
+      {msg === "bad" && <p className="error" role="alert">{t("support.admin.bad")}</p>}
+      {msg === "error" && <p className="error" role="alert">{t("error")}</p>}
     </div>
   );
 }

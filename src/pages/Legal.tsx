@@ -7,7 +7,10 @@ import { CONTACT_EMAIL } from "../lib/site";
 import { CAPTCHA_ON } from "../lib/captcha";
 import { KEEP_PREVIOUS_DAYS } from "../lib/hostingRules";
 import { aiServiceName, ANTHROPIC_HOST, IMPRINT_DATE, LEGAL_DATE, loadPolicyFacts, policyDate, type PolicyFacts } from "../lib/policy";
-import { comingTerms, termsApply, termsDate } from "../lib/terms";
+import { comingTerms, termsApply, termsDate, TERMS_CHANGES } from "../lib/terms";
+
+/** The day Toki may start asking for support (the terms about it apply). */
+const SUPPORT_DATE = TERMS_CHANGES.find((c) => c.id === "support")!.date;
 
 // The terms of service, the privacy policy and the legal notice. Their texts are in
 // src/lib/texts/legal*.ts: "## " starts a section, lines starting with "- " become a list,
@@ -49,7 +52,7 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
   // undefined: still loading. null: couldn't be loaded.
   const [facts, setFacts] = useState<PolicyFacts | null | undefined>(undefined);
   useEffect(() => {
-    if (page !== "privacy") return;
+    if (page === "terms") return;
     let alive = true;
     void loadPolicyFacts().then((f) => alive && setFacts(f));
     return () => {
@@ -62,6 +65,7 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
   const services = hosts.map((host) => aiServiceName(host) ?? t("legal.privacy.ai.host", { host }));
   const service = listOf(services, lang);
   const ai = !facts ? t("legal.privacy.ai.loading") : hosts.length ? t("legal.privacy.ai.on", { service }) : t("legal.privacy.ai.off");
+  const supporting = !!facts?.support && termsApply("support");
   const vars = {
     email: CONTACT_EMAIL,
     ai,
@@ -73,19 +77,25 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
     check_cookie: CAPTCHA_ON ? t("legal.privacy.check.cookie") : "",
     old_days: KEEP_PREVIOUS_DAYS,
     ai_line: services.map((s) => t("legal.privacy.ai.line", { service: s }) + "\n").join(""),
+    // Ko-fi only while Toki asks for support there (a Ko-fi page is set and the terms apply).
+    kofi_line: supporting ? t("legal.privacy.kofi.line") + "\n" : "",
+    money: t(supporting ? "legal.imprint.money.support" : "legal.imprint.money.none"),
     // The terms: each announced change applies from its day by itself (src/lib/terms.ts).
     reports: t(termsApply("reports") ? "legal.terms.reports.next" : "legal.terms.reports.now"),
     tokens: termsApply("tokens") ? t("legal.terms.tokens") : "",
+    support: termsApply("support") ? t("legal.terms.support") : "",
   };
   const fmt = (d: string) => new Intl.DateTimeFormat(lang === "de" ? "de-CH" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00"));
-  const date = fmt(page === "privacy" ? policyDate(facts ?? null) : page === "terms" ? termsDate() ?? LEGAL_DATE : IMPRINT_DATE);
+  // Asking for support moves the privacy policy's and the legal notice's date to when it started.
+  const since = (d: string) => (supporting && SUPPORT_DATE > d ? SUPPORT_DATE : d);
+  const date = fmt(page === "privacy" ? since(policyDate(facts ?? null)) : page === "terms" ? termsDate() ?? LEGAL_DATE : since(IMPRINT_DATE));
   return (
     <article className="legal">
       <h1 className="h">{title}</h1>
       <p className="lead">{t(`legal.${page}.lead`)}</p>
       <p className="hint">{t("legal.updated", { date })}</p>
       {page === "terms" && comingTerms().map((c) => (
-        <p key={c.id} className="check">{inline(t(c.id === "reports" ? "legal.terms.coming" : "legal.terms.coming.tokens", { date: fmt(c.date) }))}</p>
+        <p key={c.id} className="check">{inline(t(c.id === "reports" ? "legal.terms.coming" : `legal.terms.coming.${c.id}`, { date: fmt(c.date) }))}</p>
       ))}
       <Body text={t(`legal.${page}.body`, vars)} />
       <p className="legal-more">

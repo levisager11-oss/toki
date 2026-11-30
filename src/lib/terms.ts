@@ -5,7 +5,7 @@
 
 export interface TermsChange {
   /** what changes, for the code that waits for it */
-  id: "reports" | "tokens";
+  id: "reports" | "tokens" | "support";
   /** the day it was announced in Toki's updates */
   announced: string;
   /** the day it applies (Swiss time, from midnight), as "YYYY-MM-DD" */
@@ -18,6 +18,8 @@ export const TERMS_CHANGES: TermsChange[] = [
   { id: "reports", announced: "2026-11-13", date: "2026-11-28" },
   // Toki Tokens and cosmetics: no money value, trading only between friends on Toki (Toki 1.25).
   { id: "tokens", announced: "2026-11-20", date: "2026-12-05" },
+  // Supporting Toki on Ko-fi, and the Supporter look as thanks (src/lib/support.ts).
+  { id: "support", announced: "2026-11-30", date: "2026-12-15" },
 ];
 
 /** Midnight in Switzerland (UTC+1 in winter) is 23:00 UTC the day before. */
