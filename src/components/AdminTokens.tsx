@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { adminAdjustTokens, adminProgress, adminTakeCosmetic, cosmeticName, refreshLook, useCatalog, type TokenChange } from "../lib/cosmetics";
+import { adminAdjustTokens, adminProgress, adminSetSupporter, adminTakeCosmetic, cosmeticName, refreshLook, useCatalog, type TokenChange } from "../lib/cosmetics";
 import { useI18n } from "../lib/i18n";
 import { ago } from "../lib/feedback";
 import { Tokens } from "./Looks";
@@ -50,6 +50,20 @@ export function AdminTokens({ userId, owned, onChange }: { userId: string; owned
         <input id="adm-tok" type="number" step={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-50" />
         <button type="submit" className="btn" disabled={busy || !amount}>{t("shop.admin.adjust")}</button>
       </form>
+      {owned && catalog && (() => {
+        const ids = [...catalog.values()].filter((c) => c.supporter && c.active).map((c) => c.id);
+        if (!ids.length) return null;
+        const on = ids.some((id) => owned.has(id));
+        return (
+          <label className="check">
+            <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void run(() => adminSetSupporter(userId, e.target.checked))} />
+            <span>
+              {t("support.admin.give")}
+              <span className="sub">{t("support.admin.giveHelp")}</span>
+            </span>
+          </label>
+        );
+      })()}
       {owned && owned.size > 0 && catalog && (
         <form className="row-form" onSubmit={(e) => { e.preventDefault(); if (take) void run(() => adminTakeCosmetic(userId, take)).then(() => setTake("")); }}>
           <label htmlFor="adm-take" className="sr-only">{t("shop.admin.take")}</label>

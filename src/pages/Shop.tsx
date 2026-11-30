@@ -166,7 +166,7 @@ export function Shop() {
                     )}
                   </span>
                 )}
-                {admin && !c.game_id && <AdminPrice c={c} />}
+                {admin && !c.game_id && !c.supporter && <AdminPrice c={c} />}
               </CosmeticTile>
             );
           })}

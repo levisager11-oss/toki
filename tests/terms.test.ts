@@ -40,7 +40,7 @@ describe("the rules for Toki Tokens", () => {
     expect(termsDate(new Date("2026-11-20T12:00:00Z"))).toBeNull();
     expect(termsDate(new Date("2026-11-30T12:00:00Z"))).toBe("2026-11-28");
     expect(termsDate(new Date("2026-12-05T12:00:00Z"))).toBe("2026-12-05");
-    expect(comingTerms(new Date("2026-11-30T12:00:00Z")).map((c) => c.id)).toEqual(["tokens"]);
+    expect(comingTerms(new Date("2026-11-30T12:00:00Z")).map((c) => c.id)).toEqual(["tokens", "support"]);
   });
 
   it("every change comes at least 14 days after it was announced", () => {
@@ -52,7 +52,7 @@ describe("the rules for Toki Tokens", () => {
 
   it("are in both languages, as their own section", () => {
     for (const t of [legalEn, legalDe] as Record<string, string>[]) {
-      expect(t["legal.terms.body"]).toContain("{tokens}\n\n## ");
+      expect(t["legal.terms.body"]).toContain("{tokens}{support}\n\n## ");
       expect(t["legal.terms.tokens"]).toMatch(/^\n\n## /);
       expect(t["legal.terms.coming.tokens"]).toContain("{date}");
       expect(t["legal.terms.coming.tokens"]).toContain("(/updates)");
@@ -62,5 +62,25 @@ describe("the rules for Toki Tokens", () => {
   it("trading waits for them in the database too", () => {
     const sql = readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", "20261212090000_toki_tokens.sql"), "utf8");
     expect(sql).toContain("'2026-12-05 00:00:00+01'");
+  });
+});
+
+describe("the rules for supporting Toki", () => {
+  it("apply from 15 December, by themselves", () => {
+    expect(termsApply("support", new Date("2026-12-14T22:59:59Z"))).toBe(false);
+    expect(termsApply("support", new Date("2026-12-14T23:00:00Z"))).toBe(true);
+    expect(termsDate(new Date("2026-12-15T12:00:00Z"))).toBe("2026-12-15");
+  });
+
+  it("are in both languages, as their own section, and say the Supporter look can't be traded", () => {
+    for (const t of [legalEn, legalDe] as Record<string, string>[]) {
+      expect(t["legal.terms.support"]).toMatch(/^\n\n## /);
+      expect(t["legal.terms.support"]).toMatch(/Ko-fi/);
+      expect(t["legal.terms.support"]).toMatch(/traded|getauscht/);
+      expect(t["legal.terms.coming.support"]).toContain("{date}");
+      expect(t["legal.terms.coming.support"]).toContain("(/updates)");
+      expect(t["legal.privacy.body"]).toContain("{kofi_line}");
+      expect(t["legal.imprint.body"]).toContain("{money}");
+    }
   });
 });

@@ -10,6 +10,7 @@ import { BellIcon, BubbleIcon, HeartTabIcon, HomeIcon, KeyIcon, ListIcon, LogoMa
 import { useBadges } from "../lib/useBadges";
 import { setTitleCount } from "../lib/useTitle";
 import { useNewUpdate } from "../lib/whatsNew";
+import { useSupport } from "../lib/support";
 import { Avatar } from "./Avatar";
 import { useAiStatus } from "../lib/assist";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -69,6 +70,8 @@ export function Layout() {
   const { profile, signOut } = useAuth();
   const badges = useBadges();
   const newUpdate = useNewUpdate();
+  // "Support Toki" only once a Ko-fi page is set and the terms about it apply.
+  const support = useSupport();
   const offline = useOffline();
   const unread = profile ? badges.notifications + badges.chats : 0;
   useEffect(() => setTitleCount(unread), [unread]);
@@ -255,6 +258,7 @@ export function Layout() {
             </div>
             <NavLink to="/updates">{t("rel.whatsNew")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</NavLink>
             <NavLink to="/feedback" end>{t("nav.feedback")}</NavLink>
+            {support && <NavLink to="/support">{t("support.nav")}</NavLink>}
             {profile && !canCreate(profile) && <NavLink to="/ideas">{t("idea.mine")}</NavLink>}
           </nav>
           {profile && lv && (
@@ -322,6 +326,7 @@ export function Layout() {
           <footer className="foot mobile-only">
             <Link to="/updates">{t("nav.updates")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</Link>
             <Link to="/feedback">{t("nav.tokiFeedback")}</Link>
+            {support && <Link to="/support">{t("support.nav")}</Link>}
             {profile && <Link to="/ideas">{t(canCreate(profile) ? "idea.title" : "idea.mine")}</Link>}
             <Link to="/terms">{t("nav.terms")}</Link>
             <Link to="/privacy">{t("nav.privacy")}</Link>

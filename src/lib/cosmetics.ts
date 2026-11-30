@@ -45,6 +45,8 @@ export interface Cosmetic {
   achievement: string | null;
   position: number;
   active: boolean;
+  /** the Supporter look: given by an admin to players who support Toki, never sold or traded */
+  supporter?: boolean;
   /** a uuid made from the id, to report a game's cosmetic */
   ref?: string;
 }
@@ -304,6 +306,8 @@ export const adminSetCosmetic = (id: string, price: number | null, active: boole
   rpc<void>("admin_set_cosmetic", { p_id: id, p_price: price, p_active: active });
 export const adminAdjustTokens = (userId: string, amount: number) => rpc<number>("admin_adjust_tokens", { p_user: userId, p_amount: amount });
 export const adminTakeCosmetic = (userId: string, id: string) => rpc<void>("admin_take_cosmetic", { p_user: userId, p_id: id });
+/** Gives a player the Supporter look, or takes it away. Resolves to whether they have it. */
+export const adminSetSupporter = (userId: string, on: boolean) => rpc<boolean>("admin_set_supporter", { p_user: userId, p_on: on });
 export const adminProgress = (userId: string) => rpc<{ tokens: number; log: TokenChange[] } | null>("admin_progress", { p_user: userId });
 
 // ---------- a game's own cosmetics ----------

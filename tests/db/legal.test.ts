@@ -289,7 +289,7 @@ describe("what the privacy policy says about AI", () => {
 
   it("gives away nothing else", async () => {
     await expect(t.as(null, "select * from ai_settings")).rejects.toThrow(/permission denied/);
-    expect(Object.keys(await facts()).sort()).toEqual(["ai_hosts", "changed_at", "games_hosted"]);
+    expect(Object.keys(await facts()).sort()).toEqual(["ai_hosts", "changed_at", "games_hosted", "support"]);
   });
 
   it("moves its date when a deletion time changes", async () => {
