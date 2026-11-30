@@ -38,7 +38,7 @@ export const GAME_UPDATES: GameUpdate[] = [
   {
     topic: "events",
     feature: "events",
-    since: "2026-11-30T18:00:00Z",
+    since: "2026-11-30T14:40:00Z",
     // Every game has moments worth counting.
     applies: () => true,
     add: 'step 7: `toki.event("name")` where the code knows a level is reached, a round won or lost, or the game ends.',
