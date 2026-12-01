@@ -143,7 +143,7 @@ export function GamePage() {
     return () => clearTimeout(id);
   }, [gameId]);
 
-  usePlaytime(gameId, session?.access_token);
+  usePlaytime(gameId, session?.access_token, gameFrame);
   useGameEvents(gameFrame, gameId, game?.play_url, !!gameId && playCounted === gameId);
 
   useEffect(() => {
