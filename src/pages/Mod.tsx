@@ -8,11 +8,14 @@ import { termsApply, TERMS_CHANGES } from "../lib/terms";
 import { Avatar } from "../components/Avatar";
 import { Cover } from "../components/Cover";
 import { ReportsPanel } from "./Reports";
+import { useFeedLine } from "../components/FeedLine";
+import { Stars } from "../components/Looks";
+import { formatDuration } from "../lib/analytics";
 import {
   answerAppeal, CONTENT_TAGS, HIDE_REASONS, hideGame, LATER_HIDE, LATER_KINDS, lasts, lift, MIN_AGES, MOD_CHANGED, modAppeals, modChanged,
-  modErrorKey, modGame, modGames, modLog, modPlayer, modPlayers, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
+  modErrorKey, modGame, modGames, modLog, modPlayer, modPlayerDetails, modPlayers, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
   PLAYER_SORTS, SANCTION_REASONS, setModerator, setRating, setReview, setWord, showGame, useModCounts, useStanding,
-  type HideReason, type ListedPlayer, type ModAction, type ModGame, type ModPlayer, type PlayerSort, type ModSettings, type SanctionKind, type Sanctioned,
+  type HideReason, type ListedPlayer, type ModAction, type ModGame, type ModPlayer, type ModPlayerDetails, type Person, type PlayerSort, type ModSettings, type SanctionKind, type Sanctioned,
 } from "../lib/moderation";
 
 const TABS = ["reports", "games", "appeals", "players", "banned", "log", "settings"] as const;
@@ -527,11 +530,111 @@ function PlayerCard({ id }: { id: string }) {
           </ul>
         </>
       )}
+      <PlayerDetails id={p.id} />
       <h3>{t("mod.players.history")}</h3>
       {p.actions.length === 0 ? <p className="msg">{t("mod.log.none")}</p> : (
         <ul className="mod-log">{p.actions.map((a) => <li key={a.id}><ActionLine a={a} withUser={false} /></li>)}</ul>
       )}
     </div>
+  );
+}
+
+/** A link to another player's card on /mod. */
+const PersonLink = ({ person }: { person: Person }) => (
+  <Link to={`/mod?tab=players&u=${person.id}`} className="person"><Avatar person={person} size={24} /><b>@{person.username}</b></Link>
+);
+
+/** Where a post is, as a link: a review on its game's page, else the feedback post or idea. */
+const postLink = (x: ModPlayerDetails["posts"][number]) =>
+  x.kind === "review" ? `/game/${x.link}#reviews` : x.kind.startsWith("feedback") ? `/feedback/${x.link}` : `/ideas/${x.link}`;
+
+/** Friends, blocks, activity and public posts of a player (never private chats or private bug reports). */
+function PlayerDetails({ id }: { id: string }) {
+  const { t, lang } = useI18n();
+  const reload = useReload();
+  const line = useFeedLine();
+  const [d, setD] = useState<ModPlayerDetails | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    modPlayerDetails(id).then((x) => alive && setD(x), () => alive && setD(null));
+    return () => {
+      alive = false;
+    };
+  }, [id, reload]);
+  if (d === undefined) return <p className="msg">{t("loading")}</p>;
+  if (d === null) return <p className="msg">{t("error")}</p>;
+
+  return (
+    <>
+      <h3>{t("mod.details.activity")}</h3>
+      <dl className="stat-strip mod-stats">
+        <div><dt>{t("mod.details.level")}</dt><dd>{d.level} <small>{d.xp.toLocaleString(lang)} XP</small></dd></div>
+        <div><dt>{t("mod.details.tokens")}</dt><dd>{d.tokens.toLocaleString(lang)}</dd></div>
+        <div><dt>{t("mod.details.playtime")}</dt><dd>{formatDuration(d.play_seconds, lang)}</dd></div>
+        <div><dt>{t("mod.details.gamesPlayed")}</dt><dd>{d.games_played}</dd></div>
+        <div><dt>{t("mod.details.online")}</dt><dd>{d.last_seen ? ago(d.last_seen, lang) : <small>{t("mod.details.onlineLong")}</small>}</dd></div>
+      </dl>
+      {d.top_games.length > 0 && (
+        <p className="sub">
+          {t("mod.details.mostPlayed")}{" "}
+          {d.top_games.map((g, n) => (
+            <span key={g.slug}>{n > 0 && " · "}<Link to={`/game/${g.slug}`}>{g.title}</Link> ({formatDuration(g.seconds, lang)})</span>
+          ))}
+        </p>
+      )}
+
+      <h4>{t("mod.details.posts")}</h4>
+      {d.posts.length === 0 ? <p className="msg">{t("mod.details.noPosts")}</p> : (
+        <ul className="mod-posts">
+          {d.posts.map((x) => (
+            <li key={`${x.kind}-${x.id}`}>
+              <p className="sub">
+                <span className="kd">{t(`mod.details.kind.${x.kind}` as Key)}</span>{" "}
+                <Link to={postLink(x)}>{x.title ?? x.game}</Link>
+                {x.title && x.game && <> · {x.game}</>}
+                {x.stars != null && <> <Stars value={x.stars} /></>}
+                {x.hidden && <> <span className="st st-planned">{t("mod.details.hidden")}</span></>}
+                {" · "}<time dateTime={x.at}>{ago(x.at, lang)}</time>
+              </p>
+              {x.text && <p className="mod-post-text">{x.text}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h4>{t("mod.details.friends", { n: d.friend_count })}</h4>
+      {d.friends.length === 0 ? <p className="msg">{t("mod.details.noFriends")}</p> : (
+        <ul className="mod-people-list">
+          {d.friends.map((f) => (
+            <li key={f.id}><PersonLink person={f} /> <span className="sub">{t("mod.details.since", { when: ago(f.since, lang) })}</span></li>
+          ))}
+          {d.friend_count > d.friends.length && <li className="sub">{t("mod.details.andMore", { n: d.friend_count - d.friends.length })}</li>}
+        </ul>
+      )}
+
+      <h4>{t("mod.details.blocks")}</h4>
+      <p className={d.blocked_by > 0 ? "mod-blocked-by" : "sub"}>{d.blocked_by > 0 ? t("mod.details.blockedBy", { n: d.blocked_by }) : t("mod.details.blockedByNone")}</p>
+      {d.blocks.length === 0 ? <p className="sub">{t("mod.details.noBlocks")}</p> : (
+        <>
+          <p className="sub">{t("mod.details.theyBlocked", { n: d.block_count })}</p>
+          <ul className="mod-people-list">
+            {d.blocks.map((b) => (
+              <li key={b.id}><PersonLink person={b} /> <span className="sub">{ago(b.at, lang)}</span></li>
+            ))}
+            {d.block_count > d.blocks.length && <li className="sub">{t("mod.details.andMore", { n: d.block_count - d.blocks.length })}</li>}
+          </ul>
+        </>
+      )}
+
+      <h4>{t("mod.details.lately")}</h4>
+      {!d.share_activity ? <p className="msg">{t("mod.details.notShared")}</p> : d.activity.length === 0 ? <p className="msg">{t("mod.details.nothingLately")}</p> : (
+        <ul className="mod-lately">
+          {d.activity.map((i, n) => (
+            <li key={`${i.kind}-${i.at}-${n}`}><b>@{i.username}</b> {line(i)} <time className="sub" dateTime={i.at}>· {ago(i.at, lang)}</time></li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

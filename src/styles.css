@@ -1797,6 +1797,19 @@ main.content:focus { outline: none; }
 .mod-now li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; padding: 4px 8px; border-left: 3px solid var(--line); }
 .mod-now li.on { border-left-color: var(--danger); background: var(--bg); }
 .mod-now .btn { margin-left: auto; }
+.mod-card h4 { margin: 6px 0 0; font-size: 15px; }
+.mod-card > p { margin: 0; }
+.mod-stats > div { flex-basis: 110px; }
+.mod-stats dd { font-size: 16px; }
+.mod-posts, .mod-lately { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+.mod-posts li { padding: 8px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.mod-posts li:last-child, .mod-lately li:last-child { border-bottom: 0; }
+.mod-posts .sub { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.mod-post-text { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mod-lately li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.mod-people-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.mod-people-list li { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.mod-blocked-by { margin: 0; color: var(--danger); font-weight: 600; }
 .mod-log { list-style: none; padding: 0; margin: 0; }
 .mod-log li { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .mod-action p { margin: 0; }

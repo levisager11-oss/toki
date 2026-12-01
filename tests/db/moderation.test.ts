@@ -342,6 +342,67 @@ describe("the list of all players", () => {
   });
 });
 
+describe("a player's friends, blocks, activity and posts", () => {
+  type Details = {
+    friend_count: number; friends: { id: string }[]; blocked_by: number; block_count: number; blocks: { id: string }[];
+    level: number; tokens: number; play_seconds: number; games_played: number; top_games: { slug: string; seconds: number }[];
+    last_seen: string | null; share_activity: boolean; activity: { kind: string; game_slug: string | null }[];
+    posts: { kind: string; link: string; title: string | null; text: string; hidden: boolean }[];
+  };
+  const details = (who: Who, user: string) => rpc<Details | null>(who, "mod_player_details", [user], ["uuid"]);
+
+  it("shows moderators friends, blocks, activity and public posts, never private ones", async () => {
+    const p = await t.user();
+    const friend = await t.user();
+    const blocked = await t.user();
+    const blocker = await t.user();
+    const dev = await t.user("creator");
+    const game = await t.game(dev);
+    await expect(details(friend, p.id)).rejects.toThrow(/not_allowed/);
+    expect(await details(admin, crypto.randomUUID())).toBeNull();
+
+    await t.admin("insert into friends (user_id, friend_id) values ($1, $2), ($2, $1)", [p.id, friend.id]);
+    await t.admin("insert into blocks (blocker_id, blocked_id) values ($1, $2), ($3, $1)", [p.id, blocked.id, blocker.id]);
+    await t.admin("insert into player_progress (user_id, xp, level, tokens) values ($1, 500, 4, 70) on conflict (user_id) do update set xp = 500, level = 4, tokens = 70", [p.id]);
+    await t.admin("insert into playtime (user_id, game_id, seconds) values ($1, $2, 3600)", [p.id, game.id]);
+    await t.admin("insert into presence (user_id) values ($1) on conflict (user_id) do update set last_seen = now()", [p.id]);
+    await t.admin("insert into activity (user_id, kind, key, game_id, data) values ($1, 'best', 'best:x', $2, '{\"score\": 9}')", [p.id, game.id]);
+    await t.admin("insert into game_reviews (game_id, user_id, stars, body) values ($1, $2, 4, 'Fun')", [game.id, p.id]);
+    const [pub] = await t.admin<{ id: string }>("insert into feedback_posts (game_id, author_id, kind, title) values ($1, $2, 'idea', 'Public idea') returning id", [game.id, p.id]);
+    const [priv] = await t.admin<{ id: string }>("insert into feedback_posts (game_id, author_id, kind, title, private) values ($1, $2, 'bug', 'Secret bug', true) returning id", [game.id, p.id]);
+    await t.admin("insert into feedback_replies (post_id, author_id, body) values ($1, $3, 'on public'), ($2, $3, 'on private')", [pub.id, priv.id, p.id]);
+    const [idea] = await t.admin<{ id: string }>("insert into game_ideas (author_id, title) values ($1, 'A racing game') returning id", [p.id]);
+    await t.admin("insert into game_idea_replies (idea_id, author_id, body) values ($1, $2, 'yes')", [idea.id, p.id]);
+
+    const d = (await details(admin, p.id))!;
+    expect(d.friend_count).toBe(1);
+    expect(d.friends.map((x) => x.id)).toEqual([friend.id]);
+    expect(d.blocked_by).toBe(1);
+    expect(d.block_count).toBe(1);
+    expect(d.blocks.map((x) => x.id)).toEqual([blocked.id]);
+    expect(d).toMatchObject({ level: 4, tokens: 70, play_seconds: 3600, games_played: 1, share_activity: true });
+    expect(d.top_games).toEqual([{ slug: game.slug, title: game.slug, seconds: 3600 }]);
+    expect(d.last_seen).toBeTruthy();
+    expect(d.activity).toContainEqual(expect.objectContaining({ kind: "best", game_slug: game.slug }));
+    expect(d.posts.map((x) => x.kind).sort()).toEqual(["feedback", "feedback_reply", "idea", "idea_reply", "review"]);
+    expect(JSON.stringify(d.posts)).not.toMatch(/Secret bug|on private/);
+    expect(d.posts.find((x) => x.kind === "feedback_reply")?.link).toBe(pub.id);
+    expect(d.posts.find((x) => x.kind === "idea_reply")?.link).toBe(idea.id);
+    expect(d.posts.find((x) => x.kind === "review")?.link).toBe(game.slug);
+
+    // A friend or a blocked player only sees what anyone sees.
+    expect(await t.as(friend, "select * from blocks where blocker_id = $1", [p.id])).toEqual([]);
+  });
+
+  it("knows a new player has nothing yet", async () => {
+    const p = await t.user();
+    expect(await details(admin, p.id)).toMatchObject({
+      friend_count: 0, friends: [], blocked_by: 0, blocks: [], level: 1, xp: 0, tokens: 0, play_seconds: 0, games_played: 0,
+      top_games: [], last_seen: null, activity: [], posts: [],
+    });
+  });
+});
+
 describe("blocked words and the AI's queue", () => {
   it("files a report for a blocked word, as a whole word, and queues public posts for the AI", async () => {
     await rpc(admin, "mod_set_word", ["meanword", true], ["text", "boolean"]);
