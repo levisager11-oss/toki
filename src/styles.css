@@ -1803,9 +1803,17 @@ main.content:focus { outline: none; }
 .mod-action .mod-note { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .appeal-accepted { color: #2f9e5b; }
 .appeal-rejected, .appeal-open { color: var(--danger); }
-.mod-people { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 8px; }
-.mod-people .person { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); background: var(--surface); }
-.mod-people .person.on { border-color: var(--fg); }
+.mod-search { align-items: center; }
+.mod-search input { flex: 1; min-width: 160px; }
+.mod-back { margin-bottom: 12px; }
+.mod-player-list .person { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); text-decoration: none; flex: none; }
+.mod-player-list li { gap: 10px; }
+.mod-player-list .info { min-width: 0; }
+.mod-player-roles { display: inline-flex; flex: none; }
+.mod-player-roles:empty { display: none; }
+.mod-player-roles .role-badge { margin-right: 4px; }
+.mod-player-state { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.st-reports { border-color: var(--danger); color: var(--danger); }
 .mod-games { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .mod-games li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .word-list { list-style: none; padding: 0; margin: 0 0 20px; display: flex; flex-wrap: wrap; gap: 6px; }

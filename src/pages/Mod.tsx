@@ -9,10 +9,10 @@ import { Avatar } from "../components/Avatar";
 import { Cover } from "../components/Cover";
 import { ReportsPanel } from "./Reports";
 import {
-  answerAppeal, CONTENT_TAGS, findPlayers, HIDE_REASONS, hideGame, LATER_HIDE, LATER_KINDS, lasts, lift, MIN_AGES, MOD_CHANGED, modAppeals, modChanged,
-  modErrorKey, modGame, modGames, modLog, modPlayer, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
-  SANCTION_REASONS, setModerator, setRating, setReview, setWord, showGame, useModCounts, useStanding,
-  type HideReason, type ModAction, type ModGame, type ModPlayer, type ModSettings, type SanctionKind, type Sanctioned,
+  answerAppeal, CONTENT_TAGS, HIDE_REASONS, hideGame, LATER_HIDE, LATER_KINDS, lasts, lift, MIN_AGES, MOD_CHANGED, modAppeals, modChanged,
+  modErrorKey, modGame, modGames, modLog, modPlayer, modPlayers, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
+  PLAYER_SORTS, SANCTION_REASONS, setModerator, setRating, setReview, setWord, showGame, useModCounts, useStanding,
+  type HideReason, type ListedPlayer, type ModAction, type ModGame, type ModPlayer, type PlayerSort, type ModSettings, type SanctionKind, type Sanctioned,
 } from "../lib/moderation";
 
 const TABS = ["reports", "games", "appeals", "players", "banned", "log", "settings"] as const;
@@ -303,39 +303,93 @@ function AppealsTab() {
 
 function PlayersTab({ userId, open }: { userId: string | null; open: (id: string | null) => void }) {
   const { t } = useI18n();
+  if (userId) {
+    return (
+      <div>
+        <button type="button" className="linkish mod-back" onClick={() => open(null)}>← {t("mod.players.all")}</button>
+        <PlayerCard key={userId} id={userId} />
+      </div>
+    );
+  }
+  return <PlayerList open={open} />;
+}
+
+/** Every player, newest first (or by name, or by open reports), 50 at a time, filtered by name. */
+function PlayerList({ open }: { open: (id: string) => void }) {
+  const { t, lang } = useI18n();
+  const reload = useReload();
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Awaited<ReturnType<typeof findPlayers>> | null>(null);
+  const [sort, setSort] = useState<PlayerSort>("new");
+  const [list, setList] = useState<ListedPlayer[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [err, setErr] = useState("");
-  const search = async (e: FormEvent) => {
-    e.preventDefault();
-    setErr("");
+  useEffect(() => {
+    let alive = true;
+    const id = setTimeout(() => {
+      modPlayers(q, sort).then((r) => {
+        if (!alive) return;
+        setErr("");
+        setList(r.players);
+        setTotal(r.total);
+      }, () => alive && setErr(t("error")));
+    }, q ? 250 : 0);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [q, sort, reload, t]);
+  const more = async () => {
+    if (!list) return;
     try {
-      setFound(await findPlayers(q));
+      const r = await modPlayers(q, sort, list.length);
+      setList([...list, ...r.players.filter((p) => !list.some((x) => x.id === p.id))]);
+      setTotal(r.total);
     } catch {
       setErr(t("error"));
     }
   };
   return (
     <div>
-      <form className="inline-form mod-search" onSubmit={search} role="search">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("mod.players.search")} aria-label={t("mod.players.search")} />
-        <button type="submit" className="btn" disabled={!q.trim()}>{t("mod.players.find")}</button>
-      </form>
+      <div className="inline-form mod-search" role="search">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("mod.players.search")} aria-label={t("mod.players.search")} />
+        <label className="sort-select">
+          <span className="sr-only">{t("mod.players.sort")}</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as PlayerSort)}>
+            {PLAYER_SORTS.map((k) => <option key={k} value={k}>{t(`mod.players.sort.${k}` as Key)}</option>)}
+          </select>
+        </label>
+      </div>
       {err && <p className="error" role="alert">{err}</p>}
-      {found && (found.length === 0 ? <p className="msg">{t("mod.players.noneFound")}</p> : (
-        <ul className="mod-people">
-          {found.map((p) => (
-            <li key={p.id}>
-              <button type="button" className={`linkish person ${p.id === userId ? "on" : ""}`} onClick={() => open(p.id)}>
-                <Avatar person={p} size={24} /><b>@{p.username}</b>
-                {p.role !== "player" && <span className="role-badge">{t(p.role === "admin" ? "soc.role.admin" : "soc.role.dev")}</span>}
-                {p.moderator && <span className="role-badge">{t("mod.role")}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ))}
-      {userId && <PlayerCard key={userId} id={userId} />}
+      {list === null ? <p className="msg">{t("loading")}</p> : list.length === 0 ? <p className="msg">{t(q.trim() ? "mod.players.noneFound" : "mod.players.none")}</p> : (
+        <>
+          <p className="sub" aria-live="polite">{t("mod.players.count", { n: total })}</p>
+          <ul className="table mod-player-list">
+            {list.map((p) => (
+              <li key={p.id}>
+                <button type="button" className="linkish person" onClick={() => open(p.id)}>
+                  <Avatar person={p} size={32} /><b>@{p.username}</b>
+                </button>
+                <span className="mod-player-roles">
+                  {p.role !== "player" && <span className="role-badge">{t(p.role === "admin" ? "soc.role.admin" : "soc.role.dev")}</span>}
+                  {p.moderator && <span className="role-badge">{t("mod.role")}</span>}
+                </span>
+                <span className="info sub">
+                  {t("mod.players.joined", { when: ago(p.created_at, lang) })}
+                  {p.games > 0 && <> · {t("mod.players.gameCount", { n: p.games })}</>}
+                </span>
+                <span className="mod-player-state">
+                  {p.open_reports > 0 && <span className="st st-reports">{t("mod.players.openReports", { n: p.open_reports })}</span>}
+                  {([["mute", p.banned_until], ["post_ban", p.posting_banned_until], ["suspend", p.suspended_until]] as const)
+                    .filter(([, u]) => lasts(u))
+                    .map(([k]) => <span key={k} className="st st-planned">{t(`mod.kind.${k}` as Key)}</span>)}
+                  {p.needs_review && <span className="st st-planned">{t("mod.players.reviewShort")}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {list.length < total && <button type="button" className="btn" onClick={more}>{t("mod.players.more")}</button>}
+        </>
+      )}
     </div>
   );
 }

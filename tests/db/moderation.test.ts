@@ -127,9 +127,11 @@ describe("punishments", () => {
     await punish(admin, p.id, "post_ban", 5);
     const list = await rpc<{ id: string; posting_banned_until: string | null }[]>(admin, "mod_sanctioned");
     expect(list.find((x) => x.id === p.id)?.posting_banned_until).toBeTruthy();
-    const found = await rpc<{ id: string }[]>(admin, "mod_find_players", [p.username.slice(0, 6)], ["text"]);
-    expect(found.some((x) => x.id === p.id)).toBe(true);
-    expect(await rpc(admin, "mod_find_players", ["%"], ["text"])).toEqual([]);
+    type Page = { total: number; players: { id: string; username: string; posting_banned_until: string | null; open_reports: number }[] };
+    const players = (q: string, sort = "new", offset = 0) => rpc<Page>(admin, "mod_players", [q, sort, offset], ["text", "text", "integer"]);
+    const found = await players(p.username.slice(2, 8).toUpperCase());
+    expect(found.players.find((x) => x.id === p.id)?.posting_banned_until).toBeTruthy();
+    expect(await players("%")).toEqual({ total: 0, players: [] });
     const info = await rpc<{ actions: { kind: string }[]; may_act: boolean }>(admin, "mod_player", [p.id], ["uuid"]);
     expect(info.may_act).toBe(true);
     expect(info.actions[0].kind).toBe("post_ban");
@@ -300,6 +302,43 @@ describe("reports", () => {
     const a = await t.user();
     const b = await t.user();
     await expect(report(b, "profile", a.id, "words")).rejects.toThrow(/bad_category/);
+  });
+});
+
+describe("the list of all players", () => {
+  type Row = { id: string; username: string; created_at: string; open_reports: number; games: number };
+  type Page = { total: number; players: Row[] };
+  const list = (who: Who, q = "", sort = "new", offset = 0) => rpc<Page>(who, "mod_players", [q, sort, offset], ["text", "text", "integer"]);
+
+  it("lists everyone for moderators only, newest first, by name or by open reports, 50 at a time", async () => {
+    const player = await t.user();
+    await expect(list(player)).rejects.toThrow(/not_allowed/);
+    const mod = await t.user();
+    await rpc(admin, "set_moderator", [mod.id, true], ["uuid", "boolean"]);
+
+    const [{ n }] = await t.admin<{ n: number }>("select count(*)::int as n from profiles");
+    const all = await list(mod);
+    expect(all.total).toBe(n);
+    expect(all.players.length).toBe(Math.min(n, 50));
+    const times = all.players.map((x) => Date.parse(x.created_at));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+
+    const byName = (await list(mod, "", "name")).players.map((x) => x.username);
+    expect(byName).toEqual([...byName].sort());
+
+    const reported = await t.user();
+    await t.as(reported, "update profiles set bio = 'hello' where id = $1", [reported.id]);
+    await report(player, "profile", reported.id);
+    const counts = (await list(mod, "", "reports")).players.map((x) => x.open_reports);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    expect(counts[0]).toBeGreaterThanOrEqual(1);
+    expect((await list(mod, reported.username)).players[0].open_reports).toBe(1);
+
+    const [{ m }] = await t.admin<{ m: number }>("select count(*)::int as m from profiles");
+    const pages = [];
+    for (let o = 0; o < m; o += 50) pages.push(...(await list(mod, "", "new", o)).players.map((x) => x.id));
+    expect(new Set(pages).size).toBe(m);
+    expect((await list(mod, "@" + reported.username)).players.map((x) => x.id)).toEqual([reported.id]);
   });
 });
 
