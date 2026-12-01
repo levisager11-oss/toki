@@ -89,3 +89,24 @@ describe("developer badges", () => {
     expect(devBadges({ plays: "1500" as unknown as number }).find((x) => x.id === "plays")).toMatchObject({ tier: "silver", value: 1500 });
   });
 });
+
+describe("texts with one and many", () => {
+  it("get a number as n, never a formatted text (the \"one|many\" choice needs the number)", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(f)) files.push(p);
+      }
+    };
+    walk(join(__dirname, "..", "src"));
+    const wrong = files.flatMap((f) =>
+      readFileSync(f, "utf8").split("\n").map((line, i) => ({ f, i, line })).filter((x) => /\bn: (compact|num|fmt|dur|formatScore|formatDuration)\(/.test(x.line)),
+    ).map((x) => `${x.f.split("src")[1]}:${x.i + 1}`);
+    // Pass the number as n, and the formatted text under another name (e.g. count).
+    expect(wrong).toEqual([]);
+  });
+});

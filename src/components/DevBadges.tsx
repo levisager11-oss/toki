@@ -34,8 +34,8 @@ export function DevBadges({ userId, own = false }: { userId: string; own?: boole
               <b>{t(`devb.${b.id}` as Key)}</b>
               <span className="sub">
                 {b.tier ? t(`devb.tier.${b.tier}` as Key) : t("devb.notYet")}
-                {own && b.next !== null && <> · {t(`devb.${b.id}.next` as Key, { n: num(b.next), now: num(b.value) })}</>}
-                {!own && <> · {t(`devb.${b.id}.has` as Key, { n: num(b.value) })}</>}
+                {own && b.next !== null && <> · {t(`devb.${b.id}.next` as Key, { count: num(b.next), now: num(b.value) })}</>}
+                {!own && <> · {t(`devb.${b.id}.has` as Key, { n: b.value, count: num(b.value) })}</>}
               </span>
             </span>
           </li>

@@ -60,16 +60,38 @@ describe("returning players", () => {
 });
 
 describe("game moments", () => {
-  it("counts each name per day, ignores bad names and stops at 50 new ones a day", async () => {
+  const ev = (g: string, name: string, visitor: string | null) =>
+    t.as(null, "select public.record_event($1::uuid, $2::text, $3::uuid)", [g, name, visitor]);
+
+  it("count once per browser, name and day, and only with a counted play", async () => {
     const g = await t.game(dev);
-    for (let i = 0; i < 3; i++) await t.as(null, "select public.record_event($1::uuid, 'level-3')", [g.id]);
-    await t.as(null, "select public.record_event($1::uuid, 'won')", [g.id]);
-    await t.as(null, "select public.record_event($1::uuid, 'not ok!')", [g.id]);
-    expect((await analytics(dev, g.id)).events).toEqual([{ name: "level-3", players: 3 }, { name: "won", players: 1 }]);
-    for (let i = 0; i < 60; i++) await t.as(null, "select public.record_event($1::uuid, $2)", [g.id, `e${i}`]);
-    expect(await t.admin("select count(*)::int as n from game_events where game_id = $1", [g.id])).toEqual([{ n: 50 }]);
-    // Players can't read the counts themselves.
+    const [v1, v2, stranger] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    await play(null, g.id, v1);
+    await play(null, g.id, v2);
+    for (let i = 0; i < 3; i++) await ev(g.id, "level-3", v1); // the same browser: once
+    await ev(g.id, "level-3", v2);
+    await ev(g.id, "won", v1);
+    await ev(g.id, "won", stranger); // no play of this game
+    await ev(g.id, "won", null);
+    await ev(g.id, "not ok!", v1);
+    expect((await analytics(dev, g.id)).events).toEqual([{ name: "level-3", players: 2 }, { name: "won", players: 1 }]);
+    // Players can't read the counts or who sent what.
     await expect(t.as(null, "select * from game_events")).rejects.toThrow();
+    await expect(t.as(null, "select * from game_event_seen")).rejects.toThrow();
+  });
+
+  it("keep at most 50 names a day, and nothing about who sent the rest", async () => {
+    const g = await t.game(dev);
+    const v = crypto.randomUUID();
+    await play(null, g.id, v);
+    for (let i = 0; i < 60; i++) await ev(g.id, `e${i}`, v);
+    expect(await t.admin("select count(*)::int as n from game_events where game_id = $1", [g.id])).toEqual([{ n: 50 }]);
+    expect(await t.admin("select count(*)::int as n from game_event_seen where game_id = $1", [g.id])).toEqual([{ n: 50 }]);
+    // A name already kept today still counts.
+    const v2 = crypto.randomUUID();
+    await play(null, g.id, v2);
+    await ev(g.id, "e0", v2);
+    expect(await t.admin("select players from game_events where game_id = $1 and name = 'e0'", [g.id])).toEqual([{ players: 2 }]);
   });
 });
 

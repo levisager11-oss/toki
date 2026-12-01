@@ -88,9 +88,17 @@ export function eventToSend(seen: unknown, day: string, gameId: string, name: st
 /**
  * Counts the moments a game reports with toki.event("name") (public/toki-save.js), for its
  * stats page: each name once per browser, game and day (UTC), without knowing who played.
+ * Moments only count with a counted play (`counted`, after 10 seconds on the page): until then
+ * they wait here (at most 50), so a visit that doesn't count as a play doesn't count them either.
  */
-export function useGameEvents(frame: RefObject<HTMLIFrameElement | null>, gameId: string | undefined, playUrl: string | undefined) {
+export function useGameEvents(frame: RefObject<HTMLIFrameElement | null>, gameId: string | undefined, playUrl: string | undefined, counted: boolean) {
+  const waiting = useRef<string[]>([]);
+  const countedRef = useRef(counted);
+  countedRef.current = counted;
+  const sendRef = useRef<(name: string) => void>(() => {});
+
   useEffect(() => {
+    waiting.current = [];
     if (!gameId || !playUrl) return;
     let origin: string;
     try {
@@ -98,11 +106,7 @@ export function useGameEvents(frame: RefObject<HTMLIFrameElement | null>, gameId
     } catch {
       return;
     }
-    const onMessage = (e: MessageEvent) => {
-      const win = frame.current?.contentWindow;
-      if (!win || e.source !== win || e.origin !== origin) return;
-      const m = e.data as { toki?: number; type?: string; data?: unknown } | null;
-      if (!m || m.toki !== 1 || m.type !== "event" || typeof m.data !== "string") return;
+    const send = (name: string) => {
       const day = new Date().toISOString().slice(0, 10);
       let seen: unknown = null;
       try {
@@ -110,18 +114,35 @@ export function useGameEvents(frame: RefObject<HTMLIFrameElement | null>, gameId
       } catch {
         // nothing kept, or no storage
       }
-      const r = eventToSend(seen, day, gameId, m.data);
+      const r = eventToSend(seen, day, gameId, name);
       if (!r.send) return;
       try {
         localStorage.setItem(EVENTS_KEY, JSON.stringify(r.keep));
       } catch {
-        // no storage: it may be counted again on the next visit
+        // no storage: the server still counts it once per browser and day
       }
-      supabase.rpc("record_event", { p_game: gameId, p_name: m.data }).then(() => {}, () => {});
+      supabase.rpc("record_event", { p_game: gameId, p_name: name, p_visitor: visitorId() }).then(() => {}, () => {});
+    };
+    sendRef.current = send;
+    const onMessage = (e: MessageEvent) => {
+      const win = frame.current?.contentWindow;
+      if (!win || e.source !== win || e.origin !== origin) return;
+      const m = e.data as { toki?: number; type?: string; data?: unknown } | null;
+      if (!m || m.toki !== 1 || m.type !== "event" || typeof m.data !== "string" || !EVENT_NAME.test(m.data)) return;
+      if (countedRef.current) return send(m.data);
+      if (waiting.current.length < 50 && !waiting.current.includes(m.data)) waiting.current.push(m.data);
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return () => {
+      sendRef.current = () => {};
+      window.removeEventListener("message", onMessage);
+    };
   }, [frame, gameId, playUrl]);
+
+  // Once the play counted: the moments that came before.
+  useEffect(() => {
+    if (counted) waiting.current.splice(0).forEach((name) => sendRef.current(name));
+  }, [counted]);
 }
 
 /** "12 min", "3 h 20 min", "140 h". Under a minute: "< 1 min". */
