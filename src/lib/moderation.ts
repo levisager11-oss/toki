@@ -196,7 +196,23 @@ export interface Sanctioned extends Person {
   last: ModAction | null;
 }
 
-export const findPlayers = (q: string) => rpc<(Person & { role: string; moderator: boolean })[]>("mod_find_players", { p_q: q });
+/** One player in the moderators' list of all players. */
+export interface ListedPlayer extends Person {
+  role: string;
+  moderator: boolean;
+  created_at: string;
+  banned_until: string | null;
+  posting_banned_until: string | null;
+  suspended_until: string | null;
+  needs_review: boolean;
+  games: number;
+  open_reports: number;
+}
+export type PlayerSort = "new" | "name" | "reports";
+export const PLAYER_SORTS: PlayerSort[] = ["new", "name", "reports"];
+/** 50 players at a time; q is any part of a name. */
+export const modPlayers = (q: string, sort: PlayerSort, offset = 0) =>
+  rpc<{ total: number; players: ListedPlayer[] }>("mod_players", { p_q: q, p_sort: sort, p_offset: offset });
 export const modPlayer = (id: string) => rpc<ModPlayer | null>("mod_player", { p_user: id });
 export const modSanctioned = () => rpc<Sanctioned[]>("mod_sanctioned");
 export const modLog = (before: number | null = null) => rpc<ModAction[]>("mod_log", { p_before: before, p_appeals: false });
