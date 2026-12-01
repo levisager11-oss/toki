@@ -1294,7 +1294,7 @@ begin
   return v_out;');
 end $$;
 
--- ---------- 14. the AI for moderators ----------
+-- ---------- 13. the AI for moderators ----------
 
 -- Moderators may use the "moderate" AI feature (a first look at reports, the checks of new posts),
 -- also when they are players, and it doesn't count against a developer's own AI quota: it's
@@ -1320,7 +1320,7 @@ begin
   execute v_def;
 end $$;
 
--- ---------- 13. who may call what ----------
+-- ---------- 14. who may call what ----------
 
 revoke execute on function
   public.apply_sanction(uuid, text, integer, text, text, boolean),
