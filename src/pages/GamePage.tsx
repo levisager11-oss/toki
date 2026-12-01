@@ -126,6 +126,8 @@ export function GamePage() {
     return () => setPlaying(null);
   }, [gameId]);
 
+  // The game whose play counted on this visit: its moments (toki.event) count from then on.
+  const [playCounted, setPlayCounted] = useState<string | null>(null);
   useEffect(() => {
     if (!gameId) return;
     // What led here, for the game's stats (src/lib/sources.ts): read now, before the layout notes this page.
@@ -134,12 +136,15 @@ export function GamePage() {
       invited: /[?&](room|party)=/.test(window.location.search),
     });
     // A play of Today's game counts for the streak: the home page's card asks again.
-    const id = setTimeout(() => recordPlay(gameId, visitorId(), source).then(() => dailyChanged(gameId), () => {}), PLAY_AFTER_MS);
+    const id = setTimeout(() => recordPlay(gameId, visitorId(), source).then(() => {
+      dailyChanged(gameId);
+      setPlayCounted(gameId);
+    }, () => {}), PLAY_AFTER_MS);
     return () => clearTimeout(id);
   }, [gameId]);
 
   usePlaytime(gameId, session?.access_token);
-  useGameEvents(gameFrame, gameId, game?.play_url);
+  useGameEvents(gameFrame, gameId, game?.play_url, !!gameId && playCounted === gameId);
 
   useEffect(() => {
     if (game) markPlayed(game.slug);

@@ -1735,8 +1735,9 @@ main.content:focus { outline: none; }
 .board-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .board-stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .board-controls { border: 1px solid var(--line); border-top: 0; padding: 10px 14px; background: var(--surface); }
-.board-controls .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.board-controls input { width: 9em; max-width: 100%; }
+.board-controls .limit-row { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-end; gap: 10px 14px; margin-top: 8px; }
+.board-controls .limit-field { display: flex; flex-direction: column; gap: 2px; margin: 0; width: auto; }
+.board-controls input { width: 9em; max-width: 100%; margin: 0; }
 
 /* Developer badges (profile, My games) */
 .dev-badges ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
@@ -1749,3 +1750,7 @@ main.content:focus { outline: none; }
 .dev-badge-text { display: flex; flex-direction: column; min-width: 0; }
 .dev-badge-text .sub { overflow-wrap: anywhere; }
 .top-list .top-game .cover { width: 48px; height: 36px; flex: none; object-fit: cover; aspect-ratio: auto; }
+.top-count { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; line-height: 1.3; }
+.game-stats .stat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .game-stats .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dev-badges { margin-top: 28px; }

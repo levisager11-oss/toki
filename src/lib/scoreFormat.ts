@@ -30,8 +30,8 @@ export function readScoreInput(text: string, format: "points" | "time"): number 
     const m = /^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(s.replace(",", "."));
     if (!m) return NaN;
     const parts = [m[1], m[2], m[3]].filter((x) => x !== undefined).map(Number);
-    const secs = parts.reduce((a, x) => a * 60 + x, 0);
-    return Math.round(secs * 1000);
+    const ms = Math.round(parts.reduce((a, x) => a * 60 + x, 0) * 1000);
+    return ms <= 1e12 ? ms : NaN;
   }
   // Points are whole numbers: "1,000", "1.000" and "1'000" are all a thousand.
   const n = /^-?\d{1,3}([.,]\d{3})+$/.test(s) ? Number(s.replace(/[.,]/g, "")) : Number(s);

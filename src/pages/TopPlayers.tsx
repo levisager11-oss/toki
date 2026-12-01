@@ -107,7 +107,7 @@ export function TopPlayers() {
                   <Cover slug={g.slug} cover={g.cover} image={g.thumbnail_url} />
                   <span className="who">{g.title}{g.author && <span className="sub"> · {g.author.username}</span>}</span>
                 </Link>
-                <span className="top-lv"><span className="sub">{t("top.plays", { n: compact(r.plays) })}</span></span>
+                <span className="top-count"><span className="sub">{t("top.plays", { n: r.plays, count: compact(r.plays) })}</span></span>
               </li>
             );
           })}
@@ -115,7 +115,10 @@ export function TopPlayers() {
             <li key={r.user_id} className={r.user_id === profile?.id ? "me" : ""}>
               <span className="rank">{r.rank}</span>
               <Link to={`/u/${r.username}`} className="person"><Avatar person={r} size={28} /><span className="who"><Name person={r} /></span></Link>
-              <span className="top-lv"><span className="sub">{t("top.devLine", { n: compact(r.plays), games: r.games })}</span></span>
+              <span className="top-count">
+                <span className="sub">{t("top.plays", { n: r.plays, count: compact(r.plays) })}</span>
+                <span className="sub">{t("top.devGames", { n: r.games })}</span>
+              </span>
             </li>
           ))}
         </ol>

@@ -21,19 +21,22 @@ export function GameStats() {
   const game = findGame(games, slug);
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
   const [measure, setMeasure] = useState<Measure>("plays");
-  const [data, setData] = useState<GameAnalytics | null | undefined>(undefined);
+  // The numbers and what they are for: after a change on the page (limits, an emptied list) the
+  // ones shown stay until the new ones are there, but never for another game or period.
+  const [loaded, setLoaded] = useState<{ key: string; data: GameAnalytics | null } | null>(null);
   const [reload, setReload] = useState(0);
+  const key = game ? `${game.id}|${range}` : "";
+  const data = loaded?.key === key ? loaded.data : undefined;
   useTitle(game ? `${t("an.title")} · ${game.title}` : null);
 
   useEffect(() => {
     if (!game) return;
     let alive = true;
-    if (!reload) setData(undefined);
-    gameAnalytics(game.id, range).then((d) => alive && setData(d), () => alive && setData(null));
+    gameAnalytics(game.id, range).then((d) => alive && setLoaded({ key, data: d }), () => alive && setLoaded({ key, data: null }));
     return () => {
       alive = false;
     };
-  }, [game?.id, range, reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const locale = lang === "de" ? "de-CH" : "en";
   const sums = useMemo(() => (data ? summarize(data.days, range) : null), [data, range]);
@@ -297,7 +300,7 @@ function Moments({ events, plays }: { events: { name: string; players: number }[
             label={t("an.moments")}
             rows={events.map((e) => ({
               key: e.name, name: e.name, share: e.players / top,
-              value: plays ? t("an.momentShare", { n: compact(e.players), pct: Math.min(100, Math.round((e.players / plays) * 100)) }) : compact(e.players),
+              value: plays ? t("an.momentShare", { count: compact(e.players), pct: Math.min(100, Math.round((e.players / plays) * 100)) }) : compact(e.players),
             }))}
           />
           <p className="note">{t("an.momentsNote")}</p>
@@ -321,7 +324,7 @@ function Sources({ sources }: { sources: { source: string; plays: number }[] }) 
           const key = sourceKey(s.source);
           return {
             key: s.source, name: key ? t(key as Key) : s.source.slice(4), share: s.plays / total,
-            value: t("an.sourceShare", { n: compact(s.plays), pct: Math.round((s.plays / total) * 100) }),
+            value: t("an.sourceShare", { count: compact(s.plays), pct: Math.round((s.plays / total) * 100) }),
           };
         })}
       />
@@ -340,7 +343,7 @@ function AchievementNumbers({ list, players }: { list: NonNullable<GameAnalytics
         label={t("an.achievements")}
         rows={list.map((a) => ({
           key: a.id, icon: a.icon, name: (lang === "de" && a.name_de) || a.name, share: players ? a.unlocks / players : 0,
-          value: players ? t("an.unlockShare", { n: compact(a.unlocks), pct: Math.min(100, Math.round((a.unlocks / players) * 100)) }) : compact(a.unlocks),
+          value: players ? t("an.unlockShare", { count: compact(a.unlocks), pct: Math.min(100, Math.round((a.unlocks / players) * 100)) }) : compact(a.unlocks),
         }))}
       />
       <p className="note">{t("an.achievementsNote")}</p>
@@ -434,14 +437,18 @@ function BoardControls({ gameId, board, onChanged }: { gameId: string; board: Bo
   return (
     <div className="board-controls">
       <p className="hint">{t(board.score_format === "time" ? "an.limitsHintTime" : "an.limitsHint")}</p>
-      <div className="row">
-        <label htmlFor={`${id}-min`}>{t("an.limitMin")}</label>
-        <input id={`${id}-min`} inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} placeholder={t("an.noLimit")} />
-        <label htmlFor={`${id}-max`}>{t("an.limitMax")}</label>
-        <input id={`${id}-max`} inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} placeholder={t("an.noLimit")} />
+      <div className="limit-row">
+        <label className="limit-field" htmlFor={`${id}-min`}>
+          <span>{t("an.limitMin")}</span>
+          <input id={`${id}-min`} inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} placeholder={t("an.noLimit")} />
+        </label>
+        <label className="limit-field" htmlFor={`${id}-max`}>
+          <span>{t("an.limitMax")}</span>
+          <input id={`${id}-max`} inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} placeholder={t("an.noLimit")} />
+        </label>
         <button type="button" className="btn small" disabled={busy} onClick={save}>{t("an.limitsSave")}</button>
       </div>
-      <div className="row">
+      <div className="limit-row">
         <button type="button" className="btn small ghost-danger" disabled={busy} onClick={empty}>{t("an.reset")}</button>
       </div>
       {msg && <p className="note" role="status">{msg}</p>}
