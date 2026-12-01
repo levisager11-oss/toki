@@ -36,12 +36,20 @@ export interface GameUpdate {
 /** Newest first. */
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    topic: "events",
+    feature: "events",
+    since: "2026-11-30T14:40:00Z",
+    // Every game has moments worth counting.
+    applies: () => true,
+    add: 'step 7: `toki.event("name")` where the code knows a level is reached, a round won or lost, or the game ends.',
+  },
+  {
     topic: "boards",
     feature: "boards",
     since: "2026-11-11T17:00:00Z",
     // Any game with a score can have more lists (one per level, mode or difficulty).
     applies: () => true,
-    add: '"More lists" from step 4: send scores to the game\'s other high-score lists on Toki with `toki.score(points, "id")` where the code knows which list a score belongs to, and keep sending the main score with `toki.score(points)`. If the game has no other lists on Toki yet, propose some as that part says.',
+    add: '"More lists" from step 4: send scores to the game\'s other lists with `toki.score(points, "id")` where the code knows which list a score belongs to, and keep sending the main score with `toki.score(points)`. If the game has no other lists on Toki yet, propose some as that part says.',
   },
   {
     topic: "achievements",

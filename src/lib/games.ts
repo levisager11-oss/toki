@@ -15,8 +15,9 @@ export async function getGame(slug: string): Promise<Game | null> {
   return data as Game | null;
 }
 
-export async function recordPlay(gameId: string, visitor: string) {
-  await supabase.rpc("record_play", { p_game: gameId, p_visitor: visitor });
+/** Counts a play (once per browser, game and day), with what led to it (src/lib/sources.ts). */
+export async function recordPlay(gameId: string, visitor: string, source?: string) {
+  await supabase.rpc("record_play", { p_game: gameId, p_visitor: visitor, ...(source ? { p_source: source } : {}) });
 }
 
 /** Returns the new like count, or null if the request failed. */

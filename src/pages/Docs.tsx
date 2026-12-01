@@ -1,3 +1,4 @@
+import { badgeCode } from "../components/TokiBadge";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
@@ -45,6 +46,13 @@ window.toki?.score(points, "hard");`,
     lang: "js",
     code: `// When the player earns one, with its id as on Toki:
 window.toki?.achievement("first-win");`,
+  },
+  events: {
+    lang: "js",
+    code: `// At the moments you want counted on your stats page:
+window.toki?.event("tutorial-done");
+window.toki?.event("level-3");
+window.toki?.event("won");`,
   },
   rooms: {
     lang: "js",
@@ -114,6 +122,7 @@ TOKI_KEY="toki_…" node toki-upload.mjs --build
 node toki-upload.mjs path/to/build --dry-run`,
   },
   workflow: { lang: "yaml", code: githubWorkflow(WWW) },
+  badge: { lang: "html", code: badgeCode("your-game").html },
 };
 
 /** Inline `code` and [links](/path) in a line of text. */

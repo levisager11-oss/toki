@@ -10,6 +10,7 @@ import { BellIcon, BubbleIcon, HeartTabIcon, HomeIcon, KeyIcon, ListIcon, LogoMa
 import { useBadges } from "../lib/useBadges";
 import { setTitleCount } from "../lib/useTitle";
 import { useNewUpdate } from "../lib/whatsNew";
+import { useSupport } from "../lib/support";
 import { Avatar } from "./Avatar";
 import { useAiStatus } from "../lib/assist";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -20,6 +21,7 @@ import { keepPush } from "../lib/push";
 import { LEVEL_UP, refreshProgress, useMyProgress } from "../lib/cosmetics";
 import { levelProgress } from "../lib/progress";
 import { LevelBadge, TokenCoin, Tokens } from "./Looks";
+import { notePath } from "../lib/sources";
 
 // The admin pages, all reached through "Admin" in the sidebar.
 const ADMIN_PAGE = /^\/(admin|applications|invites|reports)(\/|$)/;
@@ -69,6 +71,8 @@ export function Layout() {
   const { profile, signOut } = useAuth();
   const badges = useBadges();
   const newUpdate = useNewUpdate();
+  // "Support Toki" only once a Ko-fi page is set and the terms about it apply.
+  const support = useSupport();
   const offline = useOffline();
   const unread = profile ? badges.notifications + badges.chats : 0;
   useEffect(() => setTitleCount(unread), [unread]);
@@ -78,6 +82,8 @@ export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const navType = useNavigationType();
+  // Which page led to a game, for its stats (src/lib/sources.ts).
+  useEffect(() => notePath(location.pathname + location.search), [location.pathname, location.search]);
   const searchRef = useRef<HTMLInputElement>(null);
   const tabbarRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
@@ -255,6 +261,7 @@ export function Layout() {
             </div>
             <NavLink to="/updates">{t("rel.whatsNew")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</NavLink>
             <NavLink to="/feedback" end>{t("nav.feedback")}</NavLink>
+            {support && <NavLink to="/support">{t("support.nav")}</NavLink>}
             {profile && !canCreate(profile) && <NavLink to="/ideas">{t("idea.mine")}</NavLink>}
           </nav>
           {profile && lv && (
@@ -322,6 +329,7 @@ export function Layout() {
           <footer className="foot mobile-only">
             <Link to="/updates">{t("nav.updates")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</Link>
             <Link to="/feedback">{t("nav.tokiFeedback")}</Link>
+            {support && <Link to="/support">{t("support.nav")}</Link>}
             {profile && <Link to="/ideas">{t(canCreate(profile) ? "idea.title" : "idea.mine")}</Link>}
             <Link to="/terms">{t("nav.terms")}</Link>
             <Link to="/privacy">{t("nav.privacy")}</Link>
@@ -383,7 +391,7 @@ function LevelUpToast() {
         <span className="sub"><TokenCoin /> {t("lv.upTokens", { n: up.tokens })}</span>
       </span>
       <Link to="/shop" className="btn small" onClick={() => setUp(null)}>{t("nav.shop")}</Link>
-      <button type="button" className="linkish" aria-label={t("invite.close")} onClick={() => setUp(null)}>×</button>
+      <button type="button" className="linkish" aria-label={t("lv.close")} onClick={() => setUp(null)}>×</button>
     </div>
   );
 }

@@ -8,7 +8,8 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { markPlayed, visitorId } from "../lib/local";
 import { findGame, plays, recordPlay } from "../lib/games";
 import { dailyChanged } from "../lib/daily";
-import { usePlaytime } from "../lib/analytics";
+import { useGameEvents, usePlaytime } from "../lib/analytics";
+import { cameFrom, playSource } from "../lib/sources";
 import { useGames } from "../lib/useGames";
 import { browserStorage, useSaveBridge } from "../lib/saves";
 import { listenForPickup, needsPickup, readList } from "../lib/movedSaves";
@@ -40,6 +41,9 @@ const LANDSCAPE_PHONE = "(orientation: landscape) and (pointer: coarse) and (max
 // iPhones and iPads (iPads say they are Macs).
 const APPLE_TOUCH = typeof navigator !== "undefined" &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+// Toki opened from the home screen: no Safari bars, so nothing takes taps along the top edge.
+const STANDALONE = typeof window !== "undefined" &&
+  (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 // A visit counts as a play after this long on the page (the server counts one per browser per day).
 const PLAY_AFTER_MS = 10_000;
 
@@ -122,14 +126,25 @@ export function GamePage() {
     return () => setPlaying(null);
   }, [gameId]);
 
+  // The game whose play counted on this visit: its moments (toki.event) count from then on.
+  const [playCounted, setPlayCounted] = useState<string | null>(null);
   useEffect(() => {
     if (!gameId) return;
+    // What led here, for the game's stats (src/lib/sources.ts): read now, before the layout notes this page.
+    const source = playSource({
+      from: cameFrom(window.location.pathname), referrer: document.referrer, origin: window.location.origin,
+      invited: /[?&](room|party)=/.test(window.location.search),
+    });
     // A play of Today's game counts for the streak: the home page's card asks again.
-    const id = setTimeout(() => recordPlay(gameId, visitorId()).then(() => dailyChanged(gameId), () => {}), PLAY_AFTER_MS);
+    const id = setTimeout(() => recordPlay(gameId, visitorId(), source).then(() => {
+      dailyChanged(gameId);
+      setPlayCounted(gameId);
+    }, () => {}), PLAY_AFTER_MS);
     return () => clearTimeout(id);
   }, [gameId]);
 
   usePlaytime(gameId, session?.access_token, gameFrame);
+  useGameEvents(gameFrame, gameId, game?.play_url, !!gameId && playCounted === gameId);
 
   useEffect(() => {
     if (game) markPlayed(game.slug);
@@ -232,8 +247,9 @@ export function GamePage() {
         )}
         {/* with-close: the way out gets its own strip above the game, so it never covers the
             game's own buttons (often top right). top-gap: iPhones in landscape keep taps along
-            the top edge of the screen for themselves, so the game starts just below it. */}
-        <div className={`frame ${isFull ? "is-full" : ""} ${fillScreen ? "pseudo-full" : ""} ${pseudoFull && !landscapePhone ? "with-close" : ""} ${landscapePhone && APPLE_TOUCH ? "top-gap" : ""}`} ref={frameWrap}>
+            the top edge of the screen for themselves (Safari shows its bars again), so the game starts
+            just below it. Opened from the home screen there are no bars: the game fills it all. */}
+        <div className={`frame ${isFull ? "is-full" : ""} ${fillScreen ? "pseudo-full" : ""} ${pseudoFull && !landscapePhone ? "with-close" : ""} ${landscapePhone && APPLE_TOUCH && !STANDALONE ? "top-gap" : ""}`} ref={frameWrap}>
           {pseudoFull && !landscapePhone && (
             <button type="button" className="close-full" onClick={() => setPseudoFull(false)} aria-label={t("game.exitFullscreen")}>
               <CloseIcon />
@@ -331,7 +347,7 @@ export function GamePage() {
 
       <Leaderboard game={game} version={scores.version} last={scores.last} boards={boards} />
       <AchievementList rows={achievements.rows} viewer={!!userId || !!achievements.rows?.some((a) => a.mine)} />
-      <Reviews game={game} />
+      <Reviews key={game.id} game={game} />
       <GameUpdates game={game} />
       <GameChat game={game} />
       <GameFeedback game={game} />
