@@ -51,6 +51,7 @@ export function ideaErrorKey(error: Err) {
   if (m.includes("rate_limited")) return limitErrorKey(m) ?? ("idea.err.limit" as const);
   if (m.includes("taken")) return "idea.err.taken" as const;
   if (m.includes("bad_game")) return "idea.err.game" as const;
+  if (m.includes("posting_banned")) return "mod.err.posting" as const;
   if (m.includes("banned")) return "idea.err.banned" as const;
   if (error?.code === "23514") return "idea.err.short" as const;
   return "error" as const;

@@ -86,8 +86,11 @@ interface GameRow {
   thumbnail_url: string | null;
   screenshots: string[];
   play_url?: string;
+  /** hidden or waiting for a moderator: its address on playtoki.app shows nothing */
+  mod_state?: string | null;
+  site_hidden?: boolean;
 }
-const GAME_COLS = "id,slug,title,created_by,hosted_site,needs_isolation,thumbnail_url,screenshots,play_url";
+const GAME_COLS = "id,slug,title,created_by,hosted_site,needs_isolation,thumbnail_url,screenshots,play_url,mod_state,site_hidden";
 
 export function slugify(title: string): string {
   return title.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
@@ -166,6 +169,7 @@ export async function startUpload(deps: Deps, user: HostUser, b: Record<string, 
   const { db, store, config } = deps;
   const now = deps.now?.() ?? new Date();
   if (user.role === "player") throw new HostingError("not_allowed", 403);
+  if (!(await mayPublish(db, user.id))) throw new HostingError("posting_banned", 403);
   const toki = readTokiJson(b.toki);
   const files = Array.isArray(b.files) ? (b.files as { path: string; size: number }[]) : [];
   if (files.length > 20_000) throw new HostingError("too_many_files", 413);
@@ -211,8 +215,58 @@ interface BuildRow {
   bytes: number;
 }
 
-async function pointTo(store: R2, site: string, build: { id: string; entry: string }, isolation: boolean) {
-  await store.put(`sites/${site}.json`, JSON.stringify({ build: build.id, entry: build.entry, isolation }));
+/**
+ * Where the Worker looks for a game's live version. A game a moderator hid (or that waits for one)
+ * keeps its pointer under hidden/, where the Worker doesn't look, so its address shows nothing
+ * until it is back.
+ */
+export const pointerKey = (site: string, hidden: boolean) => `${hidden ? "hidden" : "sites"}/${site}.json`;
+
+async function pointTo(store: R2, site: string, build: { id: string; entry: string }, isolation: boolean, hidden: boolean) {
+  await store.put(pointerKey(site, hidden), JSON.stringify({ build: build.id, entry: build.entry, isolation }));
+  await store.remove(pointerKey(site, !hidden));
+}
+
+/** Both pointers of a game's address go (the game moved away or was deleted). */
+export async function removePointers(store: R2, site: string) {
+  await store.remove(pointerKey(site, false));
+  await store.remove(pointerKey(site, true));
+}
+
+/** Whether the account may put a new version live: not while it is banned from posting or suspended. */
+async function mayPublish(db: Db, userId: string): Promise<boolean> {
+  const [p] = await db.select<{ posting_banned_until: string | null; suspended_until: string | null }>(
+    "profiles", `id=eq.${userId}&select=posting_banned_until,suspended_until`).catch(() => []);
+  const now = Date.now();
+  const on = (until: string | null | undefined) => !!until && Date.parse(until) > now;
+  return !p || (!on(p.posting_banned_until) && !on(p.suspended_until));
+}
+
+/**
+ * Makes the games' addresses match what moderators decided: hidden and waiting games' addresses
+ * show nothing, the others' work again. A few games per call; anyone signed in may ask, since it
+ * only follows the database.
+ */
+export async function syncSites(deps: Deps, limit = 20): Promise<{ synced: number }> {
+  const { db, store } = deps;
+  const cols = "select=id,hosted_site,mod_state,site_hidden";
+  const [hide, show] = await Promise.all([
+    db.select<{ id: string; hosted_site: string }>("games", `hosted_site=not.is.null&mod_state=not.is.null&site_hidden=is.false&${cols}&limit=${limit}`),
+    db.select<{ id: string; hosted_site: string }>("games", `hosted_site=not.is.null&mod_state=is.null&site_hidden=is.true&${cols}&limit=${limit}`),
+  ]);
+  let synced = 0;
+  for (const [list, hidden] of [[hide, true], [show, false]] as const) {
+    for (const g of list) {
+      const from = pointerKey(g.hosted_site, !hidden);
+      // No live version yet (or the pointer moved already): nothing to carry over.
+      const text = await store.getText(from).catch(() => "");
+      if (text) await store.put(pointerKey(g.hosted_site, hidden), text);
+      await store.remove(from);
+      await db.update("games", `id=eq.${g.id}`, { site_hidden: hidden });
+      synced++;
+    }
+  }
+  return { synced };
 }
 
 /** A picture named in toki.json: a file of the game (by its address) or an https link. */
@@ -247,7 +301,8 @@ export async function finishUpload(deps: Deps, user: HostUser, b: Record<string,
 
   const toki = readTokiJson(b.toki);
   const isolation = typeof b.isolation === "boolean" ? b.isolation : toki.isolation ?? game.needs_isolation ?? false;
-  await pointTo(store, build.site, build, isolation);
+  const hidden = !!game.mod_state;
+  await pointTo(store, build.site, build, isolation, hidden);
 
   // The live version becomes the one to roll back to; anything older goes now.
   const keepUntil = new Date(now.getTime() + KEEP_PREVIOUS_DAYS * 86400_000).toISOString();
@@ -261,7 +316,7 @@ export async function finishUpload(deps: Deps, user: HostUser, b: Record<string,
 
   const playUrl = siteUrl(build.site, config.domain, build.entry);
   const base = siteUrl(build.site, config.domain);
-  const patch: Record<string, unknown> = { play_url: playUrl, needs_isolation: isolation };
+  const patch: Record<string, unknown> = { play_url: playUrl, needs_isolation: isolation, site_hidden: hidden };
   // The game ran at a link elsewhere until now: Toki remembers it, so players' progress comes
   // along from there (src/lib/movedSaves.ts), however the game moved (upload, GitHub, Move to Toki).
   // Not when another game on Toki runs at that site: then it is that game's, and its players'
@@ -327,12 +382,12 @@ export async function rollBack(deps: Deps, user: HostUser, b: Record<string, unk
   if (!may(user, game)) throw new HostingError("not_allowed", 403);
   const [prev] = await db.select<BuildRow>("game_builds", `game_id=eq.${game.id}&status=eq.previous&delete_after=gt.${now.toISOString()}&select=id,game_id,site,status,entry,created_by,bytes&order=created_at.desc&limit=1`);
   if (!prev) throw new HostingError("no_previous", 404);
-  await pointTo(store, prev.site, prev, game.needs_isolation);
+  await pointTo(store, prev.site, prev, game.needs_isolation, !!game.mod_state);
   const keepUntil = new Date(now.getTime() + KEEP_PREVIOUS_DAYS * 86400_000).toISOString();
   await db.update("game_builds", `game_id=eq.${game.id}&status=eq.live`, { status: "previous", delete_after: keepUntil });
   await db.update("game_builds", `id=eq.${prev.id}`, { status: "live", live_at: now.toISOString(), delete_after: null });
   const playUrl = siteUrl(prev.site, config.domain, prev.entry);
-  await db.update("games", `id=eq.${game.id}`, { play_url: playUrl });
+  await db.update("games", `id=eq.${game.id}`, { play_url: playUrl, site_hidden: !!game.mod_state });
   return { play_url: playUrl };
 }
 
@@ -357,7 +412,7 @@ export async function sweep(deps: Deps, limit = 100): Promise<{ deleted: number 
     if (keys.length) await store.removeMany(keys);
     // A deleted game: its address stops working too (unless another game has the name by now).
     const [owner] = await db.select<{ id: string }>("games", `hosted_site=eq.${encodeURIComponent(d.site)}&select=id`);
-    if (!owner) await store.remove(`sites/${d.site}.json`);
+    if (!owner) await removePointers(store, d.site);
     await db.remove("game_builds", `id=eq.${d.id}`);
     deleted++;
   }

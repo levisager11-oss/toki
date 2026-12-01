@@ -1,0 +1,682 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useI18n, type Key } from "../lib/i18n";
+import { useAuth } from "../lib/auth";
+import { useTitle } from "../lib/useTitle";
+import { ago } from "../lib/feedback";
+import { termsApply, TERMS_CHANGES } from "../lib/terms";
+import { Avatar } from "../components/Avatar";
+import { Cover } from "../components/Cover";
+import { ReportsPanel } from "./Reports";
+import {
+  answerAppeal, CONTENT_TAGS, findPlayers, HIDE_REASONS, hideGame, LATER_HIDE, LATER_KINDS, lasts, lift, MIN_AGES, MOD_CHANGED, modAppeals, modChanged,
+  modErrorKey, modGame, modGames, modLog, modPlayer, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
+  SANCTION_REASONS, setModerator, setRating, setReview, setWord, showGame, useModCounts, useStanding,
+  type HideReason, type ModAction, type ModGame, type ModPlayer, type ModSettings, type SanctionKind, type Sanctioned,
+} from "../lib/moderation";
+
+const TABS = ["reports", "games", "appeals", "players", "banned", "log", "settings"] as const;
+type Tab = (typeof TABS)[number];
+
+/** The day moderators, posting bans and the other new rules start (src/lib/terms.ts). */
+const MOD_DATE = TERMS_CHANGES.find((c) => c.id === "moderation")!.date;
+
+/** Moderators: everything that waits for them, and their tools (/mod). */
+export function Mod() {
+  const { t, lang } = useI18n();
+  useTitle(t("nav.mod"));
+  const standing = useStanding();
+  const counts = useModCounts(standing.mod);
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "reports";
+  const go = (next: Tab, extra: Record<string, string> = {}) => setParams({ tab: next, ...extra });
+
+  if (!standing.loaded) return <p className="msg" aria-busy="true">{t("loading")}</p>;
+  if (!standing.mod) return <p className="msg">{t("mod.only")}</p>;
+  const count = (k: Tab) => (!counts ? 0 : k === "reports" ? counts.reports : k === "games" ? counts.games : k === "appeals" ? counts.appeals : 0);
+
+  return (
+    <section className="panel mod-page">
+      <h1 className="h">{t("nav.mod")}</h1>
+      <p className="lead">{t("mod.lead")}</p>
+      {!termsApply("moderation") && (
+        <p className="check">{t("mod.later", { date: new Date(`${MOD_DATE}T12:00:00`).toLocaleDateString(lang === "de" ? "de-CH" : "en-GB", { day: "numeric", month: "long" }) })}</p>
+      )}
+      <nav className="chips mod-tabs" aria-label={t("nav.mod")}>
+        {TABS.map((k) => (
+          <button key={k} type="button" className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}>
+            {t(`mod.tab.${k}` as Key)}
+            {count(k) > 0 && <span className="count-pill">{count(k)}</span>}
+          </button>
+        ))}
+      </nav>
+      {tab === "reports" && <ReportsPanel />}
+      {tab === "games" && <GamesTab gameId={params.get("game")} open={(id) => go("games", id ? { game: id } : {})} />}
+      {tab === "appeals" && <AppealsTab />}
+      {tab === "players" && <PlayersTab userId={params.get("u")} open={(id) => go("players", id ? { u: id } : {})} />}
+      {tab === "banned" && <BannedTab />}
+      {tab === "log" && <LogTab />}
+      {tab === "settings" && <SettingsTab />}
+    </section>
+  );
+}
+
+/** Loads again when a moderator acted somewhere (another tab of the page, the report list). */
+function useReload(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const on = () => setN((x) => x + 1);
+    window.addEventListener(MOD_CHANGED, on);
+    return () => window.removeEventListener(MOD_CHANGED, on);
+  }, []);
+  return n;
+}
+
+const dateText = (d: string, lang: string) => new Date(d).toLocaleString(lang === "de" ? "de-CH" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+// ---------- games ----------
+
+function GamesTab({ gameId, open }: { gameId: string | null; open: (id: string | null) => void }) {
+  const { t, lang } = useI18n();
+  const reload = useReload();
+  const [waiting, setWaiting] = useState<ModGame[] | null>(null);
+  const [hidden, setHidden] = useState<ModGame[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    modGames("waiting").then((g) => alive && setWaiting(g), () => alive && setErr(t("error")));
+    modGames("hidden").then((g) => alive && setHidden(g), () => alive && setErr(t("error")));
+    return () => {
+      alive = false;
+    };
+  }, [reload, t]);
+
+  const row = (g: ModGame) => (
+    <li key={g.id}>
+      <Cover slug={g.slug} cover={g.cover} image={g.thumbnail_url} />
+      <div className="info">
+        <button type="button" className="linkish title" onClick={() => open(g.id)}>{g.title}</button>
+        <span className="sub">
+          {g.author ? `@${g.author.username}` : "Toki"}
+          {g.mod_at && <> · {ago(g.mod_at, lang)}</>}
+          {g.mod_state === "hidden" && g.mod_reason && <> · {t(`hide.${g.mod_reason}` as Key)}</>}
+        </span>
+        {g.dev_note && <span className="sub">{t("mod.games.devNote")}: {lang === "de" ? `„${g.dev_note}“` : `“${g.dev_note}”`}</span>}
+      </div>
+      <button type="button" className="btn" onClick={() => open(g.id)}>{t("mod.games.open")}</button>
+    </li>
+  );
+
+  return (
+    <div>
+      {err && <p className="error" role="alert">{err}</p>}
+      {gameId && <GameCard id={gameId} close={() => open(null)} />}
+      <div className="sechead"><h2>{t("mod.games.waiting")}</h2></div>
+      <p className="lead">{t("mod.games.waitingHelp")}</p>
+      {waiting === null ? <p className="msg">{t("loading")}</p> : waiting.length === 0 ? <p className="msg">{t("mod.games.none")}</p> : <ul className="table my-list">{waiting.map(row)}</ul>}
+      <div className="sechead"><h2>{t("mod.games.hidden")}</h2></div>
+      {hidden === null ? <p className="msg">{t("loading")}</p> : hidden.length === 0 ? <p className="msg">{t("mod.games.none")}</p> : <ul className="table my-list">{hidden.map(row)}</ul>}
+    </div>
+  );
+}
+
+/** One game with everything a moderator can do with it. */
+function GameCard({ id, close }: { id: string; close: () => void }) {
+  const { t, lang } = useI18n();
+  const reload = useReload();
+  const [g, setG] = useState<ModGame | null | undefined>(undefined);
+  const [reason, setReason] = useState<HideReason>("rules");
+  const [note, setNote] = useState("");
+  const [age, setAge] = useState<number | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const later = !termsApply("moderation");
+  useEffect(() => {
+    let alive = true;
+    modGame(id).then((x) => {
+      if (!alive) return;
+      setG(x);
+      setAge(x?.min_age ?? null);
+      setTags(x?.content_tags ?? []);
+    }, () => alive && setG(null));
+    return () => {
+      alive = false;
+    };
+  }, [id, reload]);
+
+  if (g === undefined) return <p className="msg">{t("loading")}</p>;
+  if (g === null) return <p className="msg">{t("game.notFound")}</p>;
+  const run = async (f: () => Promise<void>, done: string) => {
+    setBusy(true);
+    setErr("");
+    setMsg("");
+    try {
+      await f();
+      setNote("");
+      setMsg(done);
+      modChanged();
+    } catch (e) {
+      setErr(t(modErrorKey(e) as Key));
+    }
+    setBusy(false);
+  };
+  const hide = (e: FormEvent) => {
+    e.preventDefault();
+    void run(() => hideGame(g.id, reason, note.trim()), t(g.mod_state === "waiting" ? "mod.games.rejected" : "mod.games.hiddenNow"));
+  };
+
+  return (
+    <div className="mod-card">
+      <div className="sechead">
+        <h2><Link to={`/game/${g.slug}`}>{g.title}</Link></h2>
+        <button type="button" className="btn" onClick={close}>{t("mod.close")}</button>
+      </div>
+      <p className="sub">
+        {g.author && <Link to={`/mod?tab=players&u=${g.created_by}`}>@{g.author.username}</Link>} · {g.play_url}
+      </p>
+      <p className={`check ${g.mod_state ? "warn" : "good"}`}>
+        <b>{t(g.mod_state === "hidden" ? "mod.games.stateHidden" : g.mod_state === "waiting" ? "mod.games.stateWaiting" : "mod.games.stateListed")}</b>
+        {g.mod_state === "hidden" && g.mod_reason && <> · {t(`hide.${g.mod_reason}` as Key)}</>}
+        {g.mod_note && <> · {lang === "de" ? `„${g.mod_note}“` : `“${g.mod_note}”`}</>}
+      </p>
+      {g.dev_note && <p>{t("mod.games.devNote")}: {lang === "de" ? `„${g.dev_note}“` : `“${g.dev_note}”`}</p>}
+      {err && <p className="error" role="alert">{err}</p>}
+      {msg && <p className="check good" role="status">{msg}</p>}
+
+      {g.mod_state && (
+        <div className="actions">
+          <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => showGame(g.id, note.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"))}>
+            {t(g.mod_state === "waiting" ? "mod.games.approve" : "mod.games.show")}
+          </button>
+        </div>
+      )}
+
+      <form className="mod-form" onSubmit={hide}>
+        <h3>{t(g.mod_state === "waiting" ? "mod.games.rejectTitle" : "mod.games.hideTitle")}</h3>
+        <label>
+          {t("mod.reasonLabel")}
+          <select value={reason} onChange={(e) => setReason(e.target.value as HideReason)}>
+            {HIDE_REASONS.map((r) => <option key={r} value={r} disabled={later && LATER_HIDE.includes(r)}>{t(`hide.${r}` as Key)}</option>)}
+          </select>
+        </label>
+        <label>
+          {t("mod.noteLabel")}
+          <textarea value={note} maxLength={500} rows={3} onChange={(e) => setNote(e.target.value)} placeholder={t("mod.games.notePlaceholder")} />
+        </label>
+        <button type="submit" className="btn danger" disabled={busy || !note.trim()}>{t(g.mod_state === "waiting" ? "mod.games.reject" : "mod.games.hide")}</button>
+      </form>
+
+      <form className="mod-form" onSubmit={(e) => {
+        e.preventDefault();
+        void run(() => setRating(g.id, age, tags, note.trim()), t("mod.games.rated"));
+      }}>
+        <h3>{t("mod.games.ratingTitle")}</h3>
+        <p className="sub">{t("mod.games.ratingHelp")}</p>
+        <label>
+          {t("mod.games.age")}
+          <select value={age ?? ""} onChange={(e) => setAge(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">{t("mod.games.ageAll")}</option>
+            {MIN_AGES.map((a) => <option key={a} value={a}>{a}+</option>)}
+          </select>
+        </label>
+        <fieldset className="tag-pick">
+          <legend>{t("mod.games.tags")}</legend>
+          {CONTENT_TAGS.map((tag) => (
+            <label key={tag} className="check-line">
+              <input type="checkbox" checked={tags.includes(tag)} onChange={(e) => setTags((x) => (e.target.checked ? [...x, tag] : x.filter((y) => y !== tag)))} />
+              {t(`tag.${tag}` as Key)}
+            </label>
+          ))}
+        </fieldset>
+        <button type="submit" className="btn" disabled={busy}>{t("mod.games.saveRating")}</button>
+      </form>
+    </div>
+  );
+}
+
+// ---------- appeals ----------
+
+function AppealsTab() {
+  const { t, lang } = useI18n();
+  const { profile } = useAuth();
+  const reload = useReload();
+  const [list, setList] = useState<ModAction[] | null>(null);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    modAppeals().then((l) => alive && setList(l), () => alive && setErr(t("error")));
+    return () => {
+      alive = false;
+    };
+  }, [reload, t]);
+  const answer = async (a: ModAction, accept: boolean) => {
+    setErr("");
+    try {
+      await answerAppeal(a.id, accept, answers[a.id]?.trim() ?? "");
+      modChanged();
+    } catch (e) {
+      setErr(t(modErrorKey(e) as Key));
+    }
+  };
+  return (
+    <div>
+      <p className="lead">{t("mod.appeals.help")}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      {list === null ? <p className="msg">{t("loading")}</p> : list.length === 0 ? <p className="msg">{t("mod.appeals.none")}</p> : (
+        <ul className="report-list">
+          {list.map((a) => {
+            const own = a.actor?.id === profile?.id && profile?.role !== "admin";
+            return (
+              <li key={a.id}>
+                <ActionLine a={a} />
+                <blockquote>{a.appeal}</blockquote>
+                <p className="sub">{t("mod.appeals.sent", { when: ago(a.appealed_at ?? a.created_at, lang) })}</p>
+                {own ? <p className="sub">{t("mod.appeals.own")}</p> : (
+                  <>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      value={answers[a.id] ?? ""}
+                      onChange={(e) => setAnswers((x) => ({ ...x, [a.id]: e.target.value }))}
+                      placeholder={t("mod.appeals.answer")}
+                      aria-label={t("mod.appeals.answer")}
+                    />
+                    <div className="actions">
+                      <button type="button" className="btn primary" disabled={!answers[a.id]?.trim()} onClick={() => answer(a, true)}>{t("mod.appeals.accept")}</button>
+                      <button type="button" className="btn" disabled={!answers[a.id]?.trim()} onClick={() => answer(a, false)}>{t("mod.appeals.reject")}</button>
+                    </div>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---------- players ----------
+
+function PlayersTab({ userId, open }: { userId: string | null; open: (id: string | null) => void }) {
+  const { t } = useI18n();
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Awaited<ReturnType<typeof findPlayers>> | null>(null);
+  const [err, setErr] = useState("");
+  const search = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    try {
+      setFound(await findPlayers(q));
+    } catch {
+      setErr(t("error"));
+    }
+  };
+  return (
+    <div>
+      <form className="inline-form mod-search" onSubmit={search} role="search">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("mod.players.search")} aria-label={t("mod.players.search")} />
+        <button type="submit" className="btn" disabled={!q.trim()}>{t("mod.players.find")}</button>
+      </form>
+      {err && <p className="error" role="alert">{err}</p>}
+      {found && (found.length === 0 ? <p className="msg">{t("mod.players.noneFound")}</p> : (
+        <ul className="mod-people">
+          {found.map((p) => (
+            <li key={p.id}>
+              <button type="button" className={`linkish person ${p.id === userId ? "on" : ""}`} onClick={() => open(p.id)}>
+                <Avatar person={p} size={24} /><b>@{p.username}</b>
+                {p.role !== "player" && <span className="role-badge">{t(p.role === "admin" ? "soc.role.admin" : "soc.role.dev")}</span>}
+                {p.moderator && <span className="role-badge">{t("mod.role")}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ))}
+      {userId && <PlayerCard key={userId} id={userId} />}
+    </div>
+  );
+}
+
+function PlayerCard({ id }: { id: string }) {
+  const { t, lang } = useI18n();
+  const { profile } = useAuth();
+  const reload = useReload();
+  const [p, setP] = useState<ModPlayer | null | undefined>(undefined);
+  const [kind, setKind] = useState<SanctionKind>("warn");
+  const [days, setDays] = useState(7);
+  const [reason, setReason] = useState<string>("harassment");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const later = !termsApply("moderation");
+  useEffect(() => {
+    let alive = true;
+    modPlayer(id).then((x) => alive && setP(x), () => alive && setP(null));
+    return () => {
+      alive = false;
+    };
+  }, [id, reload]);
+  if (p === undefined) return <p className="msg">{t("loading")}</p>;
+  if (p === null) return <p className="msg">{t("error")}</p>;
+
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true);
+    setErr("");
+    try {
+      await f();
+      setNote("");
+      modChanged();
+    } catch (e) {
+      setErr(t(modErrorKey(e) as Key));
+    }
+    setBusy(false);
+  };
+  const until = (d: string | null) => (d ? dateText(d, lang) : "");
+  const current: { kind: "mute" | "post_ban" | "suspend"; until: string | null }[] = [
+    { kind: "mute", until: p.banned_until },
+    { kind: "post_ban", until: p.posting_banned_until },
+    { kind: "suspend", until: p.suspended_until },
+  ];
+
+  return (
+    <div className="mod-card">
+      <div className="sechead">
+        <h2 className="person"><Avatar person={p} size={32} /> <Link to={`/u/${p.username}`}>@{p.username}</Link></h2>
+        <span className="sub">
+          {t(p.role === "admin" ? "soc.role.admin" : p.role === "creator" ? "soc.role.dev" : "mod.players.player")}
+          {p.moderator && <> · {t("mod.role")}</>} · {t("mod.players.joined", { when: ago(p.created_at, lang) })}
+        </span>
+      </div>
+      {p.bio && <blockquote>{p.bio}</blockquote>}
+      <p className="sub">{t("mod.players.reports", { open: p.reports.open, upheld: p.reports.upheld, sent: p.reports.sent })}</p>
+
+      <ul className="mod-now">
+        {current.map((c) => (
+          <li key={c.kind} className={lasts(c.until) ? "on" : ""}>
+            <span><b>{t(`mod.kind.${c.kind}` as Key)}</b>: {lasts(c.until) ? t("mod.players.until", { date: until(c.until) }) : t("mod.players.no")}</span>
+            {lasts(c.until) && p.may_act && <button type="button" className="btn small" disabled={busy} onClick={() => run(() => lift(p.id, c.kind))}>{t("mod.players.lift")}</button>}
+          </li>
+        ))}
+        <li className={p.needs_review ? "on" : ""}>
+          <span><b>{t("mod.players.review")}</b>: {t(p.needs_review ? "mod.players.yes" : "mod.players.no")}</span>
+          {p.may_act && (
+            <button type="button" className="btn small" disabled={busy} onClick={() => run(() => setReview(p.id, !p.needs_review, note.trim()))}>
+              {t(p.needs_review ? "mod.players.reviewOff" : "mod.players.reviewOn")}
+            </button>
+          )}
+        </li>
+        {profile?.role === "admin" && p.role !== "admin" && (
+          <li className={p.moderator ? "on" : ""}>
+            <span><b>{t("mod.role")}</b>: {t(p.moderator ? "mod.players.yes" : "mod.players.no")}</span>
+            <button type="button" className="btn small" disabled={busy} onClick={() => run(() => setModerator(p.id, !p.moderator))}>
+              {t(p.moderator ? "mod.players.unmakeMod" : "mod.players.makeMod")}
+            </button>
+          </li>
+        )}
+      </ul>
+      {profile?.role === "admin" && p.role !== "admin" && !p.moderator && later && <p className="hint">{t("mod.players.modLater")}</p>}
+
+      {err && <p className="error" role="alert">{err}</p>}
+      {p.may_act ? (
+        <form className="mod-form" onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => punish(p.id, kind, days, reason, note.trim()));
+        }}>
+          <h3>{t("mod.players.act")}</h3>
+          <div className="inline-form">
+            <label>
+              {t("mod.players.what")}
+              <select value={kind} onChange={(e) => setKind(e.target.value as SanctionKind)}>
+                {SANCTION_KINDS.map((k) => <option key={k} value={k} disabled={later && LATER_KINDS.includes(k)}>{t(`mod.kind.${k}` as Key)}</option>)}
+              </select>
+            </label>
+            {kind !== "warn" && (
+              <label>
+                {t("rep.banFor")}
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                  {SANCTION_DAYS.map((d) => <option key={d} value={d}>{t("rep.days", { n: d })}</option>)}
+                </select>
+              </label>
+            )}
+            <label>
+              {t("mod.reasonLabel")}
+              <select value={reason} onChange={(e) => setReason(e.target.value)}>
+                {SANCTION_REASONS.map((r) => <option key={r} value={r}>{t(`why.${r}` as Key)}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="sub">{t(`mod.kindHelp.${kind}` as Key)}</p>
+          <label>
+            {t("mod.noteLabel")}
+            <textarea value={note} rows={3} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={t("mod.players.notePlaceholder")} />
+          </label>
+          <button type="submit" className="btn danger" disabled={busy || !note.trim()}>{t(`mod.players.do.${kind}` as Key)}</button>
+        </form>
+      ) : (
+        <p className="hint">{t("mod.players.cant")}</p>
+      )}
+
+      {p.games.length > 0 && (
+        <>
+          <h3>{t("mod.players.games")}</h3>
+          <ul className="mod-games">
+            {p.games.map((g) => (
+              <li key={g.id}>
+                <Link to={`/mod?tab=games&game=${g.id}`}>{g.title}</Link>
+                {g.mod_state && <span className="st st-planned">{t(g.mod_state === "hidden" ? "mod.games.stateHidden" : "mod.games.stateWaiting")}</span>}
+                {g.min_age && <span className="age-tag">{g.min_age}+</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h3>{t("mod.players.history")}</h3>
+      {p.actions.length === 0 ? <p className="msg">{t("mod.log.none")}</p> : (
+        <ul className="mod-log">{p.actions.map((a) => <li key={a.id}><ActionLine a={a} withUser={false} /></li>)}</ul>
+      )}
+    </div>
+  );
+}
+
+// ---------- who is punished ----------
+
+function BannedTab() {
+  const { t, lang } = useI18n();
+  const reload = useReload();
+  const [list, setList] = useState<Sanctioned[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    modSanctioned().then((l) => alive && setList(l), () => alive && setErr(t("error")));
+    return () => {
+      alive = false;
+    };
+  }, [reload, t]);
+  return (
+    <div>
+      <p className="lead">{t("mod.banned.help")}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      {list === null ? <p className="msg">{t("loading")}</p> : list.length === 0 ? <p className="msg">{t("mod.banned.none")}</p> : (
+        <ul className="report-list">
+          {list.map((p) => (
+            <li key={p.id}>
+              <div className="msg-head">
+                <Link to={`/mod?tab=players&u=${p.id}`} className="person"><Avatar person={p} size={24} /><b>@{p.username}</b></Link>
+              </div>
+              <p>
+                {([["mute", p.banned_until], ["post_ban", p.posting_banned_until], ["suspend", p.suspended_until]] as const)
+                  .filter(([, u]) => lasts(u))
+                  .map(([k, u]) => <span key={k} className="st st-planned">{t(`mod.kind.${k}` as Key)} · {t("mod.players.until", { date: dateText(u!, lang) })}</span>)}
+                {p.needs_review && <span className="st st-planned">{t("mod.players.review")}</span>}
+              </p>
+              {p.last && <ActionLine a={p.last} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---------- the log ----------
+
+function LogTab() {
+  const { t } = useI18n();
+  const reload = useReload();
+  const [list, setList] = useState<ModAction[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    modLog().then((l) => {
+      if (!alive) return;
+      setList(l);
+      setMore(l.length === 50);
+    }, () => alive && setErr(t("error")));
+    return () => {
+      alive = false;
+    };
+  }, [reload, t]);
+  const next = async () => {
+    if (!list?.length) return;
+    try {
+      const l = await modLog(list[list.length - 1].id);
+      setList([...list, ...l]);
+      setMore(l.length === 50);
+    } catch {
+      setErr(t("error"));
+    }
+  };
+  return (
+    <div>
+      <p className="lead">{t("mod.log.help")}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      {list === null ? <p className="msg">{t("loading")}</p> : list.length === 0 ? <p className="msg">{t("mod.log.none")}</p> : (
+        <ul className="mod-log">{list.map((a) => <li key={a.id}><ActionLine a={a} withUser /></li>)}</ul>
+      )}
+      {more && <button type="button" className="btn" onClick={next}>{t("mod.log.more")}</button>}
+    </div>
+  );
+}
+
+/** One decision in the log: when, who, what, why, and its appeal. */
+function ActionLine({ a, withUser = true }: { a: ModAction; withUser?: boolean }) {
+  const { t, lang } = useI18n();
+  const what = a.kind === "lift" && a.what ? t(`mod.kind.${a.what}` as Key) : a.what ? t(`mod.what.${a.what}` as Key) : "";
+  return (
+    <div className="mod-action">
+      <p>
+        <time className="sub" dateTime={a.created_at}>{dateText(a.created_at, lang)}</time>{" "}
+        <b>{t(`mod.kind.${a.kind}` as Key)}</b>
+        {what && <> · {what}</>}
+        {a.days ? <> · {t("rep.days", { n: a.days })}</> : null}
+        {a.title && <> · {lang === "de" ? `„${a.title}“` : `“${a.title}”`}</>}
+        {a.game && !a.title && <> · <Link to={`/mod?tab=games&game=${a.game.id}`}>{a.game.title}</Link></>}
+      </p>
+      <p className="sub">
+        {withUser && a.user && <><Link to={`/mod?tab=players&u=${a.user.id}`}>@{a.user.username}</Link> · </>}
+        {t("mod.log.by", { who: a.actor ? `@${a.actor.username}` : "Toki" })}
+        {a.reason && <> · {t((a.reason.match(/^(16|18)\+$|^all$/) ? "mod.log.rating" : `mod.log.reason`) as Key, { reason: reasonText(t, a.reason) })}</>}
+      </p>
+      {a.note && <p className="mod-note">{a.note}</p>}
+      {a.appeal_state && (
+        <p className={`sub appeal-${a.appeal_state}`}>
+          {t(`mod.appeal.${a.appeal_state}` as Key)}
+          {a.appeal_by && <> · @{a.appeal_by.username}</>}
+          {a.appeal_answer && <> · {lang === "de" ? `„${a.appeal_answer}“` : `“${a.appeal_answer}”`}</>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A reason key as text: a punishment's reason, a report's category, a game's hiding reason, or an age. */
+function reasonText(t: ReturnType<typeof useI18n>["t"], reason: string): string {
+  if (reason === "chat") return t("why.chat");
+  if ((SANCTION_REASONS as readonly string[]).includes(reason)) return t(`why.${reason}` as Key);
+  if (["rules", "quality", "broken", "misleading", "reports"].includes(reason)) return t(`hide.${reason}` as Key);
+  if (["danger", "words", "ai"].includes(reason)) return t(`report.cat.${reason}` as Key);
+  if (reason === "all") return t("mod.games.ageAll");
+  return reason;
+}
+
+// ---------- settings ----------
+
+function SettingsTab() {
+  const { t } = useI18n();
+  const { profile } = useAuth();
+  const admin = profile?.role === "admin";
+  const [words, setWords] = useState<string[] | null>(null);
+  const [word, setWordText] = useState("");
+  const [s, setS] = useState<ModSettings | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    modWords().then((w) => alive && setWords(w), () => alive && setErr(t("error")));
+    modSettings().then((x) => alive && setS(x), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [t]);
+  const change = async (w: string, on: boolean) => {
+    setErr("");
+    try {
+      await setWord(w, on);
+      setWords(await modWords());
+      if (on) setWordText("");
+    } catch (e) {
+      setErr(t(modErrorKey(e) as Key));
+    }
+  };
+  return (
+    <div>
+      <div className="sechead"><h2>{t("mod.words.title")}</h2></div>
+      <p className="lead">{t("mod.words.help")}</p>
+      <form className="inline-form" onSubmit={(e) => {
+        e.preventDefault();
+        if (word.trim()) void change(word, true);
+      }}>
+        <input value={word} maxLength={60} onChange={(e) => setWordText(e.target.value)} placeholder={t("mod.words.add")} aria-label={t("mod.words.add")} />
+        <button type="submit" className="btn" disabled={word.trim().length < 2}>{t("mod.words.addButton")}</button>
+      </form>
+      {err && <p className="error" role="alert">{err}</p>}
+      {words === null ? <p className="msg">{t("loading")}</p> : words.length === 0 ? <p className="msg">{t("mod.words.none")}</p> : (
+        <ul className="word-list">
+          {words.map((w) => (
+            <li key={w}>
+              <code>{w}</code>
+              <button type="button" className="linkish" onClick={() => change(w, false)} aria-label={t("mod.words.remove", { word: w })}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {s && (
+        <form className="mod-form" onSubmit={(e) => {
+          e.preventDefault();
+          setSaved(false);
+          saveModSettings(s).then(() => setSaved(true), (x) => setErr(t(modErrorKey(x) as Key)));
+        }}>
+          <div className="sechead"><h2>{t("mod.settings.title")}</h2></div>
+          <label>
+            {t("mod.settings.autoHide")}
+            <input type="number" min={0} max={50} value={s.auto_hide_reports} disabled={!admin}
+              onChange={(e) => setS({ ...s, auto_hide_reports: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
+          </label>
+          <p className="sub">{t("mod.settings.autoHideHelp")}</p>
+          <label className="check-line">
+            <input type="checkbox" checked={s.ai_screen} disabled={!admin} onChange={(e) => setS({ ...s, ai_screen: e.target.checked })} />
+            {t("mod.settings.ai")}
+          </label>
+          <p className="sub">{t("mod.settings.aiHelp")}</p>
+          {admin ? <button type="submit" className="btn">{t("mod.settings.save")}</button> : <p className="hint">{t("mod.settings.adminOnly")}</p>}
+          {saved && <p className="check good" role="status">{t("mod.settings.saved")}</p>}
+        </form>
+      )}
+    </div>
+  );
+}

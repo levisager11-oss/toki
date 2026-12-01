@@ -60,8 +60,9 @@ const POST = "*, author:profiles!feedback_posts_author_id_fkey(username, role), 
 const REPLY = "*, author:profiles!feedback_replies_author_id_fkey(username, role)";
 
 /** An i18n key for what went wrong. */
-export function errorKey(error: { message?: string; code?: string } | null | undefined): LimitErrorKey | "fb.err.rateLimited" | "fb.err.tooShort" | "error" {
+export function errorKey(error: { message?: string; code?: string } | null | undefined): LimitErrorKey | "fb.err.rateLimited" | "fb.err.tooShort" | "mod.err.posting" | "error" {
   const m = error?.message ?? "";
+  if (m.includes("posting_banned")) return "mod.err.posting";
   if (m.includes("rate_limited")) return limitErrorKey(m) ?? "fb.err.rateLimited";
   if (error?.code === "23514") return "fb.err.tooShort";
   return "error";

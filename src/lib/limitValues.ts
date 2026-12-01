@@ -16,7 +16,7 @@ export const DEFAULT_LIMITS = {
 } as const;
 export const DEFAULT_KEEP = {
   chat_public: 7, chat_private: 30, notifications: 30, notifications_count: 100,
-  reports_handled: 30, reports_all: 60, ideas: 180, translations: 30, suggestions: 7, connect_runs: 90, trades: 30, activity: 30,
+  reports_handled: 30, reports_all: 60, mod_log: 365, ideas: 180, translations: 30, suggestions: 7, connect_runs: 90, trades: 30, activity: 30,
 } as const;
 
 export type LimitKey = keyof typeof DEFAULT_LIMITS;

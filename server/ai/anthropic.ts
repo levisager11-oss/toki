@@ -79,7 +79,13 @@ export function anthropicRequest(
     .map((m) =>
       m.role === "system"
         ? { role: "system" as const, content: m.content }
-        : { role: m.role, content: [{ type: "text" as const, text: m.content, ...(m.cache ? { cache_control: cacheControl } : {}) }] },
+        : {
+            role: m.role,
+            content: [
+              { type: "text" as const, text: m.content, ...(m.cache ? { cache_control: cacheControl } : {}) },
+              ...(m.images ?? []).flatMap((i) => [{ type: "text" as const, text: i.label }, { type: "image" as const, source: { type: "url" as const, url: i.url } }]),
+            ],
+          },
     ) as MessageParam[];
   const effort = opts.effort === false ? null : effortFor(config.thinking);
   // Structured outputs: the answer is always valid JSON of this shape.

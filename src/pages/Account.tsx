@@ -1,3 +1,4 @@
+import { useStanding } from "../lib/moderation";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -24,6 +25,7 @@ type Tab = (typeof TABS)[number];
 export function Account() {
   const { t } = useI18n();
   useTitle(t("nav.account"));
+  const standing = useStanding();
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -118,7 +120,7 @@ export function Account() {
             <LinkRow to="/my-games" title={t("nav.myGames")} help={t("account.myGamesHelp")} />
             <LinkRow to="/add" title={t("nav.addGame")} help={t("account.addHelp")} />
             <LinkRow to="/feedback/inbox" title={t("fb.inbox.title")} help={t("account.inboxHelp")} />
-            {profile.role === "admin" && <LinkRow to="/reports" title={t("nav.reports")} help={t("account.reportsHelp")} />}
+            {profile.role === "admin" && <LinkRow to="/mod" title={t("nav.mod")} help={t("account.reportsHelp")} />}
           </SettingGroup>
         ) : (
           <RedeemInvite />
@@ -143,6 +145,8 @@ export function Account() {
                 {!pwOpen && <button type="button" className="btn small" onClick={() => { setPwOpen(true); setPwSaved(false); }}>{t("account.change")}</button>}
               </SettingRow>
               <LinkRow to="/notifications" title={t("account.notifications")} help={t("account.notificationsHelp")} />
+              <LinkRow to="/decisions" title={t("nav.decisions")} help={t("acc.decisions")} />
+              {standing.mod && <LinkRow to="/mod" title={t("nav.mod")} help={t("account.reportsHelp")} />}
             </SettingGroup>
             <SettingGroup title={t("data.title")}>
               <AccountData />

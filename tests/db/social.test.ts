@@ -195,7 +195,8 @@ describe("reports and bans", () => {
     const [r] = await t.as<{ id: number; body: string; reason: string }>(admin, "select * from message_reports where message_id = $1", [m.id]);
     expect(r).toMatchObject({ body: "bad", reason: "rude" });
     await expect(rpc(a, "handle_report", [r.id, "banned", 1], ["bigint", "text", "integer"])).rejects.toThrow(/not_allowed/);
-    await rpc(admin, "handle_report", [r.id, "banned", 1], ["bigint", "text", "integer"]);
+    await expect(rpc(admin, "handle_report", [r.id, "banned", 1], ["bigint", "text", "integer"])).rejects.toThrow(/note_required/);
+    await rpc(admin, "handle_report", [r.id, "banned", 1, "mute", "Insults"], ["bigint", "text", "integer", "text", "text"]);
     expect(await t.admin("select * from messages where id = $1", [m.id])).toHaveLength(0);
     await expect(say(b, room)).rejects.toThrow(/banned/);
     await expect(rpc(b, "send_friend_request", [a.id], ["uuid"])).rejects.toThrow(/banned/);

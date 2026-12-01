@@ -30,7 +30,7 @@ import { lookup } from "node:dns/promises";
 import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib";
 import { isCheckableUrl } from "./embed-check.js";
 import { fetchText, privateAddress, type Lookup } from "./assist/pages.js";
-import { finishUpload, HostingError, startUpload, type Deps, type HostUser } from "./hosting.js";
+import { finishUpload, HostingError, removePointers, startUpload, type Deps, type HostUser } from "./hosting.js";
 import { deployCommit, type GitRow } from "./gitDeploy.js";
 import { buildKind, manualBuildLink, setUpBuild, type BuildSetup, type NoBuild } from "./gitBuild.js";
 import type { GitHubClient } from "./github.js";
@@ -800,6 +800,6 @@ export async function moveBack(deps: Deps, user: HostUser, gameId: string): Prom
   await db.update("games", `id=eq.${g.id}`, { play_url: from, moved_from: null, moved_at: null });
   await db.update("game_builds", `game_id=eq.${g.id}`, { status: "deleting", delete_after: (deps.now?.() ?? new Date()).toISOString() });
   await db.remove("game_git", `game_id=eq.${g.id}`);
-  if (g.hosted_site) await store.remove(`sites/${g.hosted_site}.json`);
+  if (g.hosted_site) await removePointers(store, g.hosted_site);
   return { play_url: from };
 }

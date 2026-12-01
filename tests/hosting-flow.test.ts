@@ -1,7 +1,7 @@
 // The whole hosting flow (start → upload → finish → roll back → clean-up) against a small
 // in-memory stand-in for the database's REST API and for Cloudflare R2.
 import { beforeEach, describe, expect, it } from "vitest";
-import { finishUpload, HostingError, rollBack, startUpload, sweep, type Deps } from "../server/hosting";
+import { finishUpload, HostingError, rollBack, startUpload, sweep, syncSites, type Deps } from "../server/hosting";
 import { buildRepo } from "../server/connect/buildRepo";
 
 import { fakeDb, fakeStore, type Row } from "./fakes";
@@ -253,5 +253,47 @@ describe("hosting a game", () => {
     expect(files.get(`b/${live.id}/index.html`)).toBe(100);
     expect(JSON.parse(pointers.get("sites/snake.json")!).build).toBe(live.id);
     expect(tables.game_builds.find((b) => b.id === s1.build_id)!.status).toBe("previous");
+  });
+});
+
+describe("games moderators hid", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+  const publish = async () => {
+    const s = await startUpload(deps, DEV, { game_id: ID, files: FILES });
+    uploadAll(s);
+    await finishUpload(deps, DEV, { build_id: s.build_id });
+    return s;
+  };
+
+  it("keeps a hidden game's address dark, also after a new version, and lights it again when it's back", async () => {
+    game().site_hidden = false;
+    const s = await publish();
+    expect(pointers.has("sites/snake.json")).toBe(true);
+    // a moderator hides it: the next sync moves the pointer where the Worker doesn't look
+    game().mod_state = "hidden";
+    expect(await syncSites(deps)).toEqual({ synced: 1 });
+    expect(pointers.has("sites/snake.json")).toBe(false);
+    expect(JSON.parse(pointers.get("hidden/snake.json")!).build).toBe(s.build_id);
+    expect(game().site_hidden).toBe(true);
+    expect(await syncSites(deps)).toEqual({ synced: 0 });
+    // a fix uploaded while it waits stays dark too
+    game().mod_state = "waiting";
+    now = new Date("2026-11-16T10:00:00Z");
+    const s2 = await publish();
+    expect(pointers.has("sites/snake.json")).toBe(false);
+    expect(JSON.parse(pointers.get("hidden/snake.json")!).build).toBe(s2.build_id);
+    // approved
+    game().mod_state = null;
+    expect(await syncSites(deps)).toEqual({ synced: 1 });
+    expect(JSON.parse(pointers.get("sites/snake.json")!).build).toBe(s2.build_id);
+    expect(pointers.has("hidden/snake.json")).toBe(false);
+    expect(game().site_hidden).toBe(false);
+  });
+
+  it("doesn't take new versions from developers banned from posting or suspended", async () => {
+    tables.profiles = [{ id: "dev", posting_banned_until: new Date(Date.now() + 86400_000).toISOString(), suspended_until: null }];
+    await expect(startUpload(deps, DEV, { game_id: ID, files: FILES })).rejects.toMatchObject({ code: "posting_banned" });
+    tables.profiles = [{ id: "dev", posting_banned_until: new Date(Date.now() - 86400_000).toISOString(), suspended_until: null }];
+    await startUpload(deps, DEV, { game_id: ID, files: FILES });
   });
 });

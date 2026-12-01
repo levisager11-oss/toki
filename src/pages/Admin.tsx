@@ -12,7 +12,7 @@ import { termsApply } from "../lib/terms";
 // The admin pages, in one place, so the sidebar needs only one link for them.
 const PAGES = [
   { to: "/applications", key: "applications" },
-  { to: "/reports", key: "reports" },
+  { to: "/mod", key: "mod" },
   { to: "/invites", key: "invites" },
   { to: "/admin/ai", key: "ai" },
   { to: "/admin/hosting", key: "hosting" },

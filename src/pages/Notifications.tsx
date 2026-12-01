@@ -10,6 +10,7 @@ import { Avatar } from "../components/Avatar";
 import { useTitle } from "../lib/useTitle";
 import { INVITE_MS, joinPath } from "../lib/invites";
 import { PushSwitch } from "../components/PushSwitch";
+import { reloadStanding } from "../lib/moderation";
 
 export function Notifications() {
   const { t, lang } = useI18n();
@@ -29,6 +30,8 @@ export function Notifications() {
         if (!alive) return;
         n.forEach((x) => !x.read_at && fresh.current.add(x.id));
         setList(n);
+        // A new decision may have changed what the account can do.
+        if (n.some((x) => !x.read_at && (x.kind === "moderation" || x.kind === "appeal_answer"))) reloadStanding();
         // Seen now: the bell goes back to 0, the list still shows which ones are new.
         if (n.some((x) => !x.read_at)) markNotificationsRead().then(refreshBadges, () => {});
       },
@@ -106,14 +109,59 @@ export function Notifications() {
         if (gameUpdate(d.topic)) return { line: t(updateKeys(d.topic!).notif as Key), to: `/my-games#update-${d.topic}` };
         return { line: t(d.topic === "multiplayer" ? "notif.devMultiplayer" : "notif.devNews"), to: "/my-games#toki-features" };
       case "moderation": {
-        // What was removed, the admin's reason, a ban if there is one, and how to object.
         const why = d.note ? ` ${t("mod.why", { note: d.note })}` : "";
-        const ban = d.days ? ` ${t("mod.banned", { n: d.days })}` : "";
-        return { line: `${t(`mod.removed.${d.what ?? "message"}`, { title: d.title ?? "" })}${why}${ban} ${t("mod.appeal")}`, to: "/imprint" };
+        const title = d.title ?? "";
+        const decision = d.id ? `/decisions#decision-${d.id}` : "/decisions";
+        const appeal = d.id ? ` ${t("notif.mod.appeal")}` : "";
+        const what = d.what ? t(`dec.what.${d.what}` as Key) : "";
+        const reason = d.reason ? t(`hide.${d.reason}` as Key) : "";
+        switch (d.action) {
+          case undefined:
+          case "remove": {
+            // Older ones have no action: something was removed, maybe with a chat ban.
+            const punish = d.punish ? ` ${t(`notif.mod.with.${d.punish}` as Key, { n: d.days ?? 0 })}`
+              : !d.action && d.days ? ` ${t("mod.banned", { n: d.days })}` : "";
+            const line = `${t(`mod.removed.${d.what ?? "message"}` as Key, { title })}${why}${punish}`;
+            return d.action ? { line: line + appeal, to: decision } : { line: `${line} ${t("mod.appeal")}`, to: "/imprint" };
+          }
+          case "warn":
+          case "mute":
+          case "post_ban":
+          case "suspend":
+            return { line: `${t(`notif.mod.${d.action}` as Key, { n: d.days ?? 0 })}${why}${appeal}`, to: decision };
+          case "lift":
+            return { line: t("notif.mod.lift", { what: d.what ? t(`dec.liftWhat.${d.what}` as Key) : "" }), to: "/decisions" };
+          case "hide_game":
+          case "reject_game":
+            return { line: `${t(d.action === "hide_game" ? "notif.mod.hideGame" : "notif.mod.rejectGame", { title, reason })}${why} ${t("notif.mod.gameOptions")}`, to: "/my-games" };
+          case "approve_game":
+          case "show_game":
+            return { line: `${t(d.action === "approve_game" ? "notif.mod.approveGame" : "notif.mod.showGame", { title })}${why}`, to: "/my-games" };
+          case "auto_hide":
+            return { line: `${t("notif.mod.autoHide", { what, title })}${appeal}`, to: d.what === "game" ? "/my-games" : decision };
+          case "restore":
+            return { line: t("notif.mod.restore", { what, title }), to: d.what === "game" ? "/my-games" : "/decisions" };
+          case "rating":
+            return { line: `${t(d.min_age ? "notif.mod.ratingAge" : "notif.mod.rating", { title, n: d.min_age ?? 0 })}${why}${appeal}`, to: decision };
+          case "review_on":
+          case "review_off":
+            return { line: `${t(`notif.mod.${d.action}` as Key)}${why}${d.action === "review_on" ? appeal : ""}`, to: decision };
+          case "moderator_on":
+            return { line: t("notif.mod.modOn"), to: "/mod" };
+          case "moderator_off":
+            return { line: t("notif.mod.modOff"), to: "/decisions" };
+          default:
+            return { line: t("notif.mod.other"), to: "/decisions" };
+        }
       }
+      case "appeal_answer":
+        return {
+          line: `${t(d.accepted ? "notif.appeal.accepted" : "notif.appeal.rejected", { title: d.title ?? "" })}${d.answer ? ` ${t("mod.why", { note: d.answer })}` : ""}`,
+          to: d.id ? `/decisions#decision-${d.id}` : "/decisions",
+        };
       case "report_done":
         return {
-          line: `${t(`mod.report.${d.what ?? "message"}`, { title: d.title ?? "" })} ${t(d.outcome === "dismissed" ? "mod.reportKept" : "mod.reportRemoved")}`,
+          line: `${t(`mod.report.${d.what ?? "message"}` as Key, { title: d.title ?? "" })} ${t(d.outcome === "dismissed" ? "mod.reportKept" : "mod.reportRemoved")}`,
           to: "/terms",
         };
       case "application":

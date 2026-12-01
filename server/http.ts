@@ -1,4 +1,5 @@
 // Shared parts of the AI and GitHub endpoints: answers, and who is asking.
+import { termsApply } from "../src/lib/terms.js";
 import { SUPABASE_KEY, SUPABASE_URL } from "./config.js";
 import { serviceDb, type Db } from "./db.js";
 import { serverEnv, type ServerEnv } from "./env.js";
@@ -11,7 +12,7 @@ export type Role = "admin" | "creator" | "player";
 export interface Ctx {
   env: ServerEnv;
   db: Db;
-  user: { id: string; username: string; role: Role };
+  user: { id: string; username: string; role: Role; moderator?: boolean };
   /** Where the AI key and the GitHub App come from: Vercel's settings, or set up on Toki. */
   sources: Sources;
 }
@@ -30,11 +31,14 @@ export async function context(request: Request, roles: Role[], fetchImpl: typeof
   const u = (await res.json()) as { id?: string };
   if (!isUuid(u.id)) return json({ error: "login_required" }, 401);
   const db = serviceDb(env.serviceKey, fetchImpl);
-  const [profile] = await db.select<Ctx["user"]>("profiles", `id=eq.${u.id}&select=id,username,role`);
+  const [profile] = await db.select<Ctx["user"]>("profiles", `id=eq.${u.id}&select=id,username,role,moderator`);
   if (!profile || !roles.includes(profile.role)) return json({ error: "not_allowed" }, 403);
   const full = await withSecrets(db, env);
   return { env: full.env, db, user: profile, sources: full.sources };
 }
+
+/** Admins, and moderators from the day the terms allow them (is_mod() in the database). */
+export const isModerator = (user: Ctx["user"]) => user.role === "admin" || (!!user.moderator && termsApply("moderation"));
 
 export async function body(request: Request): Promise<Record<string, unknown>> {
   try {

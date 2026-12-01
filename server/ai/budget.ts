@@ -2,7 +2,7 @@
 // per hour, the developer's quota and Toki's monthly cap), call the feature's model, then settle
 // the real cost.
 import type { Db } from "../db.js";
-import { AiError, complete, estimateTokens, type ChatMessage, type Completion, type ProviderName, type Thinking } from "./provider.js";
+import { AiError, complete, estimateMessageTokens, type ChatMessage, type Completion, type ProviderName, type Thinking } from "./provider.js";
 
 /** The AI features; each has its own model in ai_features (an empty model turns it off). */
 export const AI_FEATURES = [
@@ -56,7 +56,7 @@ export interface BudgetedCall {
 export async function reserve(call: Pick<BudgetedCall, "db" | "keys" | "userId" | "feature" | "testFeature" | "jobId" | "messages" | "maxTokens">): Promise<{ reservation: Reservation; inputTokens: number }> {
   if (!Object.values(call.keys).some(Boolean)) throw new AiError("not_configured");
   // Each message also costs a few tokens of its own.
-  const inputTokens = estimateTokens(call.messages.map((m) => m.content).join("\n")) + 10 * call.messages.length;
+  const inputTokens = estimateMessageTokens(call.messages) + 10 * call.messages.length;
   const reservation = await call.db.rpc<Reservation>("ai_reserve", {
     p_user: call.userId,
     p_feature: call.feature,

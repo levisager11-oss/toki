@@ -16,15 +16,18 @@ import { isHostedUrl } from "../lib/hostingRules";
 import { MultiplayerSetup } from "../components/SaveSupport";
 import { DevUpdates } from "../components/DevUpdates";
 import { formatDuration } from "../lib/analytics";
+import { HiddenGame } from "../components/HiddenGame";
+import { useStanding } from "../lib/moderation";
 
 export function MyGames() {
   const { t, lang } = useI18n();
   const { profile } = useAuth();
-  const { games, error } = useGames();
+  const { games, error } = useGames({ all: true });
   const ai = useAiStatus();
   const hosting = useHosting();
   const [daily, setDaily] = useState<Record<string, { plays: number[]; seconds: number[] }>>({});
   useTitle(profile?.role === "admin" ? t("my.allTitle") : t("my.title"));
+  const standing = useStanding();
 
   useEffect(() => {
     if (profile) myGameStats().then(setDaily).catch(() => {});
@@ -60,6 +63,7 @@ export function MyGames() {
           <Link to="/add" className="btn primary"><span aria-hidden="true">+</span>{t("my.add")}</Link>
         </div>
       </div>
+      {standing.needs_review && <p className="check warn">{t("my.review")} <Link to="/decisions">{t("nav.decisions")}</Link></p>}
       {list.length > 0 && Object.keys(daily).length > 0 && (
         <div className="stat-tiles my-overview">
           <div className="tile">
@@ -84,6 +88,8 @@ export function MyGames() {
                   {g.author ? `@${g.author.username}` : "Toki"} · {t(`cat.${g.category}`)}
                   {g.featured ? ` · ★ ${t("home.featured")}` : ""}
                 </span>
+                {g.mod_state && g.created_by === profile.id && <HiddenGame game={g} />}
+                {g.mod_state && g.created_by !== profile.id && <span className="sub"><Link to={`/mod?tab=games&game=${g.id}`}>{t(g.mod_state === "hidden" ? "mod.game.hidden" : "mod.game.waiting")}</Link></span>}
                 <span className="sub url">{g.play_url}</span>
                 <span className="sub my-links">
                   <Link to={`/game/${g.slug}/updates?new=1`}>{t("rel.new")}</Link>

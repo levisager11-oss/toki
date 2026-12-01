@@ -1,3 +1,4 @@
+import { syncSites } from "../lib/moderation";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -40,6 +41,8 @@ export function ReportButton({ kind, target, className = "linkish", startOpen = 
     try {
       await reportContent(kind, target, category, reason.trim());
       setDone(true);
+      // Enough reports hide a game: its address goes dark with it.
+      if (kind === "game") syncSites();
     } catch (e) {
       setErr(t(e instanceof SocialError ? e.key : "error"));
     }

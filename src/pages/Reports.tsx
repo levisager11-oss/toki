@@ -1,32 +1,37 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useI18n } from "../lib/i18n";
+import { useI18n, type Key } from "../lib/i18n";
 import { ago } from "../lib/feedback";
-import { handleReport, listReports, type Report } from "../lib/social";
-import { handleContentReport, listContentReports, REPORT_NOTE_MAX, type ContentReport } from "../lib/account";
+import { listReports, type Report } from "../lib/social";
+import { listContentReports, REPORT_NOTE_MAX, type ContentReport } from "../lib/account";
 import { Avatar } from "../components/Avatar";
 import { assistError, checkReports, useAiFeature } from "../lib/assist";
-import { nextTermsApply } from "../lib/terms";
-import { useTitle } from "../lib/useTitle";
+import { nextTermsApply, termsApply } from "../lib/terms";
+import { handleContent, handleMessage, LATER_KINDS, modChanged, modErrorKey, SANCTION_DAYS, SANCTION_KINDS, syncSites, type SanctionKind } from "../lib/moderation";
 
-/** Admins: reported chat messages, and reported games, profiles, feedback posts and ideas. */
-export function Reports() {
+/**
+ * Moderators: reported chat messages, and reported games, profiles, feedback posts, ideas, reviews
+ * and cosmetics (the "Reports" tab of /mod). Also what Toki's own checks found: blocked words and
+ * the AI's look at new posts.
+ */
+export function ReportsPanel() {
   const { t, lang } = useI18n();
-  useTitle(t("nav.reports"));
   const [open, setOpen] = useState(true);
   const [list, setList] = useState<Report[] | null>(null);
   const [other, setOther] = useState<ContentReport[] | null>(null);
-  // The reason the owner is told, per report.
-  const [notes, setNotes] = useState<Record<number, string>>({});
+  // The reason the owner is told, per report (messages by their id, the others by "c" + id).
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [kind, setKind] = useState<SanctionKind>("mute");
   const [days, setDays] = useState(7);
   const [err, setErr] = useState("");
   const [reload, setReload] = useState(0);
-  // The AI's first look at open reports (an admin still decides).
+  const later = !termsApply("moderation");
+  // The AI's first look at open reports (a moderator still decides).
   // Only from the day the terms allow it (src/lib/terms.ts).
   const aiOn = useAiFeature("moderate") && nextTermsApply();
   const [checking, setChecking] = useState(false);
   const [aiMsg, setAiMsg] = useState("");
-  const unchecked = (list ?? []).some((r) => !r.ai_verdict) || (other ?? []).some((r) => !r.ai_verdict);
+  const unchecked = (list ?? []).some((r) => !r.ai_verdict) || (other ?? []).some((r) => !r.ai_verdict && r.category !== "ai");
   const askAi = async () => {
     setChecking(true);
     setAiMsg("");
@@ -54,33 +59,42 @@ export function Reports() {
     };
   }, [open, reload, t]);
 
+  const done = () => {
+    setReload((n) => n + 1);
+    modChanged();
+  };
+  const fail = (e: unknown) => setErr(t(modErrorKey(e) as Key));
+
   const act = async (r: Report, outcome: "dismissed" | "deleted" | "banned") => {
     setErr("");
     try {
-      await handleReport(r.id, outcome, outcome === "banned" ? days : 0);
-      setReload((n) => n + 1);
-    } catch {
-      setErr(t("error"));
+      await handleMessage(r.id, outcome, notes[r.id]?.trim() ?? "", days, kind);
+      done();
+    } catch (e) {
+      fail(e);
     }
   };
 
   const actOther = async (r: ContentReport, outcome: "dismissed" | "removed" | "banned") => {
     setErr("");
     try {
-      await handleContentReport(r.id, outcome, notes[r.id]?.trim() ?? "", outcome === "banned" ? days : 0);
-      setReload((n) => n + 1);
-    } catch {
-      setErr(t("error"));
+      await handleContent(r.id, outcome, notes[`c${r.id}`]?.trim() ?? "", days, kind);
+      if (r.kind === "game") syncSites();
+      done();
+    } catch (e) {
+      fail(e);
     }
   };
   // Where the reported thing is. Ideas and feedback posts open by their id; games and profiles by name.
   const where = (r: ContentReport) =>
-    r.kind === "feedback" ? `/feedback/${r.target}` : r.kind === "idea" ? `/ideas/${r.target}` : r.kind === "profile" && r.owner ? `/u/${r.owner.username}` : null;
+    r.kind === "feedback" ? `/feedback/${r.target}` : r.kind === "idea" ? `/ideas/${r.target}` : r.kind === "profile" && r.owner ? `/u/${r.owner.username}`
+      : r.kind === "game" ? `/mod?tab=games&game=${r.target}` : null;
+  const punishLabel = t(`mod.kind.${kind}` as Key) + (kind === "warn" ? "" : ` · ${t("rep.days", { n: days })}`);
 
   return (
-    <section className="panel reports">
+    <div className="reports">
       <div className="sechead">
-        <h1 className="h">{t("nav.reports")}</h1>
+        <h2>{t("rep.messages")}</h2>
         <div className="chips" role="group">
           <button type="button" className={open ? "on" : ""} aria-pressed={open} onClick={() => setOpen(true)}>{t("rep.open")}</button>
           <button type="button" className={!open ? "on" : ""} aria-pressed={!open} onClick={() => setOpen(false)}>{t("rep.handled")}</button>
@@ -88,12 +102,24 @@ export function Reports() {
       </div>
       <p className="lead">{t("rep.help")}</p>
       {open && (!!list?.length || !!other?.length) && (
-        <label className="inline-form">
-          {t("rep.banFor")}
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[1, 7, 30, 365].map((d) => <option key={d} value={d}>{t("rep.days", { n: d })}</option>)}
-          </select>
-        </label>
+        <div className="inline-form punish-pick">
+          <label>
+            {t("rep.punish")}
+            <select value={kind} onChange={(e) => setKind(e.target.value as SanctionKind)}>
+              {SANCTION_KINDS.map((k) => (
+                <option key={k} value={k} disabled={later && LATER_KINDS.includes(k)}>{t(`mod.kind.${k}` as Key)}</option>
+              ))}
+            </select>
+          </label>
+          {kind !== "warn" && (
+            <label>
+              {t("rep.banFor")}
+              <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                {SANCTION_DAYS.map((d) => <option key={d} value={d}>{t("rep.days", { n: d })}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
       )}
       {open && aiOn && unchecked && (
         <div className="setup-row">
@@ -108,22 +134,31 @@ export function Reports() {
           {list.map((r) => (
             <li key={r.id}>
               <div className="msg-head">
-                {r.author ? <Link to={`/u/${r.author.username}`} className="person"><Avatar person={r.author} size={24} /><b>@{r.author.username}</b></Link> : <b>?</b>}
+                {r.author ? <Link to={`/mod?tab=players&u=${r.author.id}`} className="person"><Avatar person={r.author} size={24} /><b>@{r.author.username}</b></Link> : <b>?</b>}
                 <time className="sub">{ago(r.created_at, lang)}</time>
               </div>
               <blockquote>{r.body}</blockquote>
               <AiVerdict verdict={r.ai_verdict} reason={r.ai_reason} />
               <p className="sub">
-                {t("rep.by", { who: r.reporter ? `@${r.reporter.username}` : "?" })}
+                {r.reporter ? t("rep.by", { who: `@${r.reporter.username}` }) : t("rep.byToki")}
                 {r.reason && <> · {lang === "de" ? `„${r.reason}“` : `“${r.reason}”`}</>}
                 {r.chat_id && <> · <Link to={`/chat/${r.chat_id}`}>{t("rep.openChat")}</Link></>}
               </p>
               {open ? (
-                <div className="actions">
-                  <button type="button" className="btn" onClick={() => act(r, "dismissed")}>{t("rep.dismiss")}</button>
-                  <button type="button" className="btn" onClick={() => act(r, "deleted")} disabled={!r.message_id}>{t("rep.delete")}</button>
-                  <button type="button" className="btn danger" onClick={() => act(r, "banned")}>{t("rep.ban", { n: days })}</button>
-                </div>
+                <>
+                  <input
+                    maxLength={REPORT_NOTE_MAX}
+                    value={notes[r.id] ?? ""}
+                    onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
+                    placeholder={t("rep.other.note")}
+                    aria-label={t("rep.other.note")}
+                  />
+                  <div className="actions">
+                    <button type="button" className="btn" onClick={() => act(r, "dismissed")}>{t("rep.dismiss")}</button>
+                    <button type="button" className="btn" onClick={() => act(r, "deleted")} disabled={!r.message_id}>{t("rep.delete")}</button>
+                    <button type="button" className="btn danger" onClick={() => act(r, "banned")} disabled={!r.author || !notes[r.id]?.trim()} title={notes[r.id]?.trim() ? undefined : t("rep.needReason")}>{t("rep.deletePunish", { what: punishLabel })}</button>
+                  </div>
+                </>
               ) : (
                 <p className="sub">{t(`rep.outcome.${r.outcome ?? "dismissed"}`)}</p>
               )}
@@ -140,29 +175,30 @@ export function Reports() {
             <li key={r.id}>
               <div className="msg-head">
                 <b>{t(`mod.what.${r.kind}`)}: {where(r) ? <Link to={where(r)!}>{r.title}</Link> : r.title}</b>
-                <span className="st st-planned">{t(`report.cat.${r.category}`)}</span>
+                <span className="st st-planned">{t(`report.cat.${r.category}` as Key)}</span>
                 <time className="sub">{ago(r.created_at, lang)}</time>
               </div>
               {r.category === "danger" && <p className="error">{t("rep.danger")}</p>}
+              {r.auto_hidden && open && <p className="check warn">{t("rep.autoHidden")}</p>}
               {r.reason && <blockquote>{r.reason}</blockquote>}
               <AiVerdict verdict={r.ai_verdict} reason={r.ai_reason} />
               <p className="sub">
-                {t("rep.by", { who: r.reporter ? `@${r.reporter.username}` : "?" })}
-                {r.owner && <> · {t("rep.other.owner")} <Link to={`/u/${r.owner.username}`}>@{r.owner.username}</Link></>}
+                {r.reporter ? t("rep.by", { who: `@${r.reporter.username}` }) : t("rep.byToki")}
+                {r.owner && <> · {t("rep.other.owner")} <Link to={`/mod?tab=players&u=${r.owner.id}`}>@{r.owner.username}</Link></>}
               </p>
               {open ? (
                 <>
                   <input
                     maxLength={REPORT_NOTE_MAX}
-                    value={notes[r.id] ?? ""}
-                    onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
+                    value={notes[`c${r.id}`] ?? ""}
+                    onChange={(e) => setNotes((n) => ({ ...n, [`c${r.id}`]: e.target.value }))}
                     placeholder={t("rep.other.note")}
                     aria-label={t("rep.other.note")}
                   />
                   <div className="actions">
                     <button type="button" className="btn" onClick={() => actOther(r, "dismissed")}>{t("rep.dismiss")}</button>
                     <button type="button" className="btn danger" onClick={() => actOther(r, "removed")}>{t(`rep.other.remove.${r.kind}`)}</button>
-                    <button type="button" className="btn danger" onClick={() => actOther(r, "banned")} disabled={!r.owner}>{t("rep.other.removeBan", { n: days })}</button>
+                    <button type="button" className="btn danger" onClick={() => actOther(r, "banned")} disabled={!r.owner || !notes[`c${r.id}`]?.trim()} title={notes[`c${r.id}`]?.trim() ? undefined : t("rep.needReason")}>{t("rep.removePunish", { what: punishLabel })}</button>
                   </div>
                 </>
               ) : (
@@ -172,7 +208,7 @@ export function Reports() {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 

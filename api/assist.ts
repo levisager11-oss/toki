@@ -14,21 +14,21 @@ import { AiError } from "../server/ai/provider.js";
 import { AI_FEATURES, budgetedCompletion, featureOn, type AiFeature } from "../server/ai/budget.js";
 import { budgetedBatch, collectBatch } from "../server/ai/batch.js";
 import {
-  applicationPrompt, codeChanges, recentPulls, describePrompt, moderatePrompt, readModerate, type ReportItem, improvePrompt, improveText, inboxPrompt, plain, readDescribe, readImprove,
+  applicationPrompt, codeChanges, recentPulls, describePrompt, moderatePrompt, readModerate, screenPrompt, type ReportItem, type ScreenItem, improvePrompt, improveText, inboxPrompt, plain, readDescribe, readImprove,
   readRelease, readSimilar, readSuggest, readTranslation, releasePrompt, reviseReleasePrompt, similarPrompt, suggestPrompt, translatePrompt, type CatalogGame, type ImprovePost,
   type InboxPost, type Lang, type ReleasePull,
 } from "../server/assist/prompts.js";
 import { linksIn, readPage } from "../server/assist/pages.js";
 import { cleanTurns, guideFiles, helpPrompt, learnPrompt, scoreText, type HelpGame, type HelpPlayer } from "../server/assist/help.js";
 import { MAX_SAVE_SUMMARY } from "../src/lib/saveSummary.js";
-import { nextTermsApply } from "../src/lib/terms.js";
+import { nextTermsApply, termsApply } from "../src/lib/terms.js";
 import { pickFiles } from "../server/connect/files.js";
 import { errorDetail } from "../server/connect/agent.js";
 import { DbError, userDb, type Db } from "../server/db.js";
 import { githubConfigured } from "../server/env.js";
 import { github, GitHubError } from "../server/github.js";
 import { mayUseRepo } from "../server/githubAccess.js";
-import { body, context, isUuid, json, type Ctx } from "../server/http.js";
+import { body, context, isModerator, isUuid, json, type Ctx } from "../server/http.js";
 import type { ChatMessage } from "../server/ai/provider.js";
 import { SCHEMAS } from "../server/assist/schemas.js";
 import { basics, gameFolder, readScan, readTokiJson, scanPrompt, withToki, type ScanFile } from "../server/assist/scan.js";
@@ -66,6 +66,8 @@ export async function POST(request: Request) {
         return await application(ctx, b, lang);
       case "moderate":
         return await moderate(ctx, lang);
+      case "screen":
+        return await screen(ctx, lang);
       case "help":
         return await help(ctx, b, lang);
       case "help_setup":
@@ -549,7 +551,7 @@ const MODERATE_BATCH = 10;
  * reason), kept on each report. An admin always decides; nothing is removed here.
  */
 async function moderate(ctx: Ctx, lang: Lang) {
-  if (ctx.user.role !== "admin") return json({ error: "not_allowed" }, 403);
+  if (!isModerator(ctx.user)) return json({ error: "not_allowed" }, 403);
   // The terms allow it only from the day their announced change applies (src/lib/terms.ts).
   if (!nextTermsApply()) return json({ error: "not_yet" }, 403);
   const [messages, content] = await Promise.all([
@@ -591,6 +593,111 @@ async function moderate(ctx: Ctx, lang: Lang) {
     ),
   );
   return json({ checked: verdicts.size, more: messages.length === MODERATE_BATCH || content.length === MODERATE_BATCH });
+}
+
+// ---------- the AI's look at new public posts and game listings (moderators) ----------
+
+/** Queued posts the AI looks at per call. */
+const SCREEN_BATCH = 8;
+/** Pictures per game listing (cover, banner and a few screenshots). */
+const SCREEN_IMAGES = 4;
+/** Picture links the AI services can read (no SVG). */
+const PICTURE = /^https:\/\/[^\s?#]+\.(png|jpe?g|gif|webp)(\?[^\s#]*)?$/i;
+
+type QueueRow = { kind: ScreenItem["kind"]; target: string; created_at: string };
+
+/**
+ * Moderators' browsers call this every few minutes: the AI looks at public posts and game listings
+ * that changed since (queued by the database, moderation_scan) and files a report for the ones that
+ * may break Toki's rules. A moderator always decides; nothing is hidden or removed here.
+ */
+async function screen(ctx: Ctx, lang: Lang) {
+  if (!isModerator(ctx.user)) return json({ error: "not_allowed" }, 403);
+  if (!termsApply("moderation")) return json({ error: "not_yet" }, 403);
+  const queue = await ctx.db.select<QueueRow>("mod_screen_queue", `select=kind,target,created_at&order=created_at&limit=${SCREEN_BATCH}`);
+  if (!queue.length) return json({ checked: 0, flagged: 0, more: false });
+  const done = (q: QueueRow) =>
+    ctx.db.remove("mod_screen_queue", `kind=eq.${q.kind}&target=eq.${q.target}&created_at=lte.${encodeURIComponent(q.created_at)}`).catch(() => {});
+  const todo: { q: QueueRow; item: ScreenItem; report: { kind: string; target: string } }[] = [];
+  for (const q of queue) {
+    const found = await screenItem(ctx, q).catch(() => null);
+    if (found) todo.push({ q, ...found });
+    else await done(q); // gone, hidden or empty by now
+  }
+  if (!todo.length) return json({ checked: 0, flagged: 0, more: queue.length === SCREEN_BATCH });
+  const items = todo.map((e) => e.item);
+  let answer: string;
+  try {
+    answer = await ask(ctx, "moderate", screenPrompt(items, lang), { schema: SCHEMAS.moderate });
+  } catch (e) {
+    // A picture the AI service couldn't fetch fails the whole call: once more without pictures.
+    if (!(e instanceof AiError) || e.code !== "provider_error" || !items.some((i) => i.images.length)) throw e;
+    answer = await ask(ctx, "moderate", screenPrompt(items.map((i) => ({ ...i, images: [] })), lang), { schema: SCHEMAS.moderate });
+  }
+  const verdicts = readModerate(answer, todo.length);
+  if (!verdicts.size) return json({ error: "ai_bad_answer" }, 502);
+  let flagged = 0;
+  for (const [i, v] of verdicts) {
+    if (v.verdict !== "keep") {
+      const r = todo[i].report;
+      const reason = `${v.verdict === "remove" ? "AI: likely breaks the rules." : "AI: worth a look."} ${v.reason}`.slice(0, 1000);
+      await ctx.db.rpc("file_ai_report", { p_kind: r.kind, p_target: r.target, p_reason: reason }).catch(() => {});
+      flagged++;
+    }
+  }
+  // Only the ones the AI answered for are done; the others wait for the next call.
+  await Promise.all([...verdicts.keys()].map((i) => done(todo[i].q)));
+  return json({ checked: verdicts.size, flagged, more: queue.length === SCREEN_BATCH });
+}
+
+/** A queued post as it is now, with what a report about it points at; null when there's nothing to look at. */
+async function screenItem(ctx: Ctx, q: QueueRow): Promise<{ item: ScreenItem; report: { kind: string; target: string } } | null> {
+  if (!isUuid(q.target)) return null;
+  const one = async <T,>(table: string, cols: string) => (await ctx.db.select<T>(table, `id=eq.${q.target}&select=${cols}`))[0];
+  const pics = (urls: (string | null | undefined)[]) => urls.filter((u): u is string => !!u && PICTURE.test(u)).slice(0, SCREEN_IMAGES);
+  const item = (text: string, images: string[] = []): ScreenItem => ({ kind: q.kind, text: text.trim(), images });
+  switch (q.kind) {
+    case "review": {
+      const r = await one<{ body: string; hidden: boolean; game: { title: string } | null }>("game_reviews", "body,hidden,game:games(title)");
+      if (!r || r.hidden || !r.body.trim()) return null;
+      return { item: item(`About the game "${r.game?.title ?? "?"}":\n${r.body}`), report: { kind: "review", target: q.target } };
+    }
+    case "feedback": {
+      const p = await one<{ title: string; body: string; private: boolean; hidden: boolean }>("feedback_posts", "title,body,private,hidden");
+      if (!p || p.private || p.hidden) return null;
+      return { item: item(`${p.title}\n${p.body ?? ""}`), report: { kind: "feedback", target: q.target } };
+    }
+    case "feedback_reply": {
+      const r = await one<{ body: string; post: { private: boolean; hidden: boolean } | null }>("feedback_replies", "body,post:feedback_posts(private,hidden)");
+      if (!r || !r.post || r.post.private || r.post.hidden) return null;
+      return { item: item(r.body), report: { kind: "feedback_reply", target: q.target } };
+    }
+    case "idea": {
+      const p = await one<{ title: string; body: string }>("game_ideas", "title,body");
+      if (!p) return null;
+      return { item: item(`${p.title}\n${p.body ?? ""}`), report: { kind: "idea", target: q.target } };
+    }
+    case "idea_reply": {
+      const r = await one<{ body: string }>("game_idea_replies", "body");
+      if (!r) return null;
+      return { item: item(r.body), report: { kind: "idea_reply", target: q.target } };
+    }
+    case "profile": {
+      const p = await one<{ username: string; bio: string; avatar_url: string | null }>("profiles", "username,bio,avatar_url");
+      if (!p) return null;
+      return { item: item(`Username: ${p.username}\nBio: ${p.bio ?? ""}`, pics([p.avatar_url])), report: { kind: "profile", target: q.target } };
+    }
+    case "game": {
+      const g = await one<{ title: string; description: string; controls: string; thumbnail_url: string | null; banner_url: string | null; screenshots: string[] | null; mod_state: string | null }>(
+        "games", "title,description,controls,thumbnail_url,banner_url,screenshots,mod_state");
+      if (!g || g.mod_state === "hidden") return null;
+      return {
+        item: item(`Title: ${g.title}\nDescription: ${g.description ?? ""}\nControls: ${g.controls ?? ""}`, pics([g.thumbnail_url, g.banner_url, ...(g.screenshots ?? [])])),
+        report: { kind: "game", target: q.target },
+      };
+    }
+  }
+  return null;
 }
 
 // ---------- the game helper ("Ask AI") ----------

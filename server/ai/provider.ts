@@ -13,6 +13,18 @@ export interface ChatMessage {
    * instead of joining the instructions at the start, so the start can stay cached.
    */
   late?: boolean;
+  /**
+   * Pictures for the AI to look at (https links), each after a short line that says what it is.
+   * User messages only; they follow the message's text.
+   */
+  images?: { label: string; url: string }[];
+}
+
+/** What the AI counts for a picture (Anthropic: about 1600 tokens for a large one). */
+export const IMAGE_TOKENS = 1600;
+
+export function estimateMessageTokens(messages: ChatMessage[]): number {
+  return estimateTokens(messages.map((m) => m.content).join("\n")) + IMAGE_TOKENS * messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
 }
 
 export interface Completion {
@@ -170,7 +182,10 @@ async function openaiCompatible(
         headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
         body: JSON.stringify({
           model: config.model,
-          messages: withNoThink(req.messages, config.thinking).map(({ role, content }) => ({ role, content })),
+          messages: withNoThink(req.messages, config.thinking).map(({ role, content, images }) =>
+            images?.length
+              ? { role, content: [{ type: "text", text: content }, ...images.flatMap((i) => [{ type: "text", text: i.label }, { type: "image_url", image_url: { url: i.url } }])] }
+              : { role, content }),
           ...thinkingFields(config.thinking, quirks),
           // 0: no limit, the model may use as many tokens as it can (the free AI).
           ...(req.maxTokens > 0 ? { max_tokens: req.maxTokens } : {}),
@@ -219,7 +234,7 @@ async function openaiCompatible(
   const known = typeof usage?.prompt_tokens === "number" && typeof usage?.completion_tokens === "number";
   return {
     text,
-    inputTokens: known ? usage!.prompt_tokens! : estimateTokens(req.messages.map((m) => m.content).join("\n")),
+    inputTokens: known ? usage!.prompt_tokens! : estimateMessageTokens(req.messages),
     outputTokens: known ? usage!.completion_tokens! : estimateTokens(text),
     estimated: !known,
   };

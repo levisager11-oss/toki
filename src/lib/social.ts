@@ -7,7 +7,7 @@ import { progressMaybeChanged } from "./cosmetics";
 
 /** An i18n key for what went wrong, from the server's error. */
 export type SocialErrorKey =
-  | "soc.err.banned" | "soc.err.blocked" | "soc.err.notFriends" | "soc.err.rateLimited"
+  | "soc.err.banned" | "mod.err.posting" | "mod.err.suspended" | "soc.err.blocked" | "soc.err.notFriends" | "soc.err.rateLimited"
   | "soc.err.groupFull" | "soc.err.login" | "soc.err.badCode" | "soc.err.partyFull" | LimitErrorKey | "error";
 
 export class SocialError extends Error {
@@ -18,6 +18,7 @@ export class SocialError extends Error {
 
 export function socialErrorKey(error: { message?: string } | null | undefined): SocialErrorKey {
   const m = error?.message ?? "";
+  if (m.includes("posting_banned")) return "mod.err.posting";
   if (m.includes("banned")) return "soc.err.banned";
   if (m.includes("blocked")) return "soc.err.blocked";
   if (m.includes("not_friends") || m.includes("not_member")) return "soc.err.notFriends";
@@ -258,8 +259,9 @@ export async function listReports(open: boolean): Promise<Report[]> {
   if (error) throw fail(error);
   return data as unknown as Report[];
 }
-export const handleReport = (id: number, outcome: "dismissed" | "deleted" | "banned", days = 0) =>
-  rpc<void>("handle_report", { p_report: id, p_outcome: outcome, p_days: days });
+/** Moderators: "banned" deletes the message and gives its sender `punish` for `days`. */
+export const handleReport = (id: number, outcome: "dismissed" | "deleted" | "banned", days = 0, punish = "mute", note = "") =>
+  rpc<void>("handle_report", { p_report: id, p_outcome: outcome, p_days: days, p_punish: punish, p_note: note });
 
 // ---------- notifications ----------
 
@@ -278,7 +280,9 @@ export type NotificationKind =
   /** Toki 2.0: a new level, a friend's trade (or what became of yours), a review of your game, the developer's answer to yours */
   | "level_up" | "trade" | "review" | "review_reply"
   /** a developer you follow released a new game or a big update */
-  | "follow_news";
+  | "follow_news"
+  /** a moderator answered your appeal */
+  | "appeal_answer";
 
 export interface Notification {
   id: number;
@@ -307,10 +311,19 @@ export interface Notification {
     /** application: which developer application */
     application?: string;
     /** moderation, report_done: what it was about, the admin's reason, days banned, and what the admin did */
-    what?: "game" | "profile" | "feedback" | "idea" | "message" | "review";
+    what?: string;
     note?: string;
     days?: number | null;
     outcome?: "dismissed" | "removed" | "banned";
+    /** moderation: what a moderator did (missing in older ones: something was removed), the decision's
+     * id, a punishment that came with a removal, and why a game was hidden. appeal_answer: the answer */
+    action?: string;
+    id?: number;
+    punish?: string | null;
+    reason?: string;
+    min_age?: number | null;
+    accepted?: boolean;
+    answer?: string;
     /** trade offers: nothing wanted back (a gift), or an answer to one of your offers */
     gift?: boolean;
     counter?: boolean;

@@ -5,7 +5,7 @@
 
 export interface TermsChange {
   /** what changes, for the code that waits for it */
-  id: "reports" | "tokens" | "support";
+  id: "reports" | "tokens" | "support" | "moderation";
   /** the day it was announced in Toki's updates */
   announced: string;
   /** the day it applies (Swiss time, from midnight), as "YYYY-MM-DD" */
@@ -20,6 +20,9 @@ export const TERMS_CHANGES: TermsChange[] = [
   { id: "tokens", announced: "2026-11-20", date: "2026-12-05" },
   // Supporting Toki on Ko-fi, and the Supporter look as thanks (src/lib/support.ts).
   { id: "support", announced: "2026-11-30", date: "2026-12-15" },
+  // Moderators, posting bans and suspensions, hiding games, blocked words, the AI's checks of new
+  // public posts and hiding by many reports (supabase/migrations/20261225090000_moderation.sql).
+  { id: "moderation", announced: "2026-12-01", date: "2026-12-16" },
 ];
 
 /** Midnight in Switzerland (UTC+1 in winter) is 23:00 UTC the day before. */

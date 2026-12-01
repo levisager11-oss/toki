@@ -9,6 +9,7 @@ function match(row: Row, key: string, cond: string): boolean {
   const v = decodeURIComponent(rest.join("."));
   const x = row[key];
   switch (op) {
+    case "not": return !match(row, key, rest.join("."));
     case "eq": return String(x) === v;
     case "neq": return String(x) !== v;
     case "is": return v === "null" ? x === null || x === undefined : String(x) === v;
@@ -81,13 +82,13 @@ export function fakeStore(files: Map<string, number>, pointers: Map<string, stri
   return {
     uploadUrl: (key: string, size: number) => `https://r2.test/${key}?size=${size}`,
     put: async (key: string, body: string) => {
-      if (key.startsWith("sites/")) pointers.set(key, body);
+      if (key.startsWith("sites/") || key.startsWith("hidden/")) pointers.set(key, body);
       else {
         files.set(key, Buffer.byteLength(body));
         texts.set(key, body);
       }
     },
-    getText: async (key: string) => texts.get(key) ?? "",
+    getText: async (key: string) => texts.get(key) ?? pointers.get(key) ?? "",
     copy: async (from: string, to: string) => {
       files.set(to, files.get(from)!);
       if (texts.has(from)) texts.set(to, texts.get(from)!);
