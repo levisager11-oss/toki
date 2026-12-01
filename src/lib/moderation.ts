@@ -7,6 +7,7 @@ import { supabase } from "./supabase";
 import { api } from "./api";
 import { useAuth } from "./auth";
 import type { Lang } from "./assist";
+import type { FeedItem } from "./reviews";
 
 /** Why a moderator acts: shown to the player in their language. */
 export const SANCTION_REASONS = ["harassment", "hate", "sexual", "violence", "spam", "cheating", "personal", "impersonation", "copyright", "illegal", "other"] as const;
@@ -214,6 +215,39 @@ export const PLAYER_SORTS: PlayerSort[] = ["new", "name", "reports"];
 export const modPlayers = (q: string, sort: PlayerSort, offset = 0) =>
   rpc<{ total: number; players: ListedPlayer[] }>("mod_players", { p_q: q, p_sort: sort, p_offset: offset });
 export const modPlayer = (id: string) => rpc<ModPlayer | null>("mod_player", { p_user: id });
+/** More about a player for moderators: friends, blocks, activity and public posts (never private ones). */
+export interface ModPlayerDetails {
+  friend_count: number;
+  friends: (Person & { since: string })[];
+  /** how many players blocked them (not who) */
+  blocked_by: number;
+  block_count: number;
+  /** whom they blocked */
+  blocks: (Person & { at: string })[];
+  level: number;
+  xp: number;
+  tokens: number;
+  play_seconds: number;
+  games_played: number;
+  top_games: { slug: string; title: string; seconds: number }[];
+  /** null: not online in the last 7 days (online status isn't kept longer) */
+  last_seen: string | null;
+  share_activity: boolean;
+  activity: FeedItem[];
+  posts: {
+    kind: "review" | "feedback" | "feedback_reply" | "idea" | "idea_reply";
+    id: string;
+    /** the game's slug for a review, else the feedback post's or idea's id */
+    link: string;
+    game: string | null;
+    title: string | null;
+    text: string;
+    stars: number | null;
+    hidden: boolean;
+    at: string;
+  }[];
+}
+export const modPlayerDetails = (id: string) => rpc<ModPlayerDetails | null>("mod_player_details", { p_user: id });
 export const modSanctioned = () => rpc<Sanctioned[]>("mod_sanctioned");
 export const modLog = (before: number | null = null) => rpc<ModAction[]>("mod_log", { p_before: before, p_appeals: false });
 export const modAppeals = () => rpc<ModAction[]>("mod_log", { p_before: null, p_appeals: true });
