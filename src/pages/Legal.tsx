@@ -66,6 +66,7 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
   const service = listOf(services, lang);
   const ai = !facts ? t("legal.privacy.ai.loading") : hosts.length ? t("legal.privacy.ai.on", { service }) : t("legal.privacy.ai.off");
   const supporting = !!facts?.support && termsApply("support");
+  const moderation = termsApply("moderation");
   const vars = {
     email: CONTACT_EMAIL,
     ai,
@@ -81,7 +82,14 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
     kofi_line: supporting ? t("legal.privacy.kofi.line") + "\n" : "",
     money: t(supporting ? "legal.imprint.money.support" : "legal.imprint.money.none"),
     // The terms: each announced change applies from its day by itself (src/lib/terms.ts).
-    reports: t(termsApply("reports") ? "legal.terms.reports.next" : "legal.terms.reports.now"),
+    reports: t(moderation ? "legal.terms.reports.mods" : termsApply("reports") ? "legal.terms.reports.next" : "legal.terms.reports.now"),
+    moderation: t(moderation ? "legal.terms.moderation.next" : "legal.terms.moderation.now", { email: CONTACT_EMAIL }),
+    // Moderators, and the AI's look at new posts, from the day the terms change applies.
+    mods: moderation ? t("legal.privacy.mods.next") : "",
+    aimod: t(moderation ? "legal.privacy.aimod.next" : "legal.privacy.aimod.now"),
+    aimodwhat: moderation ? t("legal.privacy.aimodwhat.next") : "",
+    decide: t(moderation ? "legal.privacy.decide.next" : "legal.privacy.decide.now"),
+    to: t(moderation ? "legal.imprint.to.next" : "legal.imprint.to.now"),
     tokens: termsApply("tokens") ? t("legal.terms.tokens") : "",
     support: termsApply("support") ? t("legal.terms.support") : "",
   };

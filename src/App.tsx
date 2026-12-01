@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { loadTexts, useI18n, type TextGroup } from "./lib/i18n";
-import { Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { Layout } from "./components/Layout";
 import { RequireMember } from "./components/RequireMember";
@@ -34,7 +34,8 @@ const Profile = page(() => import("./pages/Profile").then((m) => ({ default: m.P
 const Friends = page(() => import("./pages/Friends").then((m) => ({ default: m.Friends })), "player");
 const Chat = page(() => import("./pages/Chat").then((m) => ({ default: m.Chat })), "player");
 const Notifications = page(() => import("./pages/Notifications").then((m) => ({ default: m.Notifications })), "player");
-const Reports = page(() => import("./pages/Reports").then((m) => ({ default: m.Reports })), "player", "dev");
+const Mod = page(() => import("./pages/Mod").then((m) => ({ default: m.Mod })), "player", "dev");
+const Decisions = page(() => import("./pages/Decisions").then((m) => ({ default: m.Decisions })), "player");
 const Apply = page(() => import("./pages/Apply").then((m) => ({ default: m.Apply })), "player");
 const Applications = page(() => import("./pages/Applications").then((m) => ({ default: m.Applications })), "player", "dev");
 const Admin = page(() => import("./pages/Admin").then((m) => ({ default: m.Admin })), "player", "dev");
@@ -121,7 +122,10 @@ export function App() {
           <Route path="notifications" element={<RequireMember player><Later><Notifications /></Later></RequireMember>} />
           <Route path="ideas" element={<RequireMember player><Later><Ideas /></Later></RequireMember>} />
           <Route path="ideas/:id" element={<RequireMember player><Later><Idea /></Later></RequireMember>} />
-          <Route path="reports" element={<RequireMember admin><Later><Reports /></Later></RequireMember>} />
+          {/* Moderators (admins, and accounts an admin made moderators); the page checks. */}
+          <Route path="mod" element={<RequireMember player><Later><Mod /></Later></RequireMember>} />
+          <Route path="reports" element={<Navigate to="/mod?tab=reports" replace />} />
+          <Route path="decisions" element={<RequireMember player><Later><Decisions /></Later></RequireMember>} />
           <Route path="apply" element={<RequireMember player><Later><Apply /></Later></RequireMember>} />
           <Route path="applications" element={<RequireMember admin><Later><Applications /></Later></RequireMember>} />
           <Route path="admin" element={<RequireMember admin><Later><Admin /></Later></RequireMember>} />

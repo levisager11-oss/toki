@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { listGames } from "./games";
 import { renameSlugs, syncLikes } from "./local";
 import type { Game } from "./types";
@@ -34,7 +34,15 @@ function load() {
   return pending;
 }
 
-export function useGames() {
+/** Whether everyone may see the game (not hidden by a moderator, not waiting for one). */
+export const listed = (g: Game) => !g.mod_state;
+
+/**
+ * Toki's games. Only the listed ones, unless `all`: the database also gives their developers and
+ * moderators their hidden and waiting games, which only My games and the game's page show.
+ */
+export function useGames(opts: { all?: boolean } = {}) {
+  const all = !!opts.all;
   const [games, setGames] = useState<Game[] | null>(cache);
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);
@@ -73,5 +81,6 @@ export function useGames() {
     };
   }, [version]);
 
-  return { games, error };
+  const shown = useMemo(() => (all || !games ? games : games.filter(listed)), [all, games]);
+  return { games: shown, error };
 }

@@ -6,7 +6,7 @@ import { serviceDb, type Db } from "../server/db.js";
 import { serverEnv } from "../server/env.js";
 import { featureOn } from "../server/ai/budget.js";
 import {
-  BUCKET_BYTES, finishUpload, hashKey, HostingError, hostingDeps, isUploadKey, KEY_PREFIX, MAX_KEYS, newKey, r2Config, rollBack, startUpload, sweep, type HostUser,
+  BUCKET_BYTES, finishUpload, hashKey, HostingError, hostingDeps, isUploadKey, KEY_PREFIX, MAX_KEYS, newKey, r2Config, removePointers, rollBack, startUpload, sweep, syncSites, type HostUser,
 } from "../server/hosting.js";
 import { body, isUuid, json } from "../server/http.js";
 import { r2, r2Configured, R2Error, type R2Config } from "../server/r2.js";
@@ -174,6 +174,10 @@ export async function POST(request: Request) {
         return json(await finishUpload(deps, w.user, b));
       case "rollback":
         return json(await rollBack(deps, w.user, b));
+      case "sync_sites":
+        // After a moderator hid a game or let one back (or reports hid it): its address follows.
+        if (!w.session) return json({ error: "not_allowed" }, 403);
+        return json(await syncSites(deps));
       case "unhost":
         return json(await unhost(w, deps.store, b));
       case "move":
@@ -289,7 +293,7 @@ async function unhost(w: Who, store: ReturnType<typeof r2>, b: Record<string, un
   if (!g) throw new HostingError("no_game", 404);
   if (g.created_by !== w.user.id && w.user.role !== "admin") throw new HostingError("not_allowed", 403);
   await w.db.update("game_builds", `game_id=eq.${g.id}`, { status: "deleting", delete_after: new Date().toISOString() });
-  if (g.hosted_site) await store.remove(`sites/${g.hosted_site}.json`);
+  if (g.hosted_site) await removePointers(store, g.hosted_site);
   await w.db.remove("game_git", `game_id=eq.${g.id}`);
   return { ok: true };
 }

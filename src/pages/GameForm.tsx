@@ -1,8 +1,9 @@
+import { CONTENT_TAGS, MIN_AGES } from "../lib/moderation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
-import { useI18n } from "../lib/i18n";
+import { useI18n, type Key } from "../lib/i18n";
 import { getGame, slugify } from "../lib/games";
 import { invalidateGames } from "../lib/useGames";
 import { CATEGORIES, type Category, type Game } from "../lib/types";
@@ -85,6 +86,9 @@ export function GameForm() {
   const [multiplayer, setMultiplayer] = useState(false);
   const [maxPlayers, setMaxPlayers] = useState("");
   const [joinParam, setJoinParam] = useState("room");
+  // Who may play it (16+, 18+) and what to expect: shown on the game's page.
+  const [minAge, setMinAge] = useState<number | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
   const [err, setErr] = useState<string>((location.state as { uploadError?: string } | null)?.uploadError ?? "");
   // Where the game runs: uploaded to Toki, from a GitHub branch, or a link to elsewhere (null: not picked yet).
   const [start, setStart] = useState<AddStartChoice | null>(rememberedStart);
@@ -152,6 +156,8 @@ export function GameForm() {
       setMultiplayer(g.multiplayer === true);
       setMaxPlayers(g.max_players ? String(g.max_players) : "");
       setJoinParam(g.join_param || "room");
+      setMinAge(g.min_age ?? null);
+      setTags(g.content_tags ?? []);
     }, () => setLoadFailed(true));
   }, [editSlug]);
 
@@ -295,6 +301,8 @@ export function GameForm() {
       multiplayer,
       max_players: players >= 2 && players <= 64 ? players : null,
       join_param: JOIN_PARAM.test(joinParam.trim()) ? joinParam.trim() : "room",
+      min_age: minAge,
+      content_tags: tags,
     };
     setBusy(true);
     const res = orig
@@ -302,7 +310,7 @@ export function GameForm() {
       : await supabase.from("games").insert({ ...row, created_by: profile!.id }).select("id").single();
     if (res.error) {
       setBusy(false);
-      return setErr(res.error.code === "23505" ? t("form.slugTaken") : t("form.error"));
+      return setErr(res.error.code === "23505" ? t("form.slugTaken") : res.error.message?.includes("posting_banned") ? t("mod.err.posting") : t("form.error"));
     }
     setDirty(false);
     // Pictures the game had or got here but doesn't use any more: delete them.
@@ -534,6 +542,29 @@ export function GameForm() {
               <MultiplayerSetup gameId={orig?.id} />
             </>
           )}
+
+          <fieldset className="rating-pick">
+            <legend>{t("form.rating")}</legend>
+            <small>{t(orig?.rating_by_mod ? "form.ratingByMod" : "form.ratingHelp")}</small>
+            <label htmlFor="min-age">{t("form.age")}</label>
+            <select id="min-age" value={minAge ?? ""} onChange={(e) => setMinAge(e.target.value ? Number(e.target.value) : null)}>
+              <option value="" disabled={!!orig?.rating_by_mod && !!orig.min_age}>{t("form.ageAll")}</option>
+              {MIN_AGES.map((a) => <option key={a} value={a} disabled={!!orig?.rating_by_mod && (orig.min_age ?? 0) > a}>{a}+</option>)}
+            </select>
+            <div className="tag-pick">
+              {CONTENT_TAGS.map((tag) => (
+                <label key={tag} className="check">
+                  <input
+                    type="checkbox"
+                    checked={tags.includes(tag)}
+                    disabled={!!orig?.rating_by_mod && !!orig.content_tags?.includes(tag)}
+                    onChange={(e) => setTags((x) => (e.target.checked ? [...x, tag] : x.filter((y) => y !== tag)))}
+                  />
+                  {t(`tag.${tag}` as Key)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <label htmlFor="description">{t("form.description")}</label>
           <textarea id="description" rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />

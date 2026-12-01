@@ -22,9 +22,15 @@ import { LEVEL_UP, refreshProgress, useMyProgress } from "../lib/cosmetics";
 import { levelProgress } from "../lib/progress";
 import { LevelBadge, TokenCoin, Tokens } from "./Looks";
 import { notePath } from "../lib/sources";
+import { lasts, modChanged, screenPosts, syncSites, useModCounts, useStanding, type ModCounts } from "../lib/moderation";
+import { termsApply } from "../lib/terms";
 
 // The admin pages, all reached through "Admin" in the sidebar.
-const ADMIN_PAGE = /^\/(admin|applications|invites|reports)(\/|$)/;
+const ADMIN_PAGE = /^\/(admin|applications|invites)(\/|$)/;
+
+// What a suspended account can still open: why it was suspended, its account (to download or
+// delete it), its notifications and the legal pages.
+const WHILE_SUSPENDED = /^\/(decisions|account|notifications|terms|privacy|imprint|login)(\/|$)/;
 
 // The developer pages, folded into "Create" in the sidebar.
 const CREATE_PAGE = /^\/(my-games|add|edit|feedback\/inbox|ideas|connect|admin|applications|invites|reports|game\/[^/]+\/stats)(\/|$)/;
@@ -143,6 +149,12 @@ export function Layout() {
     // Only a new page counts, not e.g. the search text changing on the home page (navType
     // is read for the change that led here).
   }, [location.pathname, location.hash]);
+  // Punishments, age and whether the account moderates; moderators see what waits for them.
+  const standing = useStanding();
+  const modCounts = useModCounts(standing.mod);
+  const modWaiting = modCounts ? modCounts.reports + modCounts.games + modCounts.appeals : 0;
+  useModHeartbeat(standing.mod, modCounts, lang);
+  const suspended = lasts(standing.suspended_until) && !WHILE_SUSPENDED.test(location.pathname);
   // Level and tokens: asked again now and then while moving around Toki (at most every 20 s).
   const progress = useMyProgress(myId);
   useEffect(() => {
@@ -222,6 +234,7 @@ export function Layout() {
             <NavLink to="/chat">{t("nav.chat")}{badges.chats > 0 && <span className="count-pill">{badges.chats}</span>}</NavLink>
             <NavLink to="/friends">{t("nav.friends")}</NavLink>
             <NavLink to="/feed">{t("nav.feed")}</NavLink>
+            {standing.mod && <NavLink to="/mod">{t("nav.mod")}{modWaiting > 0 && <span className="count-pill">{modWaiting}</span>}</NavLink>}
           </nav>
         )}
         {canCreate(profile) && profile && (
@@ -324,7 +337,7 @@ export function Layout() {
         <main className="content" id="main" tabIndex={-1}>
           {/* A new boundary per page, so going to another page clears an error. */}
           <ErrorBoundary key={location.pathname}>
-            <Outlet />
+            {suspended ? <Suspended until={standing.suspended_until!} /> : <Outlet />}
           </ErrorBoundary>
           <footer className="foot mobile-only">
             <Link to="/updates">{t("nav.updates")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</Link>
@@ -363,6 +376,49 @@ export function Layout() {
       </nav>
     </div>
   );
+}
+
+/** What a suspended account sees instead of Toki's pages. */
+function Suspended({ until }: { until: string }) {
+  const { t, lang } = useI18n();
+  const date = new Date(until).toLocaleString(lang === "de" ? "de-CH" : "en", { dateStyle: "long", timeStyle: "short" });
+  return (
+    <section className="panel narrow suspended" role="alert">
+      <h1 className="h">{t("susp.title")}</h1>
+      <p>{t("susp.until", { date })}</p>
+      <div className="actions">
+        <Link to="/decisions" className="btn primary">{t("susp.why")}</Link>
+        <Link to="/account" className="btn">{t("nav.account")}</Link>
+      </div>
+    </section>
+  );
+}
+
+// The AI looks at new public posts while a moderator has Toki open: at most every 10 minutes,
+// from one tab (the time is kept in the browser), and only when something waits for it.
+const SCREEN_EVERY_MS = 10 * 60_000;
+const SCREEN_KEY = "toki.modScreenAt";
+function useModHeartbeat(on: boolean, counts: ModCounts | null, lang: "en" | "de") {
+  const waiting = counts?.screen ?? 0;
+  useEffect(() => {
+    if (!on) return;
+    // Hidden games' addresses follow the database (cheap when nothing changed).
+    syncSites();
+    if (!waiting || !termsApply("moderation")) return;
+    let last = 0;
+    try {
+      last = Number(localStorage.getItem(SCREEN_KEY)) || 0;
+    } catch {
+      /* no storage: every load may ask */
+    }
+    if (Date.now() - last < SCREEN_EVERY_MS) return;
+    try {
+      localStorage.setItem(SCREEN_KEY, String(Date.now()));
+    } catch {
+      /* ignore */
+    }
+    screenPosts(lang).then((r) => r.flagged > 0 && modChanged(), () => {});
+  }, [on, waiting, lang]);
 }
 
 /** "Level 5!" for a moment, when the player reaches a new level while Toki is open. */

@@ -110,11 +110,15 @@ export const reportContent = (kind: ReportKind, target: string, category: Report
 
 export interface ContentReport {
   id: number;
-  kind: ReportKind;
+  /** replies: only Toki's own checks report them */
+  kind: ReportKind | "feedback_reply" | "idea_reply";
   target: string;
-  category: ReportCategory;
+  /** words, ai: Toki's own checks (a blocked word, the AI's look at a new post) */
+  category: ReportCategory | "words" | "ai";
   reason: string;
   title: string;
+  /** hidden because several players reported it, until a moderator decides */
+  auto_hidden?: boolean;
   created_at: string;
   handled_at: string | null;
   outcome: "dismissed" | "removed" | "banned" | null;
@@ -138,5 +142,6 @@ export async function listContentReports(open: boolean): Promise<ContentReport[]
   return data as unknown as ContentReport[];
 }
 
-export const handleContentReport = (id: number, outcome: "dismissed" | "removed" | "banned", note: string, days = 0) =>
-  rpc<void>("handle_content_report", { p_report: id, p_outcome: outcome, p_note: note, p_days: days });
+/** Moderators: "banned" removes it and gives its owner `punish` for `days`. */
+export const handleContentReport = (id: number, outcome: "dismissed" | "removed" | "banned", note: string, days = 0, punish = "mute") =>
+  rpc<void>("handle_content_report", { p_report: id, p_outcome: outcome, p_note: note, p_days: days, p_punish: punish });

@@ -212,7 +212,11 @@ describe("reports", () => {
     const handle = ["bigint", "text", "text", "integer"];
     await expect(rpc(a, "handle_content_report", [r.id, "removed", "x", 0], handle)).rejects.toThrow(/not_allowed/);
     await rpc(admin, "handle_content_report", [r.id, "removed", "Uses music without permission", 0], handle);
-    expect(await t.admin("select 1 from games where id = $1", [game.id])).toHaveLength(0);
+    // hidden, not deleted: the developer can fix it, appeal or delete it
+    expect(await t.admin("select mod_state, mod_reason, mod_note from games where id = $1", [game.id])).toEqual([
+      { mod_state: "hidden", mod_reason: "rules", mod_note: "Uses music without permission" },
+    ]);
+    expect(await t.as(a, "select 1 from games where id = $1", [game.id])).toHaveLength(0);
     expect(await t.admin("select 1 from content_reports where target = $1 and outcome = 'removed'", [game.id])).toHaveLength(2);
     const [toOwner] = await t.as<{ kind: string; data: Record<string, unknown> }>(dev, "select kind, data from notifications where kind = 'moderation'");
     expect(toOwner.data).toMatchObject({ what: "game", note: "Uses music without permission" });
@@ -235,7 +239,7 @@ describe("reports", () => {
     await rpc(b, "report_content", ["profile", a.id, "harassment", ""], args);
     const reports = await t.as<{ id: number; kind: string }>(admin, "select id, kind from content_reports where owner_id = $1", [a.id]);
     await rpc(admin, "handle_content_report", [reports.find((r) => r.kind === "feedback")!.id, "removed", "", 0], handle);
-    await rpc(admin, "handle_content_report", [reports.find((r) => r.kind === "profile")!.id, "banned", "", 7], handle);
+    await rpc(admin, "handle_content_report", [reports.find((r) => r.kind === "profile")!.id, "banned", "Rude profile text", 7], handle);
     expect(await t.admin("select 1 from feedback_posts where id = $1 and hidden", [post.id])).toHaveLength(1);
     expect(await t.admin("select 1 from profiles where id = $1 and bio = '' and banned_until > now()", [a.id])).toHaveLength(1);
   });

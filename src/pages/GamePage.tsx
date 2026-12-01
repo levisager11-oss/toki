@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Reviews } from "../components/Reviews";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTitle } from "../lib/useTitle";
-import { useI18n } from "../lib/i18n";
+import { useI18n, type Key } from "../lib/i18n";
 import { useAuth } from "../lib/auth";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { markPlayed, visitorId } from "../lib/local";
@@ -10,7 +10,8 @@ import { findGame, plays, recordPlay } from "../lib/games";
 import { dailyChanged } from "../lib/daily";
 import { useGameEvents, usePlaytime } from "../lib/analytics";
 import { cameFrom, playSource } from "../lib/sources";
-import { useGames } from "../lib/useGames";
+import { listed, useGames } from "../lib/useGames";
+import { useStanding } from "../lib/moderation";
 import { browserStorage, useSaveBridge } from "../lib/saves";
 import { listenForPickup, needsPickup, readList } from "../lib/movedSaves";
 import { matchIsolation } from "../lib/isolation";
@@ -51,7 +52,7 @@ export function GamePage() {
   const { slug = "" } = useParams();
   const { t, lang } = useI18n();
   const { profile, session, ready: authReady } = useAuth();
-  const { games, error } = useGames();
+  const { games, error } = useGames({ all: true });
   const frameWrap = useRef<HTMLDivElement>(null);
   const gameFrame = useRef<HTMLIFrameElement>(null);
   const [isFull, setIsFull] = useState(false);
@@ -63,6 +64,16 @@ export function GamePage() {
   // The page behind the game can't move: the game's script then leaves taps alone (toki-save.js).
   const filled = isFull || fillScreen;
   const game = findGame(games, slug);
+  const standing = useStanding();
+  // Games for 16+ or 18+: accounts by their age; visitors (and accounts whose age Toki doesn't
+  // know) say they are old enough, once per game and visit.
+  const [ageOk, setAgeOk] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem("toki.ageOk");
+    } catch {
+      return null;
+    }
+  });
   const [helper, setHelper] = useState(false);
   const freeAi = useAiFeature("help");
   const gameId = game?.id;
@@ -211,6 +222,20 @@ export function GamePage() {
   // An old address of a renamed game: go to the current one.
   if (game.slug !== slug) return <Navigate to={`/game/${game.slug}`} replace />;
 
+  const minAge = game.min_age ?? 0;
+  const knownAge = userId ? standing.age : null;
+  const tooYoung = minAge > 0 && knownAge !== null && knownAge < minAge;
+  const askAge = minAge > 0 && knownAge === null && !(ageOk ?? "").split(",").includes(game.id);
+  const confirmAge = () => {
+    const next = [...(ageOk ?? "").split(",").filter(Boolean), game.id].join(",");
+    setAgeOk(next);
+    try {
+      sessionStorage.setItem("toki.ageOk", next);
+    } catch {
+      /* private mode: asked again next time */
+    }
+  };
+
   const fullscreen = () => {
     const el = frameWrap.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
     if (!el) return;
@@ -227,12 +252,19 @@ export function GamePage() {
   const canEdit = profile && (profile.role === "admin" || profile.id === game.created_by);
   // Same category first, then the most played.
   const more = games
-    .filter((g) => g.id !== game.id)
+    .filter((g) => g.id !== game.id && listed(g))
     .sort((a, b) => Number(b.category === game.category) - Number(a.category === game.category) || plays(b) - plays(a))
     .slice(0, 8);
 
   return (
     <>
+      {game.mod_state && (
+        <p className="check warn hidden-note" role="status">
+          <b>{t(game.mod_state === "waiting" ? "mod.game.waiting" : "mod.game.hidden")}</b>{" "}
+          {game.mod_state === "hidden" && game.mod_reason && t("mod.game.reason", { reason: t(`hide.${game.mod_reason}` as Key) })}{" "}
+          {game.created_by === userId && <Link to="/my-games">{t("mod.game.toMyGames")}</Link>}
+        </p>
+      )}
       <section className={`player ${chatBeside ? "has-party" : ""}`}>
         {guestInRoom && (
           <div className="check warn guest-note" role="status">
@@ -258,8 +290,24 @@ export function GamePage() {
           {pickingUp && game.moved_from && (
             <SavePickup key={game.id} from={game.moved_from} gameId={game.id} userId={userId} onDone={() => setPickup({ id: game.id, pending: false })} />
           )}
+          {(tooYoung || askAge) && (
+            <div className="age-gate" role="alert">
+              <p><b>{t("age.title", { n: minAge })}</b></p>
+              {tooYoung ? (
+                <p>{t("age.tooYoung", { n: minAge })}</p>
+              ) : (
+                <>
+                  <p>{t("age.ask", { n: minAge })}</p>
+                  <div className="actions">
+                    <button type="button" className="btn primary" onClick={confirmAge}>{t("age.yes", { n: minAge })}</button>
+                    <Link to="/" className="btn">{t("age.no")}</Link>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {/* Starts again after logging in or out, so the game gets the right save. */}
-          {!pickingUp && <iframe
+          {!pickingUp && !tooYoung && !askAge && <iframe
             ref={gameFrame}
             key={frameKey}
             src={src}
@@ -286,6 +334,12 @@ export function GamePage() {
               {game.multiplayer && <> · <span className="multi-note"><PeopleIcon size={13} /> {maxPlayers(game) ? t("game.playersUpTo", { n: maxPlayers(game)! }) : t("game.multiplayer")}</span></>}
               {plays(game) > 0 && <> · <Plays game={game} /></>}
             </span>
+            {(minAge > 0 || !!game.content_tags?.length) && (
+              <span className="sub content-tags">
+                {minAge > 0 && <b className="age-tag">{minAge}+</b>}
+                {game.content_tags?.map((tag) => <span key={tag} className="tag-warn">{t(`tag.${tag}` as Key)}</span>)}
+              </span>
+            )}
           </div>
           <div className="actions">
             <FavButton game={game} withLabel />
@@ -295,6 +349,7 @@ export function GamePage() {
             <ShareButton path={`/game/${game.slug}`} title={game.title} />
             {canEdit && <Link to={`/game/${game.slug}/stats`} className="btn">{t("an.title")}</Link>}
             {canEdit && <Link to={`/edit/${game.slug}`} className="btn">{t("game.edit")}</Link>}
+            {standing.mod && <Link to={`/mod?tab=games&game=${game.id}`} className="btn">{t("mod.moderate")}</Link>}
             <button type="button" className="btn primary" onClick={fullscreen}><FullscreenIcon />{t("game.fullscreen")}</button>
           </div>
         </div>

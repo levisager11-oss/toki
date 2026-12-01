@@ -71,9 +71,11 @@ describe("proposing", () => {
     await expect(propose(player, "One too many")).rejects.toThrow(/rate_limited/);
   });
 
-  it("doesn't take ideas from banned accounts", async () => {
+  it("doesn't take ideas from accounts banned from posting, but does from chat-muted ones", async () => {
     await t.admin("update profiles set banned_until = now() + interval '1 day' where id = $1", [player.id]);
-    await expect(propose(player)).rejects.toThrow(/banned/);
+    await propose(player, "Muted, still an idea");
+    await t.admin("update profiles set posting_banned_until = now() + interval '1 day' where id = $1", [player.id]);
+    await expect(propose(player)).rejects.toThrow(/posting_banned/);
   });
 });
 

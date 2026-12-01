@@ -1,3 +1,4 @@
+import { useStanding } from "../lib/moderation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -35,6 +36,7 @@ export function Profile() {
   const { username = "" } = useParams();
   const { t, lang } = useI18n();
   const { session, ready, profile: me } = useAuth();
+  const standing = useStanding();
   const { games } = useGames();
   const navigate = useNavigate();
   const location = useLocation();
@@ -225,6 +227,7 @@ export function Profile() {
       )}
       {confirm === "report" && p.relation !== "self" && <div className="report-line"><ReportButton key={p.id} kind="profile" target={p.id} startOpen /></div>}
       {err && <p className="error" role="alert">{err}</p>}
+      {standing.mod && p.relation !== "self" && <p className="hint"><Link to={`/mod?tab=players&u=${p.id}`}>{t("prof.moderate")}</Link></p>}
       {p.relation === "self" && p.banned_until && new Date(p.banned_until) > new Date() && (
         <p className="check warn">{t("soc.bannedUntil", { date: new Date(p.banned_until).toLocaleString(lang === "de" ? "de-CH" : "en") })}</p>
       )}

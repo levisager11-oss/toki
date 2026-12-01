@@ -57,6 +57,15 @@ export interface Game {
   author?: { username: string } | null;
   /** reviews: how many; stars: all their stars together (the average is stars / reviews) */
   stats?: { plays: number; likes: number; reviews?: number; stars?: number } | null;
+  /** hidden by a moderator, or waiting for one; only its developer and moderators see it then */
+  mod_state?: "hidden" | "waiting" | null;
+  mod_reason?: string | null;
+  mod_note?: string;
+  dev_note?: string;
+  /** who may play it (16 or 18 and older), and what to expect */
+  min_age?: number | null;
+  content_tags?: string[];
+  rating_by_mod?: boolean;
 }
 
 export const CATEGORIES = [

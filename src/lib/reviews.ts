@@ -34,6 +34,7 @@ export function reviewErrorKey(error: unknown): string {
   const m = (error as { message?: string } | null)?.message ?? "";
   if (m.includes("play_more")) return "rev.err.playMore";
   if (m.includes("own_game")) return "rev.err.own";
+  if (m.includes("posting_banned")) return "mod.err.posting";
   if (m.includes("banned")) return "soc.err.banned";
   if (m.includes("rate_limited")) return limitErrorKey(m) ?? "soc.err.rateLimited";
   return "error";

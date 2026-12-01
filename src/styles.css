@@ -1754,3 +1754,64 @@ main.content:focus { outline: none; }
 .game-stats .stat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 600px) { .game-stats .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dev-badges { margin-top: 28px; }
+
+/* ---------- moderation ---------- */
+/* The game page: age, warnings, a hidden game's note, and the age question. */
+.content-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.age-tag { display: inline-block; font-family: var(--f-px); font-size: 11px; padding: 1px 6px; background: var(--danger); color: #fff; font-weight: 400; }
+.tag-warn { display: inline-block; font-size: 12px; padding: 1px 7px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.tag-warn::before { content: "⚠ "; }
+.hidden-note { margin: 0 0 12px; }
+.age-gate { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 24px; text-align: center; background: var(--bg); }
+.age-gate p { margin: 0; max-width: 44ch; }
+/* A suspended account, and the player's decisions. */
+.suspended { margin-top: 24px; }
+.dec-now { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
+.decisions form { display: grid; gap: 8px; margin-top: 6px; }
+.decisions textarea, .hidden-game textarea, .mod-form textarea, .mod-page .report-list textarea { width: 100%; }
+/* My games: a hidden or waiting game. */
+.hidden-game { margin-top: 8px; display: grid; gap: 6px; }
+.hidden-game p, .hidden-game blockquote { margin: 0; }
+.hidden-game blockquote { padding: 6px 10px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hidden-game form { display: grid; gap: 8px; }
+/* The game form: age and warnings. */
+.rating-pick { border: 1px solid var(--line); padding: 10px 12px; margin: 6px 0 10px; display: grid; gap: 6px; }
+.rating-pick legend { font-weight: 600; padding: 0 4px; }
+.tag-pick { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; padding: 0; margin: 0; }
+.tag-pick legend { font-weight: 600; margin-bottom: 4px; }
+.check-line { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+/* /mod */
+.mod-tabs { margin: 12px 0 18px; }
+.mod-tabs button { display: inline-flex; align-items: center; }
+.mod-card { border: 1px solid var(--line); background: var(--surface); padding: 14px 16px; margin: 0 0 20px; display: grid; gap: 10px; }
+.mod-card h2, .mod-card h3 { margin: 0; }
+.mod-card .person { display: inline-flex; align-items: center; gap: 8px; }
+.mod-card blockquote { margin: 0; padding: 6px 10px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mod-form { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mod-form label { display: grid; gap: 4px; }
+.mod-form > .btn, .hidden-game form .actions .btn { justify-self: start; }
+.mod-form .inline-form { margin-bottom: 0; align-items: end; }
+.mod-form .inline-form label { flex: 1 1 160px; }
+.mod-form .check-line { display: inline-flex; }
+.mod-now { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.mod-now li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; padding: 4px 8px; border-left: 3px solid var(--line); }
+.mod-now li.on { border-left-color: var(--danger); background: var(--bg); }
+.mod-now .btn { margin-left: auto; }
+.mod-log { list-style: none; padding: 0; margin: 0; }
+.mod-log li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mod-action p { margin: 0; }
+.mod-action .mod-note { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.appeal-accepted { color: #2f9e5b; }
+.appeal-rejected, .appeal-open { color: var(--danger); }
+.mod-people { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.mod-people .person { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); background: var(--surface); }
+.mod-people .person.on { border-color: var(--fg); }
+.mod-games { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.mod-games li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.word-list { list-style: none; padding: 0; margin: 0 0 20px; display: flex; flex-wrap: wrap; gap: 6px; }
+.word-list li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 1px solid var(--line); background: var(--surface); }
+.word-list .linkish { font-size: 16px; line-height: 1; padding: 0 4px; }
+.punish-pick { align-items: end; }
+.mod-form input[type=number] { max-width: 120px; }
+.decisions .report-list .btn { align-self: flex-start; }
+.punish-pick label { display: grid; gap: 4px; }
