@@ -101,7 +101,7 @@ export interface Job {
     /** The game's achievements on Toki (runs that add achievements). */
     achievements?: Pick<Achievement, "id" | "name" | "description">[];
     /** The game's high-score lists besides the main one (runs that add high scores or boards). */
-    boards?: Pick<Board, "id" | "name" | "score_order" | "score_format">[];
+    boards?: Pick<Board, "id" | "name" | "score_order" | "score_format" | "day_list">[];
   } | null;
   /** The bug to fix (runs with the "fix" feature). */
   feedback_id?: string | null;
@@ -398,10 +398,11 @@ export function gameLine(job: Job): string {
 export function boardsLine(job: Job): string {
   const list = job.game?.boards ?? [];
   if (job.features.includes("boards") && !list.length) {
-    return `\nThe game has no other high-score lists on Toki yet. If more lists fit it (one per level, mode or difficulty), propose up to 5 ("More lists" in step 4 of the guide), send to them with toki.score(points, "id"), and put them in your answer as "boards": [{"id":"hard","name":"Hard mode","name_de":"Schwer","score_order":"high","score_format":"points"}]. Toki adds them to the game on Toki itself (a toki.json the game already has may list them too). If no more lists fit the game, answer "impossible" and say why.`;
+    return `\nThe game has no other high-score lists on Toki yet. If more lists fit it (one per level, mode or difficulty), propose up to 5 ("More lists" in step 4 of the guide), send to them with toki.score(points, "id"), and put them in your answer as "boards": [{"id":"hard","name":"Hard mode","name_de":"Schwer","score_order":"high","score_format":"points"}]. For the list of a daily challenge (the same task for every player each day), add "day_list":true: Toki then also shows a list of today's scores. Toki adds them to the game on Toki itself (a toki.json the game already has may list them too). If no more lists fit the game, answer "impossible" and say why.`;
   }
   if (!list.length || !(job.features.includes("boards") || job.features.includes("scores"))) return "";
-  const how = (b: { score_order: string; score_format: string }) => `${b.score_order === "low" ? "lower" : "higher"} is better, ${b.score_format === "time" ? "a time in milliseconds" : "points"}`;
+  const how = (b: { score_order: string; score_format: string; day_list?: boolean }) =>
+    `${b.score_order === "low" ? "lower" : "higher"} is better, ${b.score_format === "time" ? "a time in milliseconds" : "points"}${b.day_list ? ", with a list of today's scores (for the game's daily challenge)" : ""}`;
   return `\nBesides its main list (toki.score(points)), the game has these high-score lists on Toki (id: name, how it counts). Send to them with toki.score(points, "id") with exactly these ids, where the code knows which one a score belongs to; don't invent others:\n${list.map((b) => `- ${b.id}: ${b.name}, ${how(b)}`).join("\n")}`;
 }
 

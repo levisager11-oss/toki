@@ -106,7 +106,8 @@ window.toki?.onName((name) => setPlayerName(name));
     { "id": "first-star", "name": "First star", "description": "Collect your first star.", "icon": "⭐" }
   ],
   "boards": [
-    { "id": "speedrun", "name": "Speedrun", "score_order": "low", "score_format": "time" }
+    { "id": "speedrun", "name": "Speedrun", "score_order": "low", "score_format": "time" },
+    { "id": "daily", "name": "Daily challenge", "day_list": true }
   ]
 }`,
   },

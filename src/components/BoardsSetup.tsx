@@ -9,7 +9,7 @@ type Draft = Board & {
   fresh: boolean;
 };
 
-const empty = (): Draft => ({ id: "", name: "", name_de: null, score_order: "high", score_format: "points", fresh: true });
+const empty = (): Draft => ({ id: "", name: "", name_de: null, score_order: "high", score_format: "points", day_list: false, fresh: true });
 
 /**
  * For the game's developer, on its form: the game's high-score lists besides its main one (at
@@ -67,6 +67,7 @@ export function BoardsSetup({ gameId, mainName, mainNameDe }: { gameId: string; 
     setMsg("");
     const clean: BoardInput[] = list.map((b) => ({
       id: b.id.trim(), name: b.name.trim(), name_de: b.name_de?.trim() || null, score_order: b.score_order, score_format: b.score_format,
+      day_list: !!b.day_list,
     }));
     const problem = boardProblem(clean);
     if (problem) return setErr(t(problem));
@@ -109,6 +110,10 @@ export function BoardsSetup({ gameId, mainName, mainNameDe }: { gameId: string; 
                   <option value="time">{t("form.scoreFormat.time")}</option>
                 </select>
               </div>
+              <label className="check board-day">
+                <input type="checkbox" checked={!!b.day_list} onChange={(e) => change(i, { day_list: e.target.checked })} />
+                <span>{t("boards.setup.dayList")}</span>
+              </label>
               <div className="board-edit-foot">
                 <label htmlFor={`${uid}-id-${i}`} className="sub">{t("boards.setup.id")}</label>
                 <input

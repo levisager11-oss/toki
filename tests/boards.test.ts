@@ -22,6 +22,14 @@ describe("a game's boards", () => {
       { id: "x", name: "No order", name_de: null },
       { id: "long", name: "y".repeat(40), name_de: null },
     ]);
+    // A day list (for a daily challenge) only when it says true or false; left out, Toki's stays.
+    expect(readBoards([
+      { id: "daily", name: "Daily challenge", day_list: true }, { id: "off", name: "Off", day_list: false },
+      { id: "odd", name: "Odd", day_list: "yes" }, { id: "", name: "Main", day_list: true },
+    ])).toEqual([
+      { id: "daily", name: "Daily challenge", name_de: null, day_list: true }, { id: "off", name: "Off", name_de: null, day_list: false },
+      { id: "odd", name: "Odd", name_de: null }, { id: "", name: "Main", name_de: null },
+    ]);
     expect(readBoards("hard")).toEqual([]);
     expect(readTokiJson({ boards: [{ id: "hard", name: "Hard" }] }).boards).toEqual([{ id: "hard", name: "Hard", name_de: null }]);
     expect(readTokiJson({ boards: [] }).boards).toBeUndefined();
@@ -110,12 +118,18 @@ describe("Toki Connect and boards", () => {
     expect(gameLine({ ...withBoards, features: ["scores"] })).toContain("- speedrun");
     expect(boardsLine({ ...withBoards, features: ["saves"] })).toBe("");
     expect(boardsLine(job())).toContain("no other high-score lists on Toki yet");
+    // Day lists: the AI may propose one for a daily challenge, and hears which lists have one.
+    expect(boardsLine(job())).toContain('"day_list":true');
+    const daily = job({ game: { title: "Run", score_order: "high", score_format: "points", boards: [{ id: "daily", name: "Daily", score_order: "high", score_format: "points", day_list: true }] } });
+    expect(boardsLine(daily)).toContain("- daily: Daily, higher is better, points, with a list of today's scores");
+    expect(boardsLine(withBoards)).not.toContain("today's scores");
     expect(boardsLine(job({ features: ["scores"] }))).toBe("");
   });
 
   it("takes the boards the AI proposed only for a game that has none", () => {
     const answer = { boards: [{ id: "hard", name: "Hard" }, { id: "", name: "Renamed" }, { id: "bad id", name: "X" }] };
     expect(proposed(job(), answer)).toEqual({ boards: [{ id: "hard", name: "Hard", name_de: null }] });
+    expect(proposed(job(), { boards: [{ id: "daily", name: "Daily challenge", day_list: true }] })).toEqual({ boards: [{ id: "daily", name: "Daily challenge", name_de: null, day_list: true }] });
     expect(proposed(withBoards, answer)).toEqual({});
     expect(proposed(job({ features: ["scores"] }), answer)).toEqual({});
     expect(proposed(job(), undefined)).toEqual({});

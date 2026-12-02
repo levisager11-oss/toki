@@ -34,7 +34,8 @@ interface Sending {
  * game's own site count. Scores for a board the game doesn't have on Toki are ignored.
  * To keep database requests few, scores within 1.5 seconds are combined per board (only the best
  * is sent), and a score that can't change any list isn't sent at all: one that doesn't beat the
- * player's best of this week (or of today, on Today's game). That bar starts over every day.
+ * player's best of this week (or of today, on Today's game and on a board with a day list). That
+ * bar starts over every day.
  * boards: the game's boards besides the main one (undefined while loading).
  */
 export function useScoreBridge(frame: RefObject<HTMLIFrameElement>, game: Game | undefined, userId: string | undefined, boards?: Board[]) {
@@ -121,7 +122,8 @@ type Tab = "all" | "week" | "day";
 /**
  * Top 10 of a game, and the player's own place: of all time, this week (since Monday) and,
  * on Today's game, today. Shown once the game has sent a score. A game with more boards than its
- * main one gets a row to pick the board (the main one first); today's list is the main board's.
+ * main one gets a row to pick the board (the main one first). Today's list is the main board's on
+ * Today's game; another board has its own when its developer turned its day list on.
  */
 export function Leaderboard({ game, version, last, boards }: { game: Game; version: number; last: ScoreEvent | null; boards?: Board[] }) {
   const { t, lang } = useI18n();
@@ -136,10 +138,9 @@ export function Leaderboard({ game, version, last, boards }: { game: Game; versi
   const manager = canManage({ game: { slug: game.slug, title: game.title, created_by: game.created_by } }, profile);
   const daily = useDaily(me);
   const isDaily = !!daily && daily.game_id === game.id;
-  // On Today's game, today's list comes first, until the player picks another.
   const [picked, setPicked] = useState<{ game: string; tab: Tab } | null>(null);
-  const chosen: Tab = picked?.game === game.id ? picked.tab : isDaily ? "day" : "all";
   const now = useMinuteClock();
+  const today = utcDay(now);
   const list = allBoards(game, boards ?? []);
   const many = list.length > 1;
   // The board on show: the main one, until the player picks another or the game sends a score to one.
@@ -149,8 +150,13 @@ export function Leaderboard({ game, version, last, boards }: { game: Game; versi
   }, [last, game.id]);
   const wanted = pickedBoard?.game === game.id ? pickedBoard.board : MAIN;
   const board = list.find((b) => b.id === wanted) ?? list[0];
-  // Today's list is the main board's: on another board, this week's instead.
-  const tab: Tab = chosen !== "day" ? chosen : board.id !== MAIN ? "week" : isDaily ? "day" : "all";
+  // Whether the board on show has a list of today: the main one on Today's game, another when
+  // its developer turned its day list on.
+  const dayList = board.id === MAIN ? isDaily : !!board.day_list;
+  // Where there is a list of today (and on Today's game), it comes first, until the player picks another.
+  const chosen: Tab = picked?.game === game.id ? picked.tab : isDaily || dayList ? "day" : "all";
+  // On a board without a list of today: this week's instead (all time on the main one).
+  const tab: Tab = chosen !== "day" || dayList ? chosen : board.id !== MAIN ? "week" : "all";
 
   const rowsKey = `${game.id}|${board.id}`;
   useEffect(() => {
@@ -161,7 +167,8 @@ export function Leaderboard({ game, version, last, boards }: { game: Game; versi
     };
   }, [game.id, board.id, rowsKey, version, reload, me]);
 
-  const periodKey = `${game.id}|${board.id}|${tab}`;
+  // With the day, so the lists start over on screen when a new day (UTC) begins.
+  const periodKey = `${game.id}|${board.id}|${tab}|${today}`;
   useEffect(() => {
     if (tab === "all") return;
     let alive = true;
@@ -183,7 +190,7 @@ export function Leaderboard({ game, version, last, boards }: { game: Game; versi
   const shown = tab === "all" ? (rows.key === rowsKey ? rows.rows : null) : periodRows?.key === periodKey ? periodRows.rows : null;
   const top = (shown ?? []).filter((r) => r.rank <= 10);
   const mine = (shown ?? []).find((r) => r.user_id === me && r.rank > 10);
-  const tabs: Tab[] = isDaily && board.id === MAIN ? ["day", "week", "all"] : ["all", "week"];
+  const tabs: Tab[] = dayList ? ["day", "week", "all"] : ["all", "week"];
   const tabLabel = (v: Tab) => (v === "day" ? t("daily.tab") : v === "week" ? t("week.tab") : t("week.allTime"));
   const empty = tab === "day" ? t("daily.none") : tab === "week" ? t("week.none") : t("score.none");
 
@@ -250,7 +257,7 @@ export function Leaderboard({ game, version, last, boards }: { game: Game; versi
       <p className="hint">
         {t(board.score_order === "low" ? "score.lowBetter" : "score.highBetter")}
         {tab === "week" && <> {t("week.hint", { left: formatLeft(msUntilNextWeek(now), lang) })}</>}
-        {tab === "day" && <> {t("daily.hint", { left: formatLeft(msUntilNextDay(now), lang) })}</>}
+        {tab === "day" && <> {t(board.id === MAIN ? "daily.hint" : "boards.dayHint", { left: formatLeft(msUntilNextDay(now), lang) })}</>}
       </p>
     </section>
   );

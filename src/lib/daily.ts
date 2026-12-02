@@ -150,7 +150,10 @@ export function useMinuteClock(): Date {
   return now;
 }
 
-/** This week's ("week") or today's ("day", main board only) list of a game's board, like leaderboard(). */
+/**
+ * This week's ("week") or today's ("day") list of a game's board, like leaderboard(). Today's list
+ * has scores on the main board of Today's game and on boards with a day list.
+ */
 export async function periodLeaderboard(gameId: string, period: "week" | "day", limit = 10, board = ""): Promise<ScoreRow[]> {
   const args = { p_game: gameId, p_period: period, p_limit: limit };
   const { data, error } = await supabase.rpc("period_leaderboard", board ? { ...args, p_board: board } : args);

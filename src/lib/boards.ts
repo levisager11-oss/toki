@@ -8,13 +8,18 @@ import type { Board, BoardInput } from "./boardRules";
 // One small request per game while the app is open (the game page asks once, the form again after saving).
 const cache = new Map<string, Promise<Board[]>>();
 
+const COLUMNS = "id, name, name_de, score_order, score_format";
+const boardRows = (gameId: string, columns: string) =>
+  Promise.resolve(supabase.from("game_boards").select(columns).eq("game_id", gameId).order("position").order("id"));
+
 /** A game's boards besides the main one, in order. [] when it has none (or the server doesn't know boards yet). */
 export function gameBoards(gameId: string): Promise<Board[]> {
   let p = cache.get(gameId);
   if (!p) {
-    p = Promise.resolve(
-      supabase.from("game_boards").select("id, name, name_de, score_order, score_format").eq("game_id", gameId).order("position").order("id"),
-    ).then(({ data, error }) => (error ? [] : ((data ?? []) as Board[])));
+    p = boardRows(gameId, `${COLUMNS}, day_list`)
+      // A server from before day lists (20261228090000_board_day_lists.sql): the boards without them.
+      .then((r) => (r.error ? boardRows(gameId, COLUMNS) : r))
+      .then(({ data, error }) => (error ? [] : ((data ?? []) as unknown as Board[])));
     cache.set(gameId, p);
   }
   return p;
