@@ -77,6 +77,7 @@ export const AGENT_TOOLS = [
             properties: {
               id: { type: "string" }, name: { type: "string" }, name_de: { type: "string" },
               score_order: { type: "string", enum: ["high", "low"] }, score_format: { type: "string", enum: ["points", "time"] },
+              day_list: { type: "boolean", description: "true only for a daily challenge's list: Toki then also shows a list of today's scores." },
             },
             required: ["id", "name"],
           },

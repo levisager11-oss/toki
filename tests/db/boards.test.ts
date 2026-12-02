@@ -229,6 +229,189 @@ describe("scores on boards", () => {
   });
 });
 
+describe("day lists", () => {
+  const DAILY = [...LIST, { id: "daily", name: "Daily challenge", name_de: "Tägliche Aufgabe", day_list: true }];
+  const today = async (who: Who, g: string, board: string) =>
+    (await t.as<{ rank: string; user_id: string; score: string }>(who, "select rank, user_id, score from period_leaderboard($1, 'day', 10, $2)", [g, board]))
+      .map((r) => [Number(r.rank), r.user_id, Number(r.score)]);
+  const dayLists = async (g: string) =>
+    (await t.admin<{ id: string; day_list: boolean }>("select id, day_list from game_boards where game_id = $1 order by position, id", [g])).map((b) => [b.id, b.day_list]);
+  const dayRows = async (g: string) =>
+    (await t.admin<{ board: string; n: number }>("select board, count(*)::int as n from period_scores where game_id = $1 and period = 'day' group by board order by board", [g]))
+      .map((r) => [r.board, r.n]);
+
+  it("are off until the developer turns them on, per board", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, DAILY);
+    expect(await dayLists(g.id)).toEqual([["hard", false], ["speedrun", false], ["daily", true]]);
+    // Players and visitors can read the setting (the game page shows "Today" from it).
+    expect(await t.as(null, "select id from game_boards where game_id = $1 and day_list", [g.id])).toEqual([{ id: "daily" }]);
+    // The form sends every board with its setting: off and on again.
+    await set(dev, g.id, DAILY.map((b) => (b.id ? { ...b, day_list: b.id === "hard" } : b)));
+    expect(await dayLists(g.id)).toEqual([["hard", true], ["speedrun", false], ["daily", false]]);
+    // Only true or false.
+    for (const bad of ["yes", 1, "true", {}]) {
+      await expect(set(dev, g.id, [{ id: "daily", name: "Daily", day_list: bad }])).rejects.toThrow(/bad_boards/);
+    }
+    expect(await dayLists(g.id)).toEqual([["hard", true], ["speedrun", false], ["daily", false]]);
+  });
+
+  it("stay as they are when a toki.json doesn't mention them, and Toki Connect can propose one", async () => {
+    const g = await t.game(dev);
+    const server = (list: unknown, mode: string) => t.service<{ n: number }>("select public.set_boards($1, $2::jsonb, $3) as n", [g.id, JSON.stringify(list), mode]).then((r) => r[0].n);
+    await server([{ id: "daily", name: "Daily", day_list: true }, { id: "hard", name: "Hard" }], "merge");
+    expect(await dayLists(g.id)).toEqual([["daily", true], ["hard", false]]);
+    // Left out (or null): kept. Given: changed.
+    await server([{ id: "daily", name: "Daily challenge" }, { id: "hard", name: "Hard", day_list: null }], "merge");
+    expect(await dayLists(g.id)).toEqual([["daily", true], ["hard", false]]);
+    await server([{ id: "daily", name: "Daily challenge", day_list: false }, { id: "hard", name: "Hard", day_list: true }], "merge");
+    expect(await dayLists(g.id)).toEqual([["daily", false], ["hard", true]]);
+    // 'add' only adds: a board the game has keeps its setting, a new one comes with its own.
+    await server([{ id: "daily", name: "Daily", day_list: true }, { id: "today", name: "Today's run", day_list: true }, { id: "zen", name: "Zen" }], "add");
+    expect(await dayLists(g.id)).toEqual([["daily", false], ["hard", true], ["today", true], ["zen", false]]);
+  });
+
+  it("keep each player's best of today on a board with a day list", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, DAILY);
+    const a = await t.user(), b = await t.user();
+    // The first score of the day counts for today, this week and all time.
+    expect(await submit(a, g.id, 300, "daily")).toMatchObject({ best: 300, new: true, week: 300, week_new: true, day: 300, day_new: true, daily: false, bar: 300, board: "daily" });
+    // Players may play as often as they like: only a better one changes today's list.
+    expect(await submit(a, g.id, 250, "daily")).toMatchObject({ best: 300, new: false, day: 300, day_new: false, bar: 300 });
+    expect(await submit(a, g.id, 420, "daily")).toMatchObject({ best: 420, new: true, day: 420, day_new: true, bar: 420 });
+    expect(await submit(b, g.id, 500, "daily")).toMatchObject({ day: 500, day_new: true });
+    expect(await today(null, g.id, "daily")).toEqual([[1, b.id, 500], [2, a.id, 420]]);
+    // Still one row per player, board and day.
+    expect(await dayRows(g.id)).toEqual([["daily", 2]]);
+    // Boards without a day list, and the main board of a game that isn't Today's game, have none.
+    expect(await submit(a, g.id, 50, "hard")).toMatchObject({ day: null, day_new: false, bar: 50 });
+    expect(await submit(a, g.id, 60)).toMatchObject({ day: null, day_new: false, daily: false });
+    expect(await today(null, g.id, "hard")).toEqual([]);
+    expect(await today(null, g.id, "")).toEqual([]);
+    expect(await dayRows(g.id)).toEqual([["daily", 2]]);
+    // A logged-in player beyond the top sees their own place.
+    const top1 = (who: Who) => t.as<{ rank: string; user_id: string }>(who, "select rank, user_id from period_leaderboard($1, 'day', 1, 'daily')", [g.id])
+      .then((rows) => rows.map((r) => [Number(r.rank), r.user_id]));
+    expect(await top1(a)).toEqual([[1, b.id], [2, a.id]]);
+    expect(await top1(null)).toEqual([[1, b.id]]);
+  });
+
+  it("follow the board's order: on a time list the lower score is today's best", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, [{ id: "sprint", name: "Daily sprint", score_order: "low", score_format: "time", day_list: true }]);
+    const a = await t.user(), b = await t.user();
+    expect(await submit(a, g.id, 61_000, "sprint")).toMatchObject({ day: 61_000, day_new: true });
+    expect(await submit(a, g.id, 65_000, "sprint")).toMatchObject({ day: 61_000, day_new: false, bar: 61_000 });
+    expect(await submit(a, g.id, 58_000, "sprint")).toMatchObject({ day: 58_000, day_new: true });
+    await submit(b, g.id, 59_000, "sprint");
+    expect(await today(null, g.id, "sprint")).toEqual([[1, a.id, 58_000], [2, b.id, 59_000]]);
+  });
+
+  it("start over every day (UTC), while this week and all time stay", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, DAILY);
+    const a = await t.user(), b = await t.user();
+    await submit(a, g.id, 900, "daily");
+    await submit(b, g.id, 700, "daily");
+    // Midnight passes: what was today is yesterday.
+    await t.admin("update period_scores set since = since - 1 where game_id = $1 and period = 'day'", [g.id]);
+    expect(await today(null, g.id, "daily")).toEqual([]);
+    // A lower score than yesterday's is today's best, and the bar for the game page is today's.
+    expect(await submit(a, g.id, 100, "daily")).toMatchObject({ best: 900, new: false, day: 100, day_new: true, bar: 100 });
+    expect(await today(null, g.id, "daily")).toEqual([[1, a.id, 100]]);
+    expect(await top(null, g.id, "daily")).toEqual([[1, a.id, 900], [2, b.id, 700]]);
+    // Yesterday's rows are still there (one per player and day) until the nightly cleanup.
+    expect(await dayRows(g.id)).toEqual([["daily", 3]]);
+  });
+
+  it("leave Today's game to the main board", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, DAILY);
+    await t.as(admin, "select set_daily_game(utc_today(), $1::uuid)", [g.id]);
+    const a = await t.user(), b = await t.user();
+    expect(await submit(a, g.id, 10)).toMatchObject({ daily: true, day: 10, day_new: true, bar: 10 });
+    expect(await submit(a, g.id, 77, "daily")).toMatchObject({ daily: false, day: 77, day_new: true, bar: 77 });
+    expect(await submit(b, g.id, 88, "daily")).toMatchObject({ daily: false, day: 88 });
+    // Each list of today has its own scores.
+    expect(await today(null, g.id, "")).toEqual([[1, a.id, 10]]);
+    expect(await today(null, g.id, "daily")).toEqual([[1, b.id, 88], [2, a.id, 77]]);
+    // Today's card counts and shows the main board only.
+    const card = await one<{ players: number; top: { user_id: string; score: number }[] }>(null, "select daily_today() as r", []);
+    expect(card.players).toBe(1);
+    expect(card.top.map((r) => [r.user_id, Number(r.score)])).toEqual([[a.id, 10]]);
+    await t.as(admin, "select set_daily_game(utc_today(), null)");
+  });
+
+  it("lose today's scores when turned off, removed, emptied or limited, and with a removed score", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, DAILY);
+    const a = await t.user(), b = await t.user();
+    await submit(a, g.id, 10, "daily");
+    await submit(b, g.id, 2000, "daily");
+    // Limits: scores outside them leave today's list too.
+    await t.as(dev, "select set_board_limits($1, 'daily', 0, 1000)", [g.id]);
+    expect(await today(null, g.id, "daily")).toEqual([[1, a.id, 10]]);
+    expect(await submit(b, g.id, 2000, "daily")).toMatchObject({ refused: true });
+    // The developer removes a score: it leaves today's list.
+    await submit(b, g.id, 20, "daily");
+    await t.as(dev, "delete from game_scores where game_id = $1 and user_id = $2 and board = 'daily'", [g.id, b.id]);
+    expect(await today(null, g.id, "daily")).toEqual([[1, a.id, 10]]);
+    // Turned off: today's rows go, this week's and all time stay.
+    await set(dev, g.id, DAILY.map((x) => (x.id === "daily" ? { ...x, day_list: false } : x)));
+    expect(await dayRows(g.id)).toEqual([]);
+    expect(await week(null, g.id, "daily")).toEqual([[1, a.id, 10]]);
+    expect(await top(null, g.id, "daily")).toEqual([[1, a.id, 10]]);
+    expect(await submit(a, g.id, 30, "daily")).toMatchObject({ day: null, day_new: false, bar: 30 });
+    // On again, then emptied, then removed with the board.
+    await set(dev, g.id, DAILY);
+    await submit(a, g.id, 40, "daily");
+    expect(await dayRows(g.id)).toEqual([["daily", 1]]);
+    await t.as(dev, "select reset_board($1, 'daily')", [g.id]);
+    expect(await dayRows(g.id)).toEqual([]);
+    await submit(a, g.id, 40, "daily");
+    await set(dev, g.id, LIST);
+    expect(await dayRows(g.id)).toEqual([]);
+    expect(await submit(a, g.id, 40, "daily")).toBeNull();
+  });
+
+  it("are cleaned up every night: day rows after 2 days, week rows after 2 weeks", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, DAILY);
+    await t.as(admin, "select set_daily_game(utc_today(), $1::uuid)", [g.id]);
+    const p = await t.user();
+    await submit(p, g.id, 5);
+    await submit(p, g.id, 6, "daily");
+    // Older days of the same player, as they pile up between two nights.
+    for (const board of ["", "daily"]) {
+      for (const ago of [1, 2, 3, 30]) {
+        await t.admin("insert into period_scores (game_id, board, user_id, period, since, score) values ($1, $2, $3, 'day', utc_today() - $4::int, 1)", [g.id, board, p.id, ago]);
+      }
+    }
+    await t.admin("insert into period_scores (game_id, board, user_id, period, since, score) values ($1, 'daily', $2, 'week', week_start(utc_today()) - 21, 1)", [g.id, p.id]);
+    await t.admin("select public.delete_old_period_scores()");
+    const left = await t.admin<{ board: string; period: string; ago: number }>(
+      "select board, period, (utc_today() - since)::int as ago from period_scores where game_id = $1 and period = 'day' order by board, ago", [g.id]);
+    expect(left.map((r) => [r.board, r.ago])).toEqual([["", 0], ["", 1], ["", 2], ["daily", 0], ["daily", 1], ["daily", 2]]);
+    expect(await t.admin("select count(*)::int as n from period_scores where game_id = $1 and period = 'week'", [g.id])).toEqual([{ n: 2 }]);
+    // Players can't run it.
+    await expect(t.as(p, "select public.delete_old_period_scores()")).rejects.toThrow(/permission denied/);
+    await expect(t.as(null, "select public.delete_old_period_scores()")).rejects.toThrow(/permission denied/);
+    await t.as(admin, "select set_daily_game(utc_today(), null)");
+  });
+
+  it("go into the player's download and away with their account", async () => {
+    const g = await t.game(dev);
+    await set(dev, g.id, DAILY);
+    const p = await t.user();
+    await submit(p, g.id, 6, "daily");
+    const mine = await one<{ daily_and_weekly_scores: { board: string; period: string; score: number }[] }>(p, "select export_my_data() as r", []);
+    expect(mine.daily_and_weekly_scores.map((r) => [r.board, r.period, Number(r.score)]).sort()).toEqual([["daily", "day", 6], ["daily", "week", 6]]);
+    await t.admin("delete from auth.users where id = $1", [p.id]);
+    expect(await dayRows(g.id)).toEqual([]);
+  });
+});
+
 describe("Toki Connect", () => {
   it("can add boards", async () => {
     const p = await t.user("creator");

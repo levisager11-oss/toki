@@ -1359,6 +1359,7 @@ main.content:focus { outline: none; }
 .form .board-edit-foot label { margin: 0; font-weight: 400; }
 .form .board-edit .board-edit-foot input.board-id-input { width: auto; flex: 1 1 140px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; padding: 6px 8px; }
 .board-edit-foot .linkish { font-size: 14px; }
+.form .board-edit label.board-day { margin-top: 2px; font-weight: 400; }
 @media (max-width: 480px) {
   .board-pick button { padding: 7px 12px; }
   .board-edit-foot .linkish { padding: 6px 0; }

@@ -402,7 +402,8 @@ export async function playerScores(userId: string): Promise<PlayerScore[]> {
 
 /**
  * What a score changed. best / new: all time. week / day: the player's best this week and
- * today (day only on Today's game). bar: what a later score must beat to change anything.
+ * today (day only on Today's game and on a board with a day list). bar: what a later score must
+ * beat to change anything.
  * Servers before 20261127090000_daily_and_weekly.sql only send best and new.
  */
 export interface ScoreResult {

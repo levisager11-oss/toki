@@ -176,8 +176,8 @@ async function run(ctx: Ctx, b: Record<string, unknown>, origin: string) {
     }
     // The game's other high-score lists, so the AI sends scores to the right one.
     if (game && (job.features.includes("boards") || job.features.includes("scores"))) {
-      game.boards = await ctx.db.select<{ id: string; name: string; score_order: "high" | "low"; score_format: "points" | "time" }>(
-        "game_boards", `game_id=eq.${job.game_id}&select=id,name,score_order,score_format&order=position,id`,
+      game.boards = await ctx.db.select<{ id: string; name: string; score_order: "high" | "low"; score_format: "points" | "time"; day_list: boolean }>(
+        "game_boards", `game_id=eq.${job.game_id}&select=id,name,score_order,score_format,day_list&order=position,id`,
       ).catch(() => []);
     }
   }

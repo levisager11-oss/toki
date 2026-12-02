@@ -59,7 +59,8 @@ build). Every field is optional:
   "boards": [
     { "id": "", "name": "Normal", "name_de": "Normal" },
     { "id": "hard", "name": "Hard mode", "name_de": "Schwer", "score_order": "high", "score_format": "points" },
-    { "id": "speedrun", "name": "Speedrun", "score_order": "low", "score_format": "time" }
+    { "id": "speedrun", "name": "Speedrun", "score_order": "low", "score_format": "time" },
+    { "id": "daily", "name": "Daily challenge", "name_de": "Tägliche Aufgabe", "day_list": true }
   ]
 }
 ```
@@ -88,7 +89,11 @@ build). Every field is optional:
 - `boards`: more high-score lists besides the main one (at most 10), e.g. one per level, mode or
   difficulty. `id`: what the game calls `toki.score(points, id)` with (letters, digits, `_`, `-`
   and `.`, at most 32). `name` (at most 40 characters), `name_de` optional, `score_order` `high`
-  or `low`, `score_format` `points` or `time` (milliseconds). An entry with `"id": ""` only names
+  or `low`, `score_format` `points` or `time` (milliseconds). `"day_list": true` is for the list
+  of a daily challenge (the same task for every player each day): besides "All time" and "This
+  week", Toki then shows "Today" for it, with each player's best score of the current UTC day
+  (the challenge should change at 00:00 UTC as well). Left out, a list keeps what it has on
+  Toki (off for a new one). An entry with `"id": ""` only names
   the main list (its order and format are `score_order`/`score_format` above). Each upload adds
   new lists and updates the ones listed; it never deletes any (the developer removes them on
   Toki, in the game's settings, which also removes their scores).

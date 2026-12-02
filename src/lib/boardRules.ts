@@ -17,10 +17,15 @@ export interface Board {
   name_de: string | null;
   score_order: "high" | "low";
   score_format: "points" | "time";
+  /**
+   * Also keeps a list of each day's (UTC) best scores, shown as "Today": for a daily challenge.
+   * Not for the main board, which has one on the day the game is Today's game.
+   */
+  day_list?: boolean;
 }
 
 /** A board as toki.json or Toki Connect give it; for the main board ("") only the names count. */
-export type BoardInput = Pick<Board, "id" | "name" | "name_de"> & Partial<Pick<Board, "score_order" | "score_format">>;
+export type BoardInput = Pick<Board, "id" | "name" | "name_de"> & Partial<Pick<Board, "score_order" | "score_format" | "day_list">>;
 
 const cut = (s: string, n: number) => [...s].slice(0, n).join("");
 const clean = (v: unknown, max: number) => (typeof v === "string" ? cut(v.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim(), max) : "");
@@ -28,8 +33,8 @@ const clean = (v: unknown, max: number) => (typeof v === "string" ? cut(v.replac
 /**
  * A list of boards (from toki.json, or proposed by Toki Connect), checked: entries without a usable
  * id or name and repeated ids are left out, long names are cut, at most 10 (plus the main board's
- * name, as an entry with id ""). An order or format that isn't given stays out, so a toki.json
- * that leaves it out doesn't change it on Toki.
+ * name, as an entry with id ""). An order, format or day list that isn't given stays out, so a
+ * toki.json that leaves it out doesn't change it on Toki.
  */
 export function readBoards(raw: unknown): BoardInput[] {
   if (!Array.isArray(raw)) return [];
@@ -54,6 +59,7 @@ export function readBoards(raw: unknown): BoardInput[] {
     const board: BoardInput = { id, name, name_de: clean(o.name_de, BOARD_NAME_MAX) || null };
     if (o.score_order === "high" || o.score_order === "low") board.score_order = o.score_order;
     if (o.score_format === "points" || o.score_format === "time") board.score_format = o.score_format;
+    if (typeof o.day_list === "boolean") board.day_list = o.day_list;
     out.push(board);
   }
   return out;
