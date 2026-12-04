@@ -387,4 +387,14 @@ describe("several AIs in one game", () => {
     await expect(t.as(dev2, "select game_ai_remove($1, 'odd')", [game.id])).rejects.toThrow(/not_allowed/);
     expect(((await mine(dev, game)).bots as { ai: string }[]).map((b) => b.ai)).toEqual(["odd"]);
   });
+
+  it("waits a day after a no under any name, and doesn't tell admins again when a request is removed and made again", async () => {
+    const game = await t.game(dev);
+    await request(dev, game, "Helper for hints", "test-model", "", "hints");
+    await t.as(dev, "select game_ai_remove($1, 'hints')", [game.id]);
+    await request(dev, game, "Helper for hints", "test-model", "", "hints");
+    expect(await t.admin("select count(*)::int as n from notifications where user_id = $1 and data->>'event' = 'request'", [admin.id])).toEqual([{ n: 1 }]);
+    await decide(game, "denied", "No", "hints");
+    await expect(request(dev, game, "Another name for it", "test-model", "", "tips")).rejects.toThrow(/too_soon/);
+  });
 });

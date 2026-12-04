@@ -10,6 +10,8 @@ alter table public.game_ai add primary key (game_id, ai);
 
 -- Which AI a message went to (the cost per AI on the developer's and admin's pages).
 alter table public.ai_usage add column game_ai text check (char_length(game_ai) <= 30);
+-- Until now every game had one AI.
+update public.ai_usage set game_ai = 'main' where feature = 'game';
 
 -- The functions now name the AI. The old ones go first (other arguments).
 drop function public.game_ai_reserve(uuid, uuid, integer, integer);
@@ -185,7 +187,10 @@ begin
   if a.status = 'approved' then
     raise exception 'already_approved' using errcode = 'P0001';
   end if;
-  if a.status in ('denied', 'stopped') and a.decided_at > now() - interval '1 day' then
+  -- A day after an admin's "no" or stop before asking again, under any name of the game.
+  if a.status is distinct from 'pending' and exists (
+    select 1 from public.game_ai where game_id = p_game and status in ('denied', 'stopped') and decided_at > now() - interval '1 day'
+  ) then
     raise exception 'too_soon' using errcode = 'P0001';
   end if;
   if a.game_id is null and (select count(*) from public.game_ai where game_id = p_game) >= 10 then
@@ -197,8 +202,14 @@ begin
       status = 'pending', model = excluded.model, instructions = excluded.instructions, reason = excluded.reason,
       requested_by = excluded.requested_by, requested_at = case when g.status = 'pending' then g.requested_at else now() end,
       updated_at = now();
-  -- Admins hear about a new request, not about changes to one that waits.
-  if a.status is distinct from 'pending' then
+  -- Admins hear about a new request, not about changes to one that waits; at most once an hour
+  -- per AI and for 10 AIs per game (removing a request and asking again doesn't notify each time).
+  if a.status is distinct from 'pending' and (
+    select count(*) filter (where n.data->>'ai' = v_ai) = 0 and count(distinct n.data->>'ai') < 10
+    from public.notifications n
+    where n.kind = 'game_ai' and n.data->>'event' = 'request' and n.data->>'game' = p_game::text
+      and n.created_at > now() - interval '1 hour'
+  ) then
     select title, slug into v_title, v_slug from public.games where id = p_game;
     perform public.notify(p.id, 'game_ai', auth.uid(), jsonb_build_object('event', 'request', 'title', v_title, 'slug', v_slug, 'game', p_game, 'ai', v_ai))
       from public.profiles p where p.role = 'admin';
@@ -250,7 +261,7 @@ begin
   if not public.game_ai_mine(p_game) then
     raise exception 'not_allowed' using errcode = 'P0001';
   end if;
-  delete from public.game_ai where game_id = p_game and ai = p_ai and status in ('pending', 'approved');
+  delete from public.game_ai where game_id = p_game and ai = coalesce(p_ai, 'main') and status in ('pending', 'approved');
 end $$;
 revoke execute on function public.game_ai_remove(uuid, text) from public, anon;
 grant execute on function public.game_ai_remove(uuid, text) to authenticated;

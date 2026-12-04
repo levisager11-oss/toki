@@ -67,7 +67,8 @@ export function GameAiSetup({ gameId }: { gameId: string }) {
       {bots.length === 0 ? (
         <BotForm gameId={gameId} data={data} bot={null} name="main" onDone={load} />
       ) : (
-        bots.map((b) => <BotForm key={b.ai} gameId={gameId} data={data} bot={b} name={b.ai} named={bots.length > 1 || b.ai !== "main"} onDone={load} />)
+        // A new key after an admin's decision or a removed model, so the form shows what's saved now.
+        bots.map((b) => <BotForm key={`${b.ai}:${b.status}:${b.model ?? ""}:${b.decided_at ?? ""}`} gameId={gameId} data={data} bot={b} name={b.ai} named={bots.length > 1 || b.ai !== "main"} onDone={load} />)
       )}
       {bots.length > 0 && bots.length < MAX_BOTS && (
         adding
