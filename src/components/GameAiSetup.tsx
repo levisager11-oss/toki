@@ -1,40 +1,34 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useI18n, type Key } from "../lib/i18n";
-import { ago } from "../lib/feedback";
 import { api, usd } from "../lib/ai";
 import { aiFail } from "../lib/gameAi";
 import { gameRules } from "../lib/aiRules";
-import {
-  AI_NAME, BOT_MAX, botError, changesWait, MAX_BOTS, myGameAi, removeGameAi, requestGameAi, saveGameAi,
-  type MyGameAi,
-} from "../lib/gameAiAdmin";
-
-type Bot = MyGameAi["bots"][number];
+import { BOT_MAX, myGameAi, setGameAiOff, type BotModel, type MyGameAi } from "../lib/gameAiAdmin";
 
 /**
- * For the game's developer: AI in their game (toki.ai). A game can have several AIs (a caller, a
- * helper, ...), each asked for with a reason, with a model from the admin's list and who it is in
- * the game; once approved they can try it here, switch it off, and see what it cost this month.
+ * For the game's developer: AI in their game (toki.ai). Any game can use it right away, as freely
+ * as an API: the game picks the model, its instructions and the answer format with each message.
+ * Here: whether it works now (and why not), the switch to turn it off, how to use it, the models
+ * and their prices, the rules Toki adds, this month's cost, and a chat to try it.
+ * hidden: a moderator hid the game (its AI doesn't answer then).
  */
-export function GameAiSetup({ gameId }: { gameId: string }) {
+export function GameAiSetup({ gameId, hidden = false }: { gameId: string; hidden?: boolean }) {
   const { t } = useI18n();
+  const id = useId();
   const [data, setData] = useState<MyGameAi | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const [copied, setCopied] = useState("");
 
-  const load = () =>
-    myGameAi(gameId)
-      .then((d) => {
-        setData(d);
-        setAdding(false);
-      })
-      .catch(() => setData(null));
+  const load = () => myGameAi(gameId).then(setData).catch(() => setData(null));
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId]);
 
-  if (!data || (!data.on && data.bots.length === 0)) return null;
+  // Nothing to show while Toki's AI is off for a game that never used it.
+  if (!data || (!data.on && data.game_calls === 0 && !data.off && !data.stopped && !data.dev_stopped)) return null;
   // Locked for developers until paying for it is set up on Toki: say it's coming.
   if (!data.open)
     return (
@@ -44,194 +38,192 @@ export function GameAiSetup({ gameId }: { gameId: string }) {
       </details>
     );
 
-  const bots = data.bots;
-  const anyApproved = bots.some((b) => b.status === "approved");
+  const toggle = async (on: boolean) => {
+    setBusy(true);
+    setErr(false);
+    try {
+      await setGameAiOff(gameId, !on);
+      await load();
+    } catch {
+      setErr(true);
+    }
+    setBusy(false);
+  };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(text);
+      setTimeout(() => setCopied(""), 2000);
+    } catch {
+      /* clipboard blocked: the name is shown to copy by hand */
+    }
+  };
+
+  // Why it doesn't answer, the strongest reason first.
+  const why: { key: Key; reason?: string }[] = [];
+  if (!data.on) why.push({ key: "bot.tokiOff" });
+  if (data.dev_stopped) why.push({ key: "bot.why.devStopped", reason: data.dev_reason });
+  if (data.stopped) why.push({ key: "bot.why.stopped", reason: data.reason });
+  if (hidden) why.push({ key: "bot.why.hidden" });
+  if (data.off) why.push({ key: "bot.why.off" });
+  if (!data.works && why.length === 0) why.push({ key: "bot.why.other" });
+
+  const model = data.default_model ?? data.models[0]?.model ?? "";
+  const example = `const answer = await toki.ai(playerText, {
+  system: "You are Bob, a grumpy but kind shopkeeper. Answer in 1 to 3 short sentences.",
+  model: "${model}",
+});
+
+const move = await toki.ai("Your turn.", {
+  system: "You play chess as black. Answer with your move.",
+  json: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } }, required: ["from", "to"] },
+}); // { from: "e7", to: "e5" }`;
+  const price = (m: BotModel) => t("bot.price", { input: usd(m.input_price), output: usd(m.output_price) });
 
   return (
-    <details id="game-ai" className="helper-setup" open={bots.length > 0 || location.hash === "#game-ai"}>
-      <summary><b>{t("bot.title")}</b>{bots.length > 1 && <span className="sub"> · {t("bot.count", { n: bots.length })}</span>}</summary>
+    <details id="game-ai" className="helper-setup" open={data.game_calls > 0 || data.stopped || data.dev_stopped || location.hash === "#game-ai"}>
+      <summary><b>{t("bot.title")}</b> <span className="sub">· {t(data.works ? "bot.works" : "bot.notWorking")}</span></summary>
+
       <div className="ai-panel">
         <small>{t("bot.lead")} <Link to="/docs#game-ai">{t("bot.docs")}</Link></small>
-        {!data.on && <p className="sub">{t("bot.tokiOff")}</p>}
-        {anyApproved && (
-          <p className="sub">
-            {data.limit === null
-              ? t("bot.usageNoLimit", { spent: usd(data.spent) })
-              : t("bot.usage", { spent: usd(data.spent), limit: usd(data.limit) })}
-            {" · "}
-            {t("bot.usageGame", { spent: usd(data.game_spent), n: data.game_calls })}
-            {data.limit !== null && <>{" · "}<Link to="/my-games#ai-credit">{t("bot.creditLink")}</Link></>}
+        <p className={`bot-status ${data.works ? "bot-approved" : "bot-stopped"}`} role="status">
+          <b>{t(data.works ? "bot.worksLong" : "bot.notWorking")}</b>
+        </p>
+        {why.map((w) => (
+          <p key={w.key} className="sub">
+            {t(w.key)}
+            {w.reason ? ` ${t("bot.why.reason", { reason: w.reason })}` : ""}
           </p>
+        ))}
+        <label className="fb-check">
+          <input type="checkbox" checked={!data.off} disabled={busy} onChange={(e) => void toggle(e.target.checked)} aria-describedby={`${id}-oh`} />
+          <span>{t("bot.enabled")}</span>
+        </label>
+        <small id={`${id}-oh`}>{t("bot.enabledHelp")}</small>
+        {err && <p className="error" role="alert">{t("bot.err.error")}</p>}
+      </div>
+
+      <div className="ai-panel">
+        <b>{t("bot.how")}</b>
+        <small>{t("bot.howLead")}</small>
+        <pre className="helper-guide"><code>{example}</code></pre>
+        <div className="ai-text"><ul>
+          <li><small><code>system</code>: {t("bot.how.system")}</small></li>
+          <li><small><code>model</code>: {t("bot.how.model", { model })}</small></li>
+          <li><small><code>json</code>: {t("bot.how.json")}</small></li>
+          <li><small><code>ai</code>: {t("bot.how.ai")}</small></li>
+          <li><small>{t("bot.how.fail")}</small></li>
+        </ul></div>
+      </div>
+
+      <div className="ai-panel">
+        <b>{t("bot.models")}</b>
+        <small>{t("bot.modelsHelp")}</small>
+        {data.models.length === 0 ? <p className="sub">{t("bot.noModels")}</p> : (
+          <ul className="bot-models">
+            {data.models.map((m) => (
+              <li key={m.model}>
+                <span>
+                  <code>{m.model}</code>
+                  {m.model === data.default_model && <b className="sub"> · {t("bot.default")}</b>}
+                  <span className="sub"> · {price(m)}</span>
+                </span>
+                <button type="button" className="linkish" onClick={() => void copy(m.model)} aria-label={t("bot.copyModel", { model: m.model })}>
+                  {copied === m.model ? t("bot.copied") : t("bot.copy")}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
-      {/* The first AI is "main" (toki.ai without a name); more get a name. */}
-      {bots.length === 0 ? (
-        <BotForm gameId={gameId} data={data} bot={null} name="main" onDone={load} />
-      ) : (
-        // A new key after an admin's decision or a removed model, so the form shows what's saved now.
-        bots.map((b) => <BotForm key={`${b.ai}:${b.status}:${b.model ?? ""}:${b.decided_at ?? ""}`} gameId={gameId} data={data} bot={b} name={b.ai} named={bots.length > 1 || b.ai !== "main"} onDone={load} />)
-      )}
-      {bots.length > 0 && bots.length < MAX_BOTS && (
-        adding
-          ? <BotForm gameId={gameId} data={data} bot={null} name="" named onDone={load} onCancel={() => setAdding(false)} />
-          : <div className="ai-panel"><button type="button" className="btn" onClick={() => setAdding(true)}>{t("bot.add")}</button><small>{t("bot.addHelp")}</small></div>
-      )}
+
+      <div className="ai-panel">
+        <b>{t("bot.cost")}</b>
+        <p className="sub">
+          {data.limit === null
+            ? t("bot.usageNoLimit", { spent: usd(data.spent) })
+            : t("bot.usage", { spent: usd(data.spent), limit: usd(data.limit) })}
+          {" · "}
+          {t("bot.usageGame", { spent: usd(data.game_spent), n: data.game_calls })}
+          {data.limit !== null && <>{" · "}<Link to="/my-games#ai-credit">{t("bot.creditLink")}</Link></>}
+        </p>
+        {data.uses.length > 0 && <UsesTable uses={data.uses} />}
+      </div>
+
       <details className="bot-rules">
         <summary>{t("bot.rules")}</summary>
         <small>{t("bot.rulesHelp")}</small>
         <pre className="helper-guide">{gameRules(data.rules)}</pre>
-        {bots.filter((b) => b.admin_rules).map((b) => (
-          <div key={b.ai}>
-            <b>{bots.length > 1 ? t("bot.gameRulesFor", { ai: b.ai }) : t("bot.gameRules")}</b>
-            <pre className="helper-guide">{b.admin_rules}</pre>
-          </div>
-        ))}
+        {data.admin_rules && (
+          <>
+            <b>{t("bot.gameRules")}</b>
+            <pre className="helper-guide">{data.admin_rules}</pre>
+          </>
+        )}
       </details>
+
+      {data.works && data.models.length > 0 && <BotTry gameId={gameId} models={data.models} defaultModel={model} />}
     </details>
   );
 }
 
-/**
- * One of the game's AIs: asking for it (again), or once approved its model, instructions and
- * switch. name: its name ("" lets the developer type one, for a new AI); named: show the name.
- */
-function BotForm({ gameId, data, bot, name, named = false, onDone, onCancel }: {
-  gameId: string; data: MyGameAi; bot: Bot | null; name: string; named?: boolean; onDone: () => void; onCancel?: () => void;
-}) {
-  const { t, lang } = useI18n();
-  const id = useId();
-  const [ai, setAi] = useState(name);
-  const [reason, setReason] = useState(bot?.reason ?? "");
-  // The model it has, or the cheapest one.
-  const [model, setModel] = useState(bot?.model ?? data.models[0]?.model ?? "");
-  const [instructions, setInstructions] = useState(bot?.instructions ?? "");
-  const [enabled, setEnabled] = useState(bot?.enabled ?? true);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
-
-  const approved = bot?.status === "approved";
-  // Asking (again): without a request yet, while it waits, or after a "no" or a stop.
-  const asking = !approved;
-  const newName = bot === null && name === "";
-  const nameTaken = newName && data.bots.some((b) => b.ai === ai);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (nameTaken) return setErr(t("bot.err.name_taken"));
-    setBusy(true);
-    setErr("");
-    setMsg("");
-    try {
-      if (asking) await requestGameAi(gameId, ai, reason.trim(), model, instructions.trim());
-      else await saveGameAi(gameId, ai, model, instructions.trim(), enabled);
-      setMsg(t(asking ? "bot.sent" : "bot.saved"));
-      onDone();
-    } catch (e2) {
-      setErr(t(`bot.err.${botError(e2)}` as Key));
-    }
-    setBusy(false);
-  };
-  const remove = async () => {
-    if (!bot || !confirm(t("bot.removeConfirm", { ai: bot.ai }))) return;
-    setBusy(true);
-    try {
-      await removeGameAi(gameId, bot.ai);
-      onDone();
-    } catch {
-      setErr(t("bot.err.error"));
-    }
-    setBusy(false);
-  };
-
-  const price = (m: { input_price: number; output_price: number }) => t("bot.price", { input: usd(m.input_price), output: usd(m.output_price) });
-  // A removed AI can be asked for again; an admin's "no" or stop stays until they decide again.
-  const canRemove = bot && (bot.status === "pending" || bot.status === "approved");
-
+/** This month's cost per name and model. */
+export function UsesTable({ uses }: { uses: MyGameAi["uses"] }) {
+  const { t } = useI18n();
   return (
-    <>
-      <form className="ai-panel bot-form" onSubmit={submit} aria-label={named && !newName ? t("bot.formFor", { ai: name }) : undefined}>
-        {named && !newName && <h3 className="bot-name"><code>{name}</code></h3>}
-        {newName && (
-          <>
-            <label htmlFor={`${id}-a`}>{t("bot.name")}</label>
-            <input id={`${id}-a`} value={ai} required maxLength={30} pattern={AI_NAME.source} onChange={(e) => setAi(e.target.value.toLowerCase())}
-              placeholder={t("bot.namePlaceholder")} aria-describedby={`${id}-ah`} aria-invalid={nameTaken || undefined} />
-            <small id={`${id}-ah`}>{t("bot.nameHelp")}</small>
-          </>
-        )}
-        {bot && (
-          <p className={`bot-status bot-${bot.status}`} role="status">
-            <b>{t(`bot.status.${bot.status}` as Key)}</b>
-            {bot.status === "pending" && <span className="sub"> · {t("bot.asked", { when: ago(bot.requested_at, lang) })}</span>}
-            {approved && !bot.enabled && <span className="sub"> · {t("bot.offByYou")}</span>}
-            {approved && <span className="sub"> · {t("bot.usageBot", { spent: usd(bot.spent), n: bot.calls })}</span>}
-          </p>
-        )}
-        {bot?.admin_note && bot.status !== "pending" && <p className="sub">{t("bot.adminNote", { note: bot.admin_note })}</p>}
-        {approved && !bot.model && <p className="error" role="alert">{t("bot.modelGone")}</p>}
-        {bot && changesWait(bot) && <p className="check" role="note">{t("bot.changesWait")}</p>}
-
-        {asking && (
-          <>
-            <label htmlFor={`${id}-r`}>{t("bot.reason")}</label>
-            <textarea id={`${id}-r`} rows={3} required minLength={10} maxLength={BOT_MAX.reason} value={reason} onChange={(e) => setReason(e.target.value)}
-              placeholder={t("bot.reasonPlaceholder")} aria-describedby={`${id}-rh`} />
-            <small id={`${id}-rh`}>{t("bot.reasonHelp")}</small>
-          </>
-        )}
-        <label htmlFor={`${id}-m`}>{t("bot.model")}</label>
-        <select id={`${id}-m`} value={model} onChange={(e) => setModel(e.target.value)} required aria-describedby={`${id}-mh`}>
-          {!model && <option value="">{t("bot.pickModel")}</option>}
-          {data.models.map((m) => <option key={m.model} value={m.model}>{m.model} · {price(m)}</option>)}
-        </select>
-        <small id={`${id}-mh`}>{t("bot.modelHelp")}</small>
-        <label htmlFor={`${id}-i`}>{t("bot.instructions")}</label>
-        <textarea id={`${id}-i`} rows={5} maxLength={BOT_MAX.instructions} value={instructions} onChange={(e) => setInstructions(e.target.value)}
-          placeholder={t("bot.instructionsPlaceholder")} aria-describedby={`${id}-ih`} />
-        <small id={`${id}-ih`}>{t("bot.instructionsHelp")}</small>
-        {approved && (
-          <label className="fb-check">
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-            <span>{t("bot.enabled")}</span>
-          </label>
-        )}
-        {named && !newName && name !== "main" && <small>{t("bot.callWith", { ai: name })}</small>}
-        {msg && <p className="check good" role="status">{msg}</p>}
-        {err && <p className="error" role="alert">{err}</p>}
-        <div className="actions">
-          <button className="btn" disabled={busy || !model || !ai}>
-            {busy ? t("rel.form.saving") : asking ? t(bot?.status === "pending" ? "bot.update" : "bot.ask") : t("bot.save")}
-          </button>
-          {onCancel && <button type="button" className="btn" onClick={onCancel}>{t("form.cancel")}</button>}
-          {canRemove && <button type="button" className="linkish" disabled={busy} onClick={remove}>{t("bot.remove")}</button>}
-        </div>
-      </form>
-      {approved && bot.enabled && bot.model && <BotTry gameId={gameId} ai={bot.ai} />}
-    </>
+    <div className="ai-table-wrap">
+      <table className="ai-table">
+        <thead><tr><th>{t("bot.col.ai")}</th><th>{t("bot.col.model")}</th><th>{t("bot.col.calls")}</th><th>{t("bot.col.spent")}</th></tr></thead>
+        <tbody>
+          {uses.map((u) => (
+            <tr key={`${u.ai}:${u.model}`}>
+              <td><code>{u.ai}</code></td>
+              <td><code>{u.model}</code></td>
+              <td className="num">{u.calls}</td>
+              <td className="num">{usd(u.spent)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-/** Try one of the game's AIs as a player would (counts like a player's message, on the developer's limit). */
-function BotTry({ gameId, ai }: { gameId: string; ai: string }) {
+type Turn = { role: "user" | "assistant"; content: string; json?: string; badJson?: boolean; model?: string };
+
+/**
+ * Try the AI as the game would use it: a model, instructions and maybe a JSON answer. Counts like
+ * a player's message, on the developer's free amount, under the name "try".
+ */
+function BotTry({ gameId, models, defaultModel }: { gameId: string; models: BotModel[]; defaultModel: string }) {
   const { t } = useI18n();
   const id = useId();
+  const [model, setModel] = useState(defaultModel);
+  const [system, setSystem] = useState("");
+  const [json, setJson] = useState(false);
   const [text, setText] = useState("");
-  const [turns, setTurns] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const content = text.trim();
     if (!content) return;
-    const next = [...turns, { role: "user" as const, content }];
+    const next: Turn[] = [...turns, { role: "user", content }];
     setTurns(next);
     setText("");
     setBusy(true);
     setErr("");
     try {
-      const r = await api<{ text: string }>("/api/assist", { method: "POST", body: JSON.stringify({ action: "game_ai", game_id: gameId, ai, messages: next }) });
-      setTurns([...next, { role: "assistant", content: r.text }]);
+      const r = await api<{ text: string; model?: string; json?: unknown; bad_json?: boolean }>("/api/assist", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "game_ai", game_id: gameId, ai: "try", model, system: system.trim() || undefined, json: json || undefined,
+          messages: next.map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+      const shown = json && !r.bad_json ? JSON.stringify(r.json ?? null, null, 2) : undefined;
+      setTurns([...next, { role: "assistant", content: r.text, json: shown, badJson: json && !!r.bad_json, model: r.model }]);
     } catch (e2) {
       setErr(t(`bot.fail.${aiFail(e2)}` as Key));
     }
@@ -241,17 +233,34 @@ function BotTry({ gameId, ai }: { gameId: string; ai: string }) {
     <form className="ai-panel bot-try" onSubmit={send} aria-labelledby={`${id}-h`}>
       <b id={`${id}-h`}>{t("bot.try")}</b>
       <small>{t("bot.tryHelp")}</small>
+      <label htmlFor={`${id}-m`}>{t("bot.model")}</label>
+      <select id={`${id}-m`} value={model} onChange={(e) => setModel(e.target.value)}>
+        {models.map((m) => <option key={m.model} value={m.model}>{m.model}</option>)}
+      </select>
+      <label htmlFor={`${id}-s`}>{t("bot.system")}</label>
+      <textarea id={`${id}-s`} rows={4} maxLength={BOT_MAX.system} value={system} onChange={(e) => setSystem(e.target.value)}
+        placeholder={t("bot.systemPlaceholder")} aria-describedby={`${id}-sh`} />
+      <small id={`${id}-sh`}>{t("bot.systemHelp")}</small>
+      <label className="fb-check">
+        <input type="checkbox" checked={json} onChange={(e) => setJson(e.target.checked)} />
+        <span>{t("bot.tryJson")}</span>
+      </label>
       {turns.length > 0 && (
         <ol className="bot-turns" aria-live="polite">
           {turns.map((m, i) => (
-            <li key={i} className={m.role === "user" ? "me" : "bot"}><span className="sr-only">{t(m.role === "user" ? "bot.you" : "bot.ai")}: </span>{m.content}</li>
+            <li key={i} className={m.role === "user" ? "me" : "bot"}>
+              <span className="sr-only">{t(m.role === "user" ? "bot.you" : "bot.ai")}: </span>
+              {m.json !== undefined ? <code>{m.json}</code> : m.content}
+              {m.badJson && <small className="error"> {t("bot.tryBadJson")}</small>}
+              {m.model && <small className="sub"> · {m.model}</small>}
+            </li>
           ))}
         </ol>
       )}
       {err && <p className="error" role="alert">{err}</p>}
       <div className="bot-send">
         <label htmlFor={`${id}-t`} className="sr-only">{t("bot.tryLabel")}</label>
-        <input id={`${id}-t`} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={t("bot.tryPlaceholder")} />
+        <input id={`${id}-t`} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder={t("bot.tryPlaceholder")} />
         <button className="btn" disabled={busy || !text.trim()}>{busy ? t("bot.trying") : t("bot.trySend")}</button>
         {turns.length > 0 && <button type="button" className="linkish" onClick={() => { setTurns([]); setErr(""); }}>{t("bot.tryClear")}</button>}
       </div>

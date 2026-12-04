@@ -673,7 +673,7 @@ const en = {
   "devup.ai.text": "Your game picks the model, the instructions and the answer format (also JSON) with each toki.ai() message, and nothing has to be set up or approved on Toki any more. Toki keeps no instructions for your game now, so they have to be in its code: Toki Connect moves them there. Only logged-in players can use it, and Toki's rules for players always come first.",
   "devup.ai.notif": "New for your games: AI characters and helpers with toki.ai, used like an API.",
   "bot.connect": "AI in the game",
-  "bot.connectHelp": "Your game talks to Toki's AI with toki.ai, as you described when you asked for it in the game's settings.",
+  "bot.connectHelp": "Your game talks to Toki's AI with toki.ai, and its code says who the AI is: tell Toki Connect what it should do in the notes.",
   // Toki 2.0: levels, tokens, reviews, stickers (the rest is in texts/player*.ts and texts/dev*.ts).
   "nav.top": "Top players",
   "nav.shop": "Shop",
@@ -1453,7 +1453,7 @@ const de: Record<FirstKey, string> = {
   "devup.ai.text": "Dein Spiel wählt bei jeder Nachricht an toki.ai() das Modell, die Anweisungen und die Form der Antwort (auch JSON), und auf Toki muss nichts mehr eingerichtet oder freigegeben werden. Toki speichert keine Anweisungen mehr für dein Spiel, sie müssen also in seinem Code stehen: Toki Connect verschiebt sie dorthin. Nur angemeldete Spieler können sie nutzen, und Tokis Regeln für Spieler kommen immer zuerst.",
   "devup.ai.notif": "Neu für deine Spiele: KI-Figuren und -Helfer mit toki.ai, genutzt wie eine API.",
   "bot.connect": "KI im Spiel",
-  "bot.connectHelp": "Dein Spiel spricht mit toki.ai mit Tokis KI, so wie du es beschrieben hast, als du in den Einstellungen des Spiels danach gefragt hast.",
+  "bot.connectHelp": "Dein Spiel spricht mit toki.ai mit Tokis KI, und sein Code sagt, wer die KI ist: Schreib Toki Connect in die Notizen, was sie tun soll.",
   // Toki 2.0: levels, tokens, reviews, stickers (the rest is in texts/player*.ts and texts/dev*.ts).
   "nav.top": "Bestenliste",
   "nav.shop": "Shop",

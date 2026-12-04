@@ -19,7 +19,7 @@ import { formatDuration } from "../lib/analytics";
 import { HiddenGame } from "../components/HiddenGame";
 import { useStanding } from "../lib/moderation";
 import { PageHead } from "../components/PageHead";
-import { approvedBotGames } from "../lib/gameAiAdmin";
+import { aiGames } from "../lib/gameAiAdmin";
 import { AiCredit } from "../components/AiCredit";
 
 export function MyGames() {
@@ -31,10 +31,10 @@ export function MyGames() {
   const [daily, setDaily] = useState<Record<string, { plays: number[]; seconds: number[] }>>({});
   useTitle(profile?.role === "admin" ? t("my.allTitle") : t("my.title"));
   const standing = useStanding();
-  // Games with AI approved: the updates card offers toki.ai for those.
+  // Games whose AI answered lately: the updates card offers toki.ai's news for those.
   const [withAi, setWithAi] = useState<Set<string>>(new Set());
   useEffect(() => {
-    if (profile) approvedBotGames().then(setWithAi).catch(() => {});
+    if (profile) aiGames().then(setWithAi).catch(() => {});
   }, [profile]);
 
   useEffect(() => {

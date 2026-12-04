@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { openApplicationCount } from "../lib/applications";
-import { pendingBotCount } from "../lib/gameAiAdmin";
 import { useTitle } from "../lib/useTitle";
 import { saveIdeaBanner, useIdeaBanner } from "../lib/ideas";
 import { dailySchedule, setDailyGame, utcDay, type DailyPlan } from "../lib/daily";
@@ -27,11 +26,9 @@ export function Admin() {
   const { t } = useI18n();
   useTitle(t("nav.admin"));
   const [openApps, setOpenApps] = useState(0);
-  const [openBots, setOpenBots] = useState(0);
   useEffect(() => {
     let alive = true;
     openApplicationCount().then((n) => alive && setOpenApps(n));
-    pendingBotCount().then((n) => alive && setOpenBots(n)).catch(() => {});
     return () => {
       alive = false;
     };
@@ -47,7 +44,6 @@ export function Admin() {
               <b>
                 {t(`nav.${p.key}`)}
                 {p.key === "applications" && openApps > 0 && <span className="count-pill">{openApps}</span>}
-                {p.key === "gameAi" && openBots > 0 && <span className="count-pill">{openBots}</span>}
               </b>
               <span>{t(`admin.${p.key}`)}</span>
             </Link>

@@ -5,19 +5,21 @@ import { ago } from "../lib/feedback";
 import { usd, THINKING } from "../lib/ai";
 import { CLAUDE_PRICES } from "../lib/claudeModels";
 import {
-  addBotModel, adminGameAi, BOT_MAX, changesWait, decideGameAi, removeBotModel, setGameAiDefault, setGameAiGameRules, setGameAiQuota, setGameAiRules,
-  type AdminBotGame, type AdminGameAi, type BotStatus,
+  addBotModel, adminGameAi, BOT_MAX, removeBotModel, setGameAiDefault, setGameAiGameRules, setGameAiQuota, setGameAiRules, stopDevGameAi, stopGameAi,
+  type AdminBotDev, type AdminBotGame, type AdminGameAi,
 } from "../lib/gameAiAdmin";
 import { useTitle } from "../lib/useTitle";
 import { PageHead } from "../components/PageHead";
+import { UsesTable } from "../components/GameAiSetup";
 import { DEFAULT_GAME_RULES, SAFETY_RULE } from "../lib/aiRules";
 import { clearLemonSqueezy, lemonSqueezyStatus, setBilling, setGameAiOpen, setLemonSqueezy, type LemonSqueezyStatus } from "../lib/creditApi";
 import { creditPriceCents, dollars } from "../lib/credit";
 
 /**
- * Admins: AI in developers' games (/admin/game-ai). Requests to approve or deny, games to stop,
- * the rules every game's AI follows (and extra rules per game), the models developers may pick,
- * the monthly limit per developer, and this month's costs.
+ * Admins: AI in developers' games (/admin/game-ai). Any game can use it right away; here admins
+ * see what each game's AI costs and stop it (in one game, or in all of a developer's games) with a
+ * reason, set the rules every game's AI follows (and extra rules per game), the models games may
+ * pick, the free amount per developer, and paying for more.
  * Messages per player and hour are on /admin/limits ("ai_game").
  */
 export function GameAiAdmin() {
@@ -33,8 +35,6 @@ export function GameAiAdmin() {
   if (error && !data) return <section className="fb-board ai-admin"><PageHead glyph="bubble" title={t("bot.admin.title")} /><p className="error" role="alert">{t("error")}</p></section>;
   if (!data) return <section className="fb-board ai-admin"><PageHead glyph="bubble" title={t("bot.admin.title")} /><p className="hint" aria-busy="true">{t("loading")}</p></section>;
 
-  const pending = data.games.filter((g) => g.status === "pending");
-  const others = data.games.filter((g) => g.status !== "pending");
   const spent = data.games.reduce((n, g) => n + g.spent, 0);
 
   return (
@@ -43,21 +43,15 @@ export function GameAiAdmin() {
       {!data.enabled && <p className="error" role="alert">{t("bot.admin.aiOff")} <Link to="/admin/ai">{t("nav.ai")}</Link></p>}
       {!data.open && <p className="check" role="note">{t("bot.admin.locked")}</p>}
 
-      <section className="ai-card" aria-labelledby="bot-req-h">
-        <h2 id="bot-req-h">{t("bot.admin.requests")}</h2>
-        {pending.length === 0 ? <p className="hint">{t("bot.admin.noRequests")}</p> : (
-          <ul className="bot-games">{pending.map((g) => <BotGame key={`${g.game_id}:${g.ai}`} game={g} onDone={load} />)}</ul>
-        )}
-      </section>
-
       <section className="ai-card" aria-labelledby="bot-games-h">
         <h2 id="bot-games-h">{t("bot.admin.games")}</h2>
         <p className="sub">{t("bot.admin.monthSpent", { amount: usd(spent) })}</p>
-        {others.length === 0 ? <p className="hint">{t("bot.admin.noGames")}</p> : (
-          <ul className="bot-games">{others.map((g) => <BotGame key={`${g.game_id}:${g.ai}`} game={g} onDone={load} />)}</ul>
+        {data.games.length === 0 ? <p className="hint">{t("bot.admin.noGames")}</p> : (
+          <ul className="bot-games">{data.games.map((g) => <BotGame key={g.game_id} game={g} onDone={load} />)}</ul>
         )}
       </section>
 
+      <Devs data={data} onDone={load} />
       <Rules rules={data.rules} onDone={load} />
       <Payments data={data} onDone={load} />
       <Limits data={data} onDone={load} />
@@ -66,67 +60,83 @@ export function GameAiAdmin() {
   );
 }
 
-/** One game: what the developer asked for, and the admin's answer. */
+/** One game using AI: what it cost, its reports, stopping it, and extra rules. */
 function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }) {
   const { t, lang } = useI18n();
-  const id = useId();
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<"" | "error" | "changed">("");
-  const decide = async (status: Exclude<BotStatus, "pending">) => {
-    setBusy(true);
-    setErr("");
-    try {
-      await decideGameAi(g.game_id, g.ai, status, note.trim(), g.updated_at);
-      setNote("");
-      onDone();
-    } catch (e) {
-      // The developer changed it while the admin was reading: show the new version first.
-      const changedMeanwhile = ((e as { message?: string } | null)?.message ?? "").includes("changed");
-      setErr(changedMeanwhile ? "changed" : "error");
-      if (changedMeanwhile) onDone();
-    }
-    setBusy(false);
-  };
-  // The developer changed the instructions after approval: the game keeps the approved ones until an admin approves these.
-  const changed = changesWait(g);
   return (
     <li className="bot-game">
       <div className="bot-game-head">
         <Link to={`/game/${g.slug}`}><b>{g.title}</b></Link>
-        {g.ai !== "main" && <code className="bot-name">{g.ai}</code>}
         <span className="sub">{g.username ? <Link to={`/u/${g.username}`}>@{g.username}</Link> : t("ai.deleted")}</span>
-        <span className={`bot-status bot-${g.status}`}>{t(`bot.status.${g.status}` as Key)}{g.status === "approved" && !g.enabled ? ` · ${t("bot.admin.devOff")}` : ""}</span>
+        <span className={`bot-status ${g.stopped ? "bot-stopped" : g.off ? "bot-pending" : "bot-approved"}`}>
+          {t(g.stopped ? "bot.admin.stopped" : g.off ? "bot.admin.devOff" : "bot.admin.working")}
+        </span>
       </div>
       <p className="sub">
-        {g.model ?? t("bot.admin.noModel")} · {t("bot.admin.asked", { when: ago(g.requested_at, lang) })}
-        {g.status !== "pending" && ` · ${t("bot.admin.month", { amount: usd(g.spent), n: g.calls })}`}
+        {t("bot.admin.month", { amount: usd(g.spent), n: g.calls })}
+        {g.last_at && ` · ${t("bot.admin.lastUsed", { when: ago(g.last_at, lang) })}`}
       </p>
-      {changed && <p className="check" role="note">{t("bot.admin.changed", { when: ago(g.updated_at, lang) })}</p>}
-      <p><b>{t("bot.admin.why")}</b> {g.reason}</p>
-      <details open={changed}>
-        <summary>{t(changed ? "bot.admin.newInstructions" : "bot.admin.instructions")}</summary>
-        <pre className="helper-guide">{g.instructions || t("bot.admin.noInstructions")}</pre>
-      </details>
-      {changed && (
+      {g.reports > 0 && <p className="check" role="note"><Link to="/mod?tab=reports">{t("bot.admin.reports", { n: g.reports })}</Link></p>}
+      {g.uses.length > 0 && (
         <details>
-          <summary>{t("bot.admin.liveInstructions")}</summary>
-          <pre className="helper-guide">{g.live_instructions || t("bot.admin.noInstructions")}</pre>
+          <summary>{t("bot.admin.uses")}</summary>
+          <UsesTable uses={g.uses} />
         </details>
       )}
+      <StopControl
+        stopped={g.stopped} reason={g.reason} stoppedAt={g.stopped_at} label={g.title}
+        stopText="bot.admin.stop" againText="bot.admin.allow"
+        onSave={(stop, reason) => stopGameAi(g.game_id, stop, reason)} onDone={onDone}
+      />
       <GameRules game={g} onDone={onDone} />
-      {g.admin_note && g.status !== "pending" && <p className="sub">{t("bot.admin.yourNote", { note: g.admin_note })}</p>}
-      <label htmlFor={`${id}-n`} className="sr-only">{t("bot.admin.note")}</label>
-      <input id={`${id}-n`} value={note} maxLength={BOT_MAX.note} onChange={(e) => setNote(e.target.value)} placeholder={t("bot.admin.note")} />
-      <div className="actions">
-        {(g.status !== "approved" || changed) && (
-          <button type="button" className="btn primary" disabled={busy} onClick={() => decide("approved")}>{t(changed ? "bot.admin.approveChanges" : "bot.admin.approve")}</button>
-        )}
-        {g.status === "pending" && <button type="button" className="btn" disabled={busy} onClick={() => decide("denied")}>{t("bot.admin.deny")}</button>}
-        {g.status === "approved" && <button type="button" className="btn danger" disabled={busy} onClick={() => decide("stopped")}>{t("bot.admin.stop")}</button>}
-      </div>
-      {err && <p className="error" role="alert">{t(err === "changed" ? "bot.admin.changedMeanwhile" : "error")}</p>}
     </li>
+  );
+}
+
+/** Stop (with a reason the developer is told) or let it work again. */
+function StopControl({ stopped, reason, stoppedAt, label, stopText, againText, confirmText, onSave, onDone }: {
+  stopped: boolean; reason: string; stoppedAt?: string | null; label: string; stopText: Key; againText: Key; confirmText?: string;
+  onSave: (stop: boolean, reason: string) => Promise<void>; onDone: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const id = useId();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const save = async (stop: boolean) => {
+    if (stop && confirmText && !confirm(confirmText)) return;
+    setBusy(true);
+    setErr(false);
+    try {
+      await onSave(stop, stop ? text.trim() : "");
+      setText("");
+      onDone();
+    } catch {
+      setErr(true);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="bot-stop">
+      {stopped ? (
+        <>
+          <p className="sub">
+            {stoppedAt ? t("bot.admin.stoppedWhen", { when: ago(stoppedAt, lang) }) : t("bot.admin.stopped")}
+            {reason ? ` · ${t("bot.why.reason", { reason })}` : ""}
+          </p>
+          <div className="actions">
+            <button type="button" className="btn" disabled={busy} onClick={() => void save(false)}>{t(againText)}</button>
+          </div>
+        </>
+      ) : (
+        <form className="bot-send" onSubmit={(e) => { e.preventDefault(); void save(true); }}>
+          <label htmlFor={`${id}-r`} className="sr-only">{t("bot.admin.stopReason")}: {label}</label>
+          <input id={`${id}-r`} value={text} maxLength={BOT_MAX.reason} onChange={(e) => setText(e.target.value)} placeholder={t("bot.admin.stopReason")} />
+          <button className="btn danger" disabled={busy}>{t(stopText)}</button>
+        </form>
+      )}
+      {err && <p className="error" role="alert">{t("error")}</p>}
+    </div>
   );
 }
 
@@ -187,7 +197,7 @@ function GameRules({ game: g, onDone }: { game: AdminBotGame; onDone: () => void
     setBusy(true);
     setState("");
     try {
-      await setGameAiGameRules(g.game_id, g.ai, text.trim());
+      await setGameAiGameRules(g.game_id, text.trim());
       setState("saved");
       onDone();
     } catch {
@@ -213,7 +223,7 @@ function GameRules({ game: g, onDone }: { game: AdminBotGame; onDone: () => void
   );
 }
 
-/** The monthly limit per developer: the default, and the admin's own value for single developers. */
+/** The free amount each month for every developer (one's own amount is under "Developers"). */
 function Limits({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
   const { t } = useI18n();
   const [def, setDef] = useState(String(data.default_quota));
@@ -243,27 +253,45 @@ function Limits({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
         {state === "saved" && <p className="check good" role="status">{t("ai.saved")}</p>}
         {state === "error" && <p className="error" role="alert">{t("ai.saveError")}</p>}
       </form>
-      {data.devs.length > 0 && (
-        <div className="ai-table-wrap">
-          <table className="ai-table">
-            <thead><tr><th>{t("ai.col.who")}</th><th>{t("ai.col.spent")}</th><th>{t("bot.admin.col.credit")}</th><th>{t("bot.admin.col.limit")}</th></tr></thead>
-            <tbody>
-              {data.devs.map((d) => (
-                <tr key={d.user_id}>
-                  <td>@{d.username}</td>
-                  <td className="num">{usd(d.spent)}</td>
-                  <td className="num">{usd(d.credit)}</td>
-                  <td>
-                    {d.role === "admin" ? <span className="sub">{t("ai.noQuota")}</span>
-                      : <DevLimit userId={d.user_id} quota={d.quota} placeholder={t("ai.quotaDefault", { amount: usd(data.default_quota) })} label={`${t("bot.admin.col.limit")}: @${d.username}`} />}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    </section>
+  );
+}
+
+/** Developers whose games use AI: their free amount, credit, this month's cost, and stopping all their games' AI. */
+function Devs({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
+  const { t } = useI18n();
+  return (
+    <section className="ai-card" aria-labelledby="bot-devs-h">
+      <h2 id="bot-devs-h">{t("bot.admin.devs")}</h2>
+      <p className="hint">{t("bot.admin.devsHelp")}</p>
+      {data.devs.length === 0 ? <p className="hint">{t("bot.admin.noDevs")}</p> : (
+        <ul className="bot-games">{data.devs.map((d) => <Dev key={d.user_id} dev={d} defaultQuota={data.default_quota} onDone={onDone} />)}</ul>
       )}
     </section>
+  );
+}
+
+function Dev({ dev: d, defaultQuota, onDone }: { dev: AdminBotDev; defaultQuota: number; onDone: () => void }) {
+  const { t } = useI18n();
+  return (
+    <li className="bot-game">
+      <div className="bot-game-head">
+        <Link to={`/u/${d.username}`}><b>@{d.username}</b></Link>
+        <span className={`bot-status ${d.stopped ? "bot-stopped" : "bot-approved"}`}>{t(d.stopped ? "bot.admin.devStopped" : "bot.admin.working")}</span>
+      </div>
+      <p className="sub">{t("bot.admin.devMoney", { spent: usd(d.spent), credit: usd(d.credit) })}</p>
+      {d.role === "admin" ? <p className="sub">{t("ai.noQuota")}</p> : (
+        <div className="bot-send">
+          <span>{t("bot.admin.col.limit")}</span>
+          <DevLimit userId={d.user_id} quota={d.quota} placeholder={t("ai.quotaDefault", { amount: usd(defaultQuota) })} label={`${t("bot.admin.col.limit")}: @${d.username}`} />
+        </div>
+      )}
+      <StopControl
+        stopped={d.stopped} reason={d.stop_reason} label={`@${d.username}`}
+        stopText="bot.admin.devStop" againText="bot.admin.devAllow" confirmText={t("bot.admin.devStopConfirm", { name: d.username })}
+        onSave={(stop, reason) => stopDevGameAi(d.user_id, stop, reason)} onDone={onDone}
+      />
+    </li>
   );
 }
 
