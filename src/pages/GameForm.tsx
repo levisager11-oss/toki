@@ -604,7 +604,7 @@ export function GameForm() {
         </div>
 
         {orig && <HelperSetup gameId={orig.id} />}
-        {orig && <GameAiSetup gameId={orig.id} />}
+        {orig && <GameAiSetup gameId={orig.id} hidden={orig.mod_state === "hidden"} />}
         {orig && <AchievementsSetup gameId={orig.id} />}
         {orig && <BoardsSetup gameId={orig.id} mainName={orig.board_name} mainNameDe={orig.board_name_de} />}
         {orig && <CosmeticsSetup gameId={orig.id} />}

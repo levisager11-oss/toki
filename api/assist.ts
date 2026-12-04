@@ -31,7 +31,7 @@ import { mayUseRepo } from "../server/githubAccess.js";
 import { body, context, isModerator, isUuid, json, type Ctx } from "../server/http.js";
 import type { ChatMessage } from "../server/ai/provider.js";
 import { SCHEMAS } from "../server/assist/schemas.js";
-import { BOT_LIMITS, botInput, botName, botPrompt } from "../server/assist/gameBot.js";
+import { BOT_LIMITS, botInput, botJson, botName, botPrompt } from "../server/assist/gameBot.js";
 import { basics, gameFolder, readScan, readTokiJson, scanPrompt, withToki, type ScanFile } from "../server/assist/scan.js";
 
 // Vercel gives this function 5 minutes (vercel.json). Players and developers wait for most
@@ -908,9 +908,10 @@ const BOT_ERRORS: Record<string, [string, number]> = {
 };
 
 /**
- * One message from a player to a game's AI (toki.ai), sent on by the game's page on Toki. The
- * game must have AI approved by an admin; the cost is the game's developer's (game_ai_reserve).
- * The conversation is only passed on, never stored.
+ * One message from a player to a game's AI (toki.ai), sent on by the game's page on Toki. Any
+ * game can use it, as freely as an API (the model, instructions and answer format come with the
+ * message), unless an admin stopped it; the cost is the game's developer's (game_ai_reserve).
+ * Toki's rules always come first. The conversation is only passed on, never stored.
  */
 async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   if (!isUuid(b.game_id)) return json({ error: "bad_request" }, 400);
@@ -918,13 +919,17 @@ async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   if (!ai) return json({ error: "bad_request" }, 400);
   const input = botInput(b);
   if (!input) return json({ error: "bad_request" }, 400);
+  // JSON asked for with something that isn't a schema (or one too big): the game hears it, nothing is spent.
+  if (b.json !== undefined && b.json !== null && b.json !== false && !input.json) return json({ error: "bad_schema" }, 400);
   if (!ctx.env.anthropicKey) return json({ error: "off" }, 403);
-  // The rules and instructions are only known after the reservation: count them at their longest.
-  const longest = { title: "x".repeat(BOT_LIMITS.title), instructions: "x".repeat(4000), rules: "x".repeat(BOT_LIMITS.rules), gameRules: "x".repeat(BOT_LIMITS.gameRules) };
-  const inputTokens = estimateMessageTokens(botPrompt(longest, input)) + 10 * (input.turns.length + 3);
-  let r: { id: number; base_url: string; model: string; thinking: Thinking; instructions: string; title: string; rules: string | null; game_rules: string };
+  // The rules are only known after the reservation: count them at their longest.
+  const longest = { title: "x".repeat(BOT_LIMITS.title), rules: "x".repeat(BOT_LIMITS.rules), gameRules: "x".repeat(BOT_LIMITS.gameRules) };
+  // A schema also goes to the service on its own (structured outputs): count it twice.
+  const schemaTokens = typeof input.json === "object" ? Math.ceil(JSON.stringify(input.json).length / 3) : 0;
+  const inputTokens = estimateMessageTokens(botPrompt(longest, input)) + 10 * (input.turns.length + 3) + schemaTokens;
+  let r: { id: number; base_url: string; model: string; thinking: Thinking; title: string; rules: string | null; game_rules: string };
   try {
-    r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_ai: ai, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });
+    r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_ai: ai, p_model: input.model, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });
   } catch (e) {
     const known = e instanceof DbError ? BOT_ERRORS[e.message] : undefined;
     if (!known) return failed(e);
@@ -933,12 +938,23 @@ async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   }
   const messages = botPrompt({ ...r, gameRules: r.game_rules }, input);
   try {
-    const c = await complete(
+    const schema = typeof input.json === "object" ? input.json : undefined;
+    const ask = (withSchema: boolean) => complete(
       { provider: "anthropic", baseUrl: r.base_url, model: r.model, apiKey: ctx.env.anthropicKey, thinking: r.thinking },
-      { messages, maxTokens: input.maxTokens, timeoutMs: 60_000, temperature: 0.7 },
+      // A schema the game gave: Anthropic keeps the answer to it (it's in the prompt as well).
+      { messages, maxTokens: input.maxTokens, timeoutMs: 60_000, temperature: 0.7, schema: withSchema ? schema : undefined },
     );
+    // A schema the service can't take (it refused the request, so nothing was spent): once more,
+    // with the schema only in the prompt.
+    const c = await ask(!!schema).catch((e) => {
+      if (schema && e instanceof AiError && e.status === 400) return ask(false);
+      throw e;
+    });
     await ctx.db.rpc("ai_settle", { p_id: r.id, p_input_tokens: c.inputTokens, p_output_tokens: c.outputTokens, p_ok: true }).catch(() => {});
-    return json({ text: c.text.trim(), truncated: !!c.truncated });
+    const text = c.text.trim();
+    if (!input.json) return json({ text, truncated: !!c.truncated, model: r.model });
+    const value = botJson(text);
+    return json({ text, truncated: !!c.truncated, model: r.model, ...(value === undefined ? { bad_json: true } : { json: value }) });
   } catch (e) {
     // As in budgetedCompletion: a request the service refused wasn't worked on; otherwise count it.
     const refused = e instanceof AiError && (e.code === "not_configured" || e.status !== undefined);

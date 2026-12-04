@@ -1,4 +1,4 @@
-/* Toki save support v15. Put this in the game's HTML <head>, before the game's own scripts.
+/* Toki save support v16. Put this in the game's HTML <head>, before the game's own scripts.
    Inside Toki, it keeps a copy of everything the game stores in localStorage, so progress
    survives closing the app (iPhone deletes storage of games shown inside other sites) and
    follows logged-in players to other devices. Outside Toki it does nothing.
@@ -15,14 +15,19 @@
    toki.onName(fn): Toki calls fn with the name the player goes by (their Toki name, or one they
    chose in Toki), now if it knows it and again when it changes; use it in rooms instead of asking.
    toki.name has it too (null until Toki said).
-   AI: toki.ai(messages, { system, maxTokens, ai }) asks an AI Toki lets the game use (once an admin
-   approved it for the game) and gives a Promise of its answer as text. ai: which of the game's AIs
-   (its name on Toki, e.g. "caller"); without it, the one named "main". messages is the player's
+   AI: toki.ai(messages, { system, model, json, maxTokens, ai }) asks Toki's AI, as freely as an
+   API (nothing to set up on Toki), and gives a Promise of its answer. messages is the player's
    message as text, or the conversation as [{ role: "user" | "assistant", content }], ending with
-   the player's. system: what the AI should know for this message (where the player is, ...).
+   the player's. system: who the AI is and what it should know (send the same text every time for
+   the same character: Toki caches it). model: one of the models Toki offers (see "My games" on
+   Toki); without it, Toki's default. json: true, or a JSON Schema, for an answer the game reads:
+   the Promise then gives the parsed JSON instead of text. ai: a name for who talks (e.g.
+   "caller"), only so the developer sees the cost per character. Toki's own rules always come first.
    If it can't answer, the Promise fails with an Error whose code is "not_in_toki", "login" (the
    player isn't logged in), "off", "rate_limited" (too many messages this hour), "limit_reached"
-   (the game's AI budget for the month is used up), "busy" or "error": show the game's own text then.
+   (the game's AI budget is used up), "bad_json" (the answer wasn't JSON; error.text has it),
+   "bad_schema" (json isn't a JSON Schema object, or is over 4000 characters),
+   "busy" or "error": show the game's own text then.
    toki.onAi(fn): Toki calls fn with "ready", "login" or "off", now and when it changes;
    toki.aiState has it too (null until Toki said).
    On phones inside Toki, swipes and quick taps in the game don't scroll or zoom the Toki page
@@ -83,17 +88,20 @@
   window.toki.aiState = inToki ? null : "off";
   window.toki.ai = function (messages, opts) {
     return new Promise(function (resolve, reject) {
-      var fail = function (code) { var err = new Error("toki.ai: " + code); err.code = code; reject(err); };
+      var fail = function (code, text) { var err = new Error("toki.ai: " + code); err.code = code; if (text) err.text = text; reject(err); };
       if (!inToki) return fail("not_in_toki");
       opts = opts || {};
       var id = ++aiNext;
-      aiWait[id] = { resolve: resolve, fail: fail };
+      var json = opts.json === true || (!!opts.json && typeof opts.json === "object" && !Array.isArray(opts.json));
+      aiWait[id] = { resolve: resolve, fail: fail, json: json };
       try {
         top.postMessage({ toki: 1, type: "ai", id: id, data: {
           messages: messages,
           system: typeof opts.system === "string" ? opts.system : "",
           maxTokens: typeof opts.maxTokens === "number" ? opts.maxTokens : 0,
-          ai: typeof opts.ai === "string" ? opts.ai : ""
+          ai: typeof opts.ai === "string" ? opts.ai : "",
+          model: typeof opts.model === "string" ? opts.model : "",
+          json: json ? (opts.json === true ? true : JSON.parse(JSON.stringify(opts.json))) : false
         } }, origin);
       } catch (err) { delete aiWait[id]; return fail("error"); }
       // An older Toki doesn't answer.
@@ -177,8 +185,10 @@
     if (m.type === "ai" && aiWait[m.id]) {
       var w = aiWait[m.id];
       delete aiWait[m.id];
-      if (typeof m.text === "string") w.resolve(m.text);
-      else w.fail(typeof m.error === "string" ? m.error : "error");
+      if (typeof m.text !== "string") w.fail(typeof m.error === "string" ? m.error : "error");
+      else if (!w.json) w.resolve(m.text);
+      else if (m.hasJson) w.resolve(m.json);
+      else w.fail("bad_json", m.text);
     }
     if (m.type === "ai-state" && /^(ready|login|off)$/.test(m.data) && m.data !== window.toki.aiState) {
       window.toki.aiState = m.data;

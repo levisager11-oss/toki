@@ -35,9 +35,27 @@ describe("toki.ai in the game script", () => {
   it("sends the message to Toki and gives back the answer", async () => {
     const { toki, sent, fromToki } = await load();
     const p = toki.ai("Hi Bob", { system: "In the shop", maxTokens: 300 });
-    expect(sent).toEqual([{ toki: 1, type: "ai", id: 1, data: { messages: "Hi Bob", system: "In the shop", maxTokens: 300, ai: "" } }]);
+    expect(sent).toEqual([{ toki: 1, type: "ai", id: 1, data: { messages: "Hi Bob", system: "In the shop", maxTokens: 300, ai: "", model: "", json: false } }]);
     fromToki({ toki: 1, type: "ai", id: 1, text: "Welcome!" });
     await expect(p).resolves.toBe("Welcome!");
+  });
+
+  it("asks for a model and JSON, and gives the parsed JSON back", async () => {
+    const { toki, sent, fromToki } = await load();
+    const schema = { type: "object", properties: { mood: { type: "string" } } };
+    const p = toki.ai("Hi", { model: "big-model", json: schema, ai: "boss" });
+    expect(sent[0].data).toMatchObject({ model: "big-model", json: schema, ai: "boss" });
+    fromToki({ toki: 1, type: "ai", id: 1, text: '{"mood":"happy"}', hasJson: true, json: { mood: "happy" } });
+    await expect(p).resolves.toEqual({ mood: "happy" });
+    // Not JSON after all: the game gets the text with the error.
+    const q = toki.ai("Hi", { json: true });
+    expect(sent[1].data).toMatchObject({ json: true });
+    fromToki({ toki: 1, type: "ai", id: 2, text: "Sorry, no." });
+    await expect(q).rejects.toMatchObject({ code: "bad_json", text: "Sorry, no." });
+    // JSON that is null is still an answer.
+    const r = toki.ai("Hi", { json: true });
+    fromToki({ toki: 1, type: "ai", id: 3, text: "null", hasJson: true, json: null });
+    await expect(r).resolves.toBeNull();
   });
 
   it("fails with Toki's code, and keeps answers apart", async () => {
@@ -81,8 +99,10 @@ describe("toki.ai in the game script", () => {
 describe("the game page's side", () => {
   it("reads only AI messages from the game", () => {
     expect(aiRequest({ toki: 1, type: "ai-state" })).toBe("state");
-    expect(aiRequest({ toki: 1, type: "ai", id: 3, data: { messages: "hi", system: "x", maxTokens: 200, ai: "caller" } })).toEqual({ id: 3, messages: "hi", system: "x", maxTokens: 200, ai: "caller" });
-    expect(aiRequest({ toki: 1, type: "ai", id: 4, data: { messages: "hi", system: 5, maxTokens: "lots" } })).toEqual({ id: 4, messages: "hi", system: "", maxTokens: 0, ai: "" });
+    expect(aiRequest({ toki: 1, type: "ai", id: 3, data: { messages: "hi", system: "x", maxTokens: 200, ai: "caller", model: "big", json: true } }))
+      .toEqual({ id: 3, messages: "hi", system: "x", maxTokens: 200, ai: "caller", model: "big", json: true });
+    expect(aiRequest({ toki: 1, type: "ai", id: 4, data: { messages: "hi", system: 5, maxTokens: "lots", json: [1] } })).toEqual({ id: 4, messages: "hi", system: "", maxTokens: 0, ai: "", model: "", json: false });
+    expect(aiRequest({ toki: 1, type: "ai", id: 5, data: { messages: "hi", json: { type: "object" } } })).toMatchObject({ json: { type: "object" } });
     expect(aiRequest({ toki: 1, type: "ai", id: "4", data: {} })).toBeNull();
     expect(aiRequest({ toki: 1, type: "score", data: 3 })).toBeNull();
     expect(aiRequest(null)).toBeNull();

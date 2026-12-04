@@ -180,10 +180,10 @@ async function run(ctx: Ctx, b: Record<string, unknown>, origin: string) {
         "game_boards", `game_id=eq.${job.game_id}&select=id,name,score_order,score_format,day_list&order=position,id`,
       ).catch(() => []);
     }
-    // What the game's AI is for, so the code fits what the developer asked an admin for.
+    // The models a game can pick for toki.ai.
     if (game && job.features.includes("ai")) {
-      const ais = await ctx.db.select<{ ai: string; reason: string; instructions: string; status: string }>("game_ai", `game_id=eq.${job.game_id}&select=ai,reason,instructions,status&order=requested_at`).catch(() => []);
-      game.ai = ais.filter((a) => a.status !== "denied" && a.status !== "stopped").map((a) => ({ name: a.ai, reason: a.reason, instructions: a.instructions, approved: a.status === "approved" }));
+      const models = await ctx.db.select<{ model: string; input_price: number; output_price: number }>("game_ai_models", "select=model,input_price,output_price").catch(() => []);
+      game.aiModels = models.sort((a, b) => Number(a.input_price) + Number(a.output_price) - (Number(b.input_price) + Number(b.output_price)) || a.model.localeCompare(b.model)).map((m) => m.model);
     }
   }
   let bug: Bug | null = null;

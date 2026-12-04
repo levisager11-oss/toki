@@ -38,10 +38,11 @@ export const GAME_UPDATES: GameUpdate[] = [
   {
     topic: "ai",
     feature: "ai",
-    since: "2026-12-04T10:00:00Z",
-    // Only games an admin approved AI for: the others have to ask for it first.
+    // Games use it like an API since then: their instructions are in the code, not on Toki.
+    since: "2026-12-04T15:00:00Z",
+    // Only games that use AI (any game may, without asking: adding it is up to the developer).
     applies: (g) => g.ai === true,
-    add: 'step 8: `toki.ai` for what the developer asked AI for on Toki, with `toki.onAi`, and the game\'s own text when it fails.',
+    add: 'step 8 now: `toki.ai` with who the AI is in `system` (Toki keeps none), `json` if the game reads answers, a text if it fails.',
   },
   {
     topic: "events",

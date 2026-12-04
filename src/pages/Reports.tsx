@@ -88,7 +88,7 @@ export function ReportsPanel() {
   // Where the reported thing is. Ideas and feedback posts open by their id; games and profiles by name.
   const where = (r: ContentReport) =>
     r.kind === "feedback" ? `/feedback/${r.target}` : r.kind === "idea" ? `/ideas/${r.target}` : r.kind === "profile" && r.owner ? `/u/${r.owner.username}`
-      : r.kind === "game" ? `/mod?tab=games&game=${r.target}` : null;
+      : r.kind === "game" || r.kind === "game_ai" ? `/mod?tab=games&game=${r.target}` : null;
   const punishLabel = t(`mod.kind.${kind}` as Key) + (kind === "warn" ? "" : ` · ${t("rep.days", { n: days })}`);
 
   return (
@@ -181,6 +181,7 @@ export function ReportsPanel() {
               {r.category === "danger" && <p className="error">{t("rep.danger")}</p>}
               {r.auto_hidden && open && <p className="check warn">{t("rep.autoHidden")}</p>}
               {r.reason && <blockquote>{r.reason}</blockquote>}
+              {r.kind === "game_ai" && <small className="hint">{t("rep.aiQuote")}</small>}
               <AiVerdict verdict={r.ai_verdict} reason={r.ai_reason} />
               <p className="sub">
                 {r.reporter ? t("rep.by", { who: `@${r.reporter.username}` }) : t("rep.byToki")}
