@@ -7,6 +7,15 @@ import { DEFAULT_GAME_RULES, gameRules } from "../../src/lib/aiRules.js";
 /** Toki's default rules for every game's AI (an admin can change them). */
 export const BOT_RULES = DEFAULT_GAME_RULES;
 
+/** A game's AI is named like "caller" (toki.ai(…, { ai: "caller" })); without a name, "main". */
+export const AI_NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
+
+/** The AI a message is for, or null when the name isn't one. */
+export function botName(v: unknown): string | null {
+  if (v === undefined || v === null || v === "") return "main";
+  return typeof v === "string" && AI_NAME.test(v) ? v : null;
+}
+
 /** How much a game may send with one message. */
 export const BOT_LIMITS = {
   /** turns of the conversation (the newest are kept) */
