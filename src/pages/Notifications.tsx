@@ -173,6 +173,7 @@ export function Notifications() {
         const title = `${d.title ?? ""}${d.ai && d.ai !== "main" ? ` · ${d.ai}` : ""}`;
         if (d.event === "request") return { line: t("notif.botRequest", { who, title }), to: "/admin/game-ai" };
         if (d.event === "changed") return { line: t("notif.botChanged", { who, title }), to: "/admin/game-ai" };
+        if (d.event === "credit" || d.event === "refund") return { line: t(`notif.bot.${d.event}`, { amount: "$" + (Number(d.amount) || 0).toFixed(2) }), to: "/my-games#ai-credit" };
         const event = d.event === "approved" || d.event === "denied" || d.event === "stopped" || d.event === "rules" || d.event === "game_rules" ? d.event : "limit";
         const why = d.note ? ` ${t("mod.why", { note: d.note })}` : "";
         return { line: `${t(`notif.bot.${event}` as Key, { title })}${why}`, to: d.slug ? `/edit/${d.slug}#game-ai` : "/my-games" };

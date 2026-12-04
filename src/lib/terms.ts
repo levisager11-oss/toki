@@ -5,7 +5,7 @@
 
 export interface TermsChange {
   /** what changes, for the code that waits for it */
-  id: "reports" | "tokens" | "support" | "moderation";
+  id: "reports" | "tokens" | "support" | "moderation" | "credit";
   /** the day it was announced in Toki's updates */
   announced: string;
   /** the day it applies (Swiss time, from midnight), as "YYYY-MM-DD" */
@@ -23,6 +23,9 @@ export const TERMS_CHANGES: TermsChange[] = [
   // Moderators, posting bans and suspensions, hiding games, blocked words, the AI's checks of new
   // public posts and hiding by many reports (supabase/migrations/20261225090000_moderation.sql).
   { id: "moderation", announced: "2026-12-01", date: "2026-12-16" },
+  // AI credit for developers' games, bought through Lemon Squeezy (Toki 2.9,
+  // supabase/migrations/20270103090000_game_ai_credit.sql).
+  { id: "credit", announced: "2026-12-04", date: "2026-12-19" },
 ];
 
 /** Midnight in Switzerland (UTC+1 in winter) is 23:00 UTC the day before. */

@@ -23,11 +23,13 @@ beforeEach(async () => {
   await t.admin("delete from ai_free_limits");
   await t.admin("delete from game_ai");
   await t.admin("delete from game_ai_devs");
+  await t.admin("delete from game_ai_payments");
+  await t.admin("delete from server_secrets where name = 'lemon_squeezy'");
   await t.admin("delete from notifications");
   await t.admin("delete from limit_overrides");
   await t.admin("delete from game_ai_models");
   await t.admin("insert into game_ai_models (model, input_price, output_price, thinking) values ('test-model', 1, 2, 'low')");
-  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5, game_rules = null, game_ai_open = true");
+  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5, game_rules = null, game_ai_open = true, game_markup = 0.1");
   await t.admin("update limits set player = 30, creator = 30 where key in ('ai_game', 'ai_game_all')");
   await t.admin("update profiles set suspended_until = null");
 });
@@ -396,5 +398,91 @@ describe("several AIs in one game", () => {
     expect(await t.admin("select count(*)::int as n from notifications where user_id = $1 and data->>'event' = 'request'", [admin.id])).toEqual([{ n: 1 }]);
     await decide(game, "denied", "No", "hints");
     await expect(request(dev, game, "Another name for it", "test-model", "", "tips")).rejects.toThrow(/too_soon/);
+  });
+});
+
+describe("paying for more than the free amount", () => {
+  const credit = (who: { id: string }) => t.admin<{ c: string }>("select credit::text as c from game_ai_devs where user_id = $1", [who.id]).then((r) => Number(r[0]?.c ?? 0));
+  const paid = (order: string, who: { id: string }, amount: number) => t.service<{ ok: boolean }>("select game_ai_credit_paid($1, $2, $3, $4, false) as ok", [order, who.id, amount, amount + 0.8]).then((r) => r[0].ok);
+
+  it("takes the cost beyond the free amount, plus the markup, from the credit, and gives back what wasn't used", async () => {
+    const game = await approvedGame();
+    // $1 free: $0.8 reserved fits, the next $0.8 needs $0.6 beyond it: $0.66 with 10%.
+    await reserve(player, game, 0, 400_000);
+    await expect(reserve(player2, game, 0, 400_000)).rejects.toThrow(/limit_reached/);
+    expect(await paid("order-1", dev, 5)).toBe(true);
+    expect(await credit(dev)).toBe(5);
+    const r = await reserve(player2, game, 0, 400_000);
+    expect(await credit(dev)).toBeCloseTo(4.34);
+    // It cost $0.4 in the end: $0.2 beyond the free amount, $0.22 with the markup.
+    await settle(r.id, 0, 200_000);
+    expect(await credit(dev)).toBeCloseTo(4.78);
+    expect(await t.admin("select charged::text as c from ai_usage where id = $1", [r.id])).toEqual([{ c: "0.220000" }]);
+    // A failed message without tokens costs nothing.
+    const f = await reserve(player2, game, 0, 400_000);
+    await t.service("select ai_settle($1, 0, 0, false)", [f.id]);
+    expect(await credit(dev)).toBeCloseTo(4.78);
+    // Not enough credit for the next one.
+    await t.admin("update game_ai_devs set credit = 0.1 where user_id = $1", [dev.id]);
+    await expect(reserve(player2, game, 0, 400_000)).rejects.toThrow(/limit_reached/);
+    expect(await credit(dev)).toBeCloseTo(0.1);
+  });
+
+  it("charges nothing for admins' games", async () => {
+    const game = await approvedGame(admin);
+    for (let i = 0; i < 3; i++) await reserve(player, game, 0, 400_000);
+    expect(await t.admin("select coalesce(sum(charged), 0)::text as c from ai_usage")).toEqual([{ c: "0.000000" }]);
+  });
+
+  it("counts each payment once, tells the developer, and takes refunds back", async () => {
+    const game = await approvedGame();
+    await t.service("select game_ai_limit_note($1)", [game.id]);
+    expect(await paid("order-2", dev, 10)).toBe(true);
+    expect(await paid("order-2", dev, 10)).toBe(false);
+    expect(await credit(dev)).toBe(10);
+    expect(await t.admin("select limit_noted from game_ai_devs where user_id = $1", [dev.id])).toEqual([{ limit_noted: null }]);
+    expect(await t.admin("select data->>'event' as e, data->>'amount' as a from notifications where user_id = $1 and data->>'event' = 'credit'", [dev.id])).toEqual([{ e: "credit", a: "10.00" }]);
+    // Half refunded, then all of it.
+    await t.service("select game_ai_credit_refunded('order-2', 0.5)");
+    expect(await credit(dev)).toBe(5);
+    await t.service("select game_ai_credit_refunded('order-2', 1)");
+    await t.service("select game_ai_credit_refunded('order-2', 1)");
+    expect(await credit(dev)).toBe(0);
+    expect(await t.service<{ ok: boolean }>("select game_ai_credit_refunded('unknown', 1) as ok")).toEqual([{ ok: false }]);
+    // Only the server adds credit.
+    await expect(t.as(dev, "select game_ai_credit_paid('order-3', $1, 100, 0, false)", [dev.id])).rejects.toThrow(/permission denied/);
+  });
+
+  it("shows developers their credit and payments, and only their own", async () => {
+    await paid("order-4", dev, 20);
+    const [{ r }] = await t.as<{ r: Record<string, unknown> & { payments: { credit: number }[] } }>(dev, "select my_game_ai_credit() as r");
+    expect(Number(r.credit)).toBe(20);
+    expect(Number(r.free)).toBe(1);
+    expect(Number(r.markup)).toBe(0.1);
+    expect(r.payments.map((p) => Number(p.credit))).toEqual([20]);
+    expect(r.pay).toBe(false);
+    expect(await t.as(dev2, "select order_id from game_ai_payments")).toEqual([]);
+    expect(await t.as(dev, "select order_id from game_ai_payments")).toEqual([{ order_id: "order-4" }]);
+    const [{ d }] = await t.as<{ d: Record<string, unknown> }>(dev, "select export_my_data() as d");
+    expect(JSON.stringify(d)).toContain("order-4");
+  });
+
+  it("opens for developers only once Lemon Squeezy is set up, and the privacy policy follows", async () => {
+    await t.admin("update ai_settings set game_ai_open = false");
+    await expect(t.as(admin, "select admin_set_game_ai_open(true)")).rejects.toThrow(/payments_missing/);
+    await expect(t.as(dev, "select admin_set_game_ai_open(false)")).rejects.toThrow(/not_allowed/);
+    await t.admin("insert into server_secrets (name, value) values ('lemon_squeezy', 'v1:x')");
+    await t.as(admin, "select admin_set_game_ai_open(true)");
+    const [{ f }] = await t.as<{ f: { payments: boolean; changed_at: string } }>(null, "select policy_facts() as f");
+    expect(f.payments).toBe(true);
+    expect(f.changed_at).toBeTruthy();
+    await t.as(admin, "select admin_set_game_ai_billing(0.15, 5, 0.5, false)");
+    const [{ a }] = await t.as<{ a: { billing: Record<string, unknown>; devs: unknown[] } }>(admin, "select admin_game_ai() as a");
+    expect(a.billing).toMatchObject({ connected: true, test: false });
+    expect(Number(a.billing.markup)).toBe(0.15);
+    await expect(t.as(dev, "select admin_set_game_ai_billing(0, 0, 0, false)")).rejects.toThrow(/not_allowed/);
+    // Without Lemon Squeezy it locks again.
+    await t.admin("delete from server_secrets where name = 'lemon_squeezy'");
+    expect(await t.admin("select game_ai_open from ai_settings")).toEqual([{ game_ai_open: false }]);
   });
 });
