@@ -4,7 +4,8 @@ import { useEffect, type RefObject } from "react";
 // mostly in the home-screen app after the keyboard closes: iOS keeps the screen height
 // shrunk to what it was with the keyboard open. This hook hides the bar while typing and,
 // once the keyboard is gone (and on every scroll), moves the bar back to the real bottom
-// edge if iOS drew it too high.
+// edge if iOS drew it too high. While the page bounces past its top or bottom, iOS drags
+// the bar along with the page; the hook moves it back by the same amount so it stays put.
 
 const isTyping = () => {
   const a = document.activeElement as HTMLElement | null;
@@ -33,8 +34,14 @@ export function useBottomBarFix(ref: RefObject<HTMLElement | null>) {
     let raf = 0;
     let timer = 0;
 
-    // How far the bar is currently moved down by us, so we can work out where iOS put it.
+    // How far the bar is moved down by us to fix where iOS put it (without the bounce).
     let applied = 0;
+    // What the bar's transform currently moves it by, bounce included.
+    let drawn = 0;
+    const draw = (px: number) => {
+      drawn = Math.round(px);
+      el.style.transform = drawn ? `translateY(${drawn}px)` : "";
+    };
 
     const update = () => {
       cancelAnimationFrame(raf);
@@ -42,11 +49,20 @@ export function useBottomBarFix(ref: RefObject<HTMLElement | null>) {
         const typing = touch && isTyping();
         el.classList.toggle("kb-open", typing);
         if (typing) {
-          el.style.transform = "";
           applied = 0;
+          draw(0);
           return;
         }
         if (vv && vv.scale > 1.01) return; // zoomed in: leave the bar alone
+        // Past the top (scrollY below 0) or the bottom: iOS drags the bar along by that much,
+        // down at the top and up at the bottom. Move it back the other way.
+        const y = window.scrollY;
+        const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const bounce = y < 0 ? y : y > maxY ? y - maxY : 0;
+        if (bounce) {
+          draw(applied + bounce);
+          return;
+        }
         const h = window.innerHeight;
         // Bottom of what is visible, in the same coordinates as the bar's position.
         let bottom = vv ? vv.offsetTop + vv.height : h;
@@ -63,13 +79,13 @@ export function useBottomBarFix(ref: RefObject<HTMLElement | null>) {
         if (screenH > 0) bottom = Math.min(bottom, screenH);
         // Where iOS actually drew the bar, without our own shift. This also catches the
         // case where iOS reports the right height but still lays the bar out too high.
-        const natural = el.getBoundingClientRect().bottom - applied;
+        const natural = el.getBoundingClientRect().bottom - drawn;
         const shift = bottom - natural;
         if (shift > 1) applied = Math.round(shift);
         // iOS laid the bar out below the screen edge: pull it back up.
         else if (screenH > 0 && natural - screenH > 1) applied = Math.round(screenH - natural);
         else applied = 0;
-        el.style.transform = applied ? `translateY(${applied}px)` : "";
+        draw(applied);
       });
     };
 
