@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from "rea
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
-import { canCreate } from "../lib/types";
+import { canCreate, type Profile } from "../lib/types";
 import { matchIsolation, pageIsolated } from "../lib/isolation";
 import { useBottomBarFix } from "../lib/useBottomBarFix";
 import { APPLICATIONS_CHANGED, openApplicationCount } from "../lib/applications";
-import { BellIcon, BubbleIcon, HeartTabIcon, HomeIcon, KeyIcon, ListIcon, LogoMark, LogoutIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
+import { BellIcon, BubbleIcon, HeartTabIcon, HomeIcon, KeyIcon, ListIcon, LogoMark, LogoutIcon, PlusIcon, SearchIcon } from "./icons";
 import { useBadges } from "../lib/useBadges";
 import { setTitleCount } from "../lib/useTitle";
 import { useNewUpdate } from "../lib/whatsNew";
@@ -18,9 +18,9 @@ import { InvitePopup } from "./GameInvite";
 import { PartyBar } from "./Party";
 import { AgeGate } from "./AgeGate";
 import { keepPush } from "../lib/push";
-import { LEVEL_UP, refreshProgress, useMyProgress } from "../lib/cosmetics";
+import { LEVEL_UP, refreshProgress, useCatalog, useLook, useMyProgress } from "../lib/cosmetics";
 import { levelProgress } from "../lib/progress";
-import { LevelBadge, TokenCoin, Tokens } from "./Looks";
+import { LevelBadge, ThemeBand, TokenCoin, Tokens } from "./Looks";
 import { notePath } from "../lib/sources";
 import { lasts, modChanged, screenPosts, syncSites, useModCounts, useStanding, type ModCounts } from "../lib/moderation";
 import { termsApply } from "../lib/terms";
@@ -220,6 +220,7 @@ export function Layout() {
       </a>
       <aside className="side">
         <Link to="/" className="logo"><LogoMark />toki</Link>
+        {profile && <MeCard profile={profile} lv={lv} tokens={progress?.tokens} onSignOut={() => signOut().then(() => navigate("/"))} />}
         <nav className="navgroup" aria-label={t("nav.play")}>
           <h4>{t("nav.play")}</h4>
           <NavLink to="/" end>{t("nav.discover")}</NavLink>
@@ -277,28 +278,7 @@ export function Layout() {
             {support && <NavLink to="/support">{t("support.nav")}</NavLink>}
             {profile && !canCreate(profile) && <NavLink to="/ideas">{t("idea.mine")}</NavLink>}
           </nav>
-          {profile && lv && (
-            <Link to="/shop" className="me-level" title={t("lv.toNext", { n: lv.needed - lv.into })}>
-              <LevelBadge level={lv.level} />
-              <span className="lv-bar small" aria-hidden="true"><i style={{ width: `${lv.share * 100}%` }} /></span>
-              <Tokens n={progress?.tokens} />
-            </Link>
-          )}
-          {profile ? (
-            <div className="me">
-              <NavLink to="/account" className="me-link">
-                <Avatar person={profile} size={32} />
-                <span className="me-txt">
-                  <b>@{profile.username}</b>
-                  <span>{t(`role.${profile.role}`)}</span>
-                </span>
-              </NavLink>
-              <button type="button" className="me-out" aria-label={t("nav.logout")} title={t("nav.logout")} onClick={() => signOut().then(() => navigate("/"))}>
-                <LogoutIcon />
-              </button>
-            </div>
-          ) : (
-            <div className="me-guest">
+          {!profile && (            <div className="me-guest">
               <NavLink to="/login" className="btn">{t("nav.login")}</NavLink>
               <Link to="/signup" className="linkish">{t("login.signup")}</Link>
             </div>
@@ -368,7 +348,7 @@ export function Layout() {
             {profile.role === "admin" && (
               <NavLink to="/admin" className={() => (ADMIN_PAGE.test(location.pathname) ? "active" : "")}><KeyIcon /><span>{t("nav.admin")}</span></NavLink>
             )}
-            <NavLink to="/account"><UserIcon /><span>{t("nav.account")}</span></NavLink>
+            <NavLink to="/account" className="tab-me"><Avatar person={profile} size={22} /><span>{t("nav.account")}</span></NavLink>
           </>
         ) : (
           <NavLink to="/login"><KeyIcon /><span>{t("nav.login")}</span></NavLink>
@@ -485,4 +465,36 @@ function useOffline() {
     };
   }, []);
   return offline;
+}
+
+/** The player's card at the top of the sidebar, like a small account page header: their theme, name, level and tokens. */
+function MeCard({ profile, lv, tokens, onSignOut }: { profile: Profile; lv: ReturnType<typeof levelProgress> | null; tokens: number | undefined; onSignOut: () => void }) {
+  const { t } = useI18n();
+  const look = useLook(profile.id);
+  const catalog = useCatalog();
+  const themeStyle = look?.theme ? catalog?.get(look.theme)?.style : undefined;
+  return (
+    <div className="me-card">
+      <ThemeBand style={themeStyle} className="me-band" />
+      <div className="me">
+        <NavLink to="/account" className="me-link">
+          <Avatar person={profile} size={36} />
+          <span className="me-txt">
+            <b>@{profile.username}</b>
+            <span>{t(`role.${profile.role}`)}</span>
+          </span>
+        </NavLink>
+        <button type="button" className="me-out" aria-label={t("nav.logout")} title={t("nav.logout")} onClick={onSignOut}>
+          <LogoutIcon />
+        </button>
+      </div>
+      {lv && (
+        <Link to="/shop" className="me-level" title={t("lv.toNext", { n: lv.needed - lv.into })}>
+          <LevelBadge level={lv.level} />
+          <span className="lv-bar small" aria-hidden="true"><i style={{ width: `${lv.share * 100}%` }} /></span>
+          <Tokens n={tokens} />
+        </Link>
+      )}
+    </div>
+  );
 }

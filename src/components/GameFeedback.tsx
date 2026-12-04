@@ -19,7 +19,7 @@ export function GameFeedback({ game }: { game: Game }) {
   }, [game.id]);
 
   return (
-    <section className="fb-teaser" aria-labelledby="fb-teaser-h">
+    <section className="fb-teaser" id="feedback" aria-labelledby="fb-teaser-h">
       <div>
         <h2 id="fb-teaser-h">{t("nav.feedback")}</h2>
         <p>

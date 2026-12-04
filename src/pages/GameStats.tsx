@@ -9,6 +9,8 @@ import { formatScore, readScoreInput } from "../lib/scoreFormat";
 import type { Game } from "../lib/types";
 import { useTitle } from "../lib/useTitle";
 import { NotFound } from "./NotFound";
+import { PageHead, Seg } from "../components/PageHead";
+import { ChartGlyph } from "../components/icons";
 
 const RANGES = [7, 30, 90, 365] as const;
 type Measure = "plays" | "time";
@@ -48,19 +50,10 @@ export function GameStats() {
   const dur = (s: number) => formatDuration(s, lang);
   return (
     <section className="game-stats">
-      <div className="sechead">
-        <div>
-          <Link to={`/game/${game.slug}`} className="sub">← {game.title}</Link>
-          <h1 className="h">{t("an.title")}</h1>
-        </div>
-        <div className="chips" role="group" aria-label={t("an.range")}>
-          {RANGES.map((r) => (
-            <button key={r} type="button" className={r === range ? "on" : ""} aria-pressed={r === range} onClick={() => setRange(r)}>
-              {t("an.days", { n: r })}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageHead band="cover" cover={{ slug: game.slug, cover: game.cover, image: game.thumbnail_url }} icon={<ChartGlyph />}
+        above={<Link to={`/game/${game.slug}`}>← {game.title}</Link>} title={t("an.title")}
+        actions={<Link to={`/edit/${game.slug}`} className="btn small">{t("game.edit")}</Link>} />
+      <Seg name="an-range" label={t("an.range")} value={range} onChange={setRange} options={RANGES.map((r) => ({ key: r, label: t("an.days", { n: r }) }))} />
 
       {!data || !sums ? (
         <div className="stat-tiles skel" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="tile" />)}</div>

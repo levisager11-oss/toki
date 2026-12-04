@@ -69,3 +69,14 @@ export const ClockIcon = () => (
     <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5ZM8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
   </svg>
 );
+
+/** A 10×10 pixel picture from rows of "X" (filled) and "." (empty), for page headers. */
+function Glyph({ rows, size = 24 }: { rows: string[]; size?: number }) {
+  return (
+    <svg viewBox="0 0 10 10" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
+      {rows.flatMap((r, y) => [...r].map((c, x) => (c === "X" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="currentColor" /> : null)))}
+    </svg>
+  );
+}
+export const TrophyGlyph = () => <Glyph rows={["..XXXXXX..", "XXXXXXXXXX", "X.XXXXXX.X", "X.XXXXXX.X", ".XXXXXXXX.", "...XXXX...", "....XX....", "....XX....", "..XXXXXX..", "..XXXXXX.."]} />;
+export const ChartGlyph = () => <Glyph rows={["........XX", "........XX", ".....XX.XX", ".....XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..........", "XXXXXXXXXX"]} />;

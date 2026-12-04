@@ -16,7 +16,7 @@ export function GameChat({ game }: { game: Game }) {
   const open = () => roomId(game.id).then(setChatId, () => setErr(true));
 
   return (
-    <section className="game-chat">
+    <section className="game-chat" id="chat">
       <div className="sechead">
         <h2>{t("chat.gameRoom")}</h2>
         {chatId && <Link to={`/chat/${chatId}`} className="btn">{t("chat.openFull")}</Link>}

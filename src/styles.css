@@ -496,7 +496,7 @@ label.check input[type="checkbox"] { flex: none; width: 18px; height: 18px; marg
   .fb-form { padding: 14px; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); border-left: 0; border-right: 0; }
   .fb-form-actions .btn { flex: 1; padding-block: 12px; }
   .seg { display: flex; align-self: stretch; }
-  .seg label { flex: 1; text-align: center; padding: 10px 6px; }
+  .seg label { flex: 1 1 auto; text-align: center; padding: 10px 6px; }
   .fb-teaser .actions { width: 100%; }
   .fb-teaser .actions .btn { flex: 1; padding-block: 11px; }
   .fb-teaser .actions .linkish { width: 100%; text-align: center; padding: 6px 0; }
@@ -1840,3 +1840,100 @@ main.content:focus { outline: none; }
 .mod-form input[type=number] { max-width: 120px; }
 .decisions .report-list .btn { align-self: flex-start; }
 .punish-pick label { display: grid; gap: 4px; }
+
+/* ---------- shared page parts in the account page's look (src/components/PageHead.tsx) ---------- */
+/* The top of a page: a band (the player's theme, Toki's yellow stripes, or a game's cover) with a card on it. */
+.page-hero { min-height: 0; padding: 40px 16px 16px; overflow: visible; }
+.page-hero.toki-band { background: repeating-linear-gradient(135deg, var(--accent) 0 14px, color-mix(in srgb, var(--accent) 82%, #b8860b) 14px 28px); }
+.cover-band { position: relative; isolation: isolate; padding: 80px 16px 16px; border: 1px solid var(--fg); background: #000; }
+.cover-band .band-cover { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+.hero-card { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--fg); box-shadow: 4px 4px 0 var(--fg); }
+.hero-card.with-icon { padding-left: 84px; min-height: 64px; }
+.hero-icon { position: absolute; left: 16px; top: -26px; width: 54px; height: 54px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--fg); box-shadow: 3px 3px 0 var(--fg); }
+.toki-band .hero-icon { background: var(--fg); color: var(--accent); }
+.hero-text { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hero-text .h { font-size: 26px; line-height: 1.15; overflow-wrap: anywhere; }
+.hero-lead { margin: 0; color: var(--muted); max-width: 62ch; }
+.hero-above { font-size: 13px; }
+.hero-above a { color: var(--muted); text-decoration: none; }
+.hero-above a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.hero-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* No band: a plain title (forms, admin pages). */
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
+.page-head .h { font-size: 28px; }
+
+/* A page built from these parts: even spacing between them. */
+.panel:has(> .page-hero, > .page-head) { gap: 16px; }
+.panel > .tabs, .game-stats > .tabs { margin: 8px 0 0; }
+.tabs .count-pill { margin-left: 8px; }
+.tab-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tab-panel > .note, .tab-panel > .hint { margin: 0; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.seg { background: var(--surface); }
+.seg label { transition: background .1s; }
+.seg label:not(.on):hover { color: var(--fg); background: var(--bg); }
+
+/* Lists of people and scores: rows in one box, like the account's settings. */
+.board { border: 1px solid var(--line); background: var(--surface); margin: 0; }
+.board li { padding: 10px 12px; }
+.board li:last-child { border-bottom: 0; }
+.board.compact li { padding: 7px 10px; }
+.top-list { max-width: none; }
+
+@media (max-width: 560px) {
+  .page-hero { padding: 36px 10px 10px; }
+  .cover-band { padding-top: 64px; }
+  .hero-card { padding: 12px 14px; }
+  .hero-card.with-icon { padding-left: 14px; padding-top: 36px; }
+  .hero-icon { width: 46px; height: 46px; left: 12px; top: -24px; }
+  .hero-text .h, .page-head .h { font-size: 22px; }
+  .hero-acts { flex: 1 1 100%; }
+  .hero-acts .btn { flex: 1 1 auto; }
+  .filters { flex-direction: column; align-items: stretch; }
+}
+
+/* The game page: title, developer and buttons in a card under the game, then a row of links to the parts below. */
+.player-bar.game-card { position: relative; margin-top: -15px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--fg); box-shadow: 4px 4px 0 var(--fg); }
+.frame.pseudo-full ~ .game-card { margin-top: 0; }
+.tabs a { flex: none; padding: 10px 16px; color: var(--muted); font-weight: 700; text-decoration: none; white-space: nowrap; border-bottom: 4px solid transparent; margin-bottom: -2px; }
+.tabs a:hover { color: var(--fg); }
+.tabs a[aria-current] { color: var(--fg); border-bottom-color: var(--accent); }
+.section-nav { margin: -16px 0 -8px; }
+@media (min-width: 861px) {
+  .section-nav { position: sticky; top: 0; z-index: 6; background: var(--bg); padding-top: 6px; }
+  .content section[id] { scroll-margin-top: 72px; }
+}
+@media (max-width: 860px) {
+  .player-bar.game-card { padding: 12px 14px; }
+  .section-nav { margin: -12px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) -4px; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+  .section-nav a { padding: 10px 12px; }
+}
+
+/* ---------- navigation, in the account page's look ---------- */
+/* The player's card at the top of the sidebar. */
+.me-card { flex: none; border: 1px solid var(--fg); background: var(--surface); box-shadow: 3px 3px 0 var(--fg); margin-right: 3px; }
+.me-band.theme-band { min-height: 0; height: 22px; border: 0; border-bottom: 1px solid var(--fg); }
+.me-band.theme-none { background: repeating-linear-gradient(135deg, var(--accent) 0 8px, color-mix(in srgb, var(--accent) 82%, #b8860b) 8px 16px); }
+.me-card .me { border: 0; background: none; }
+.me-card .me-link { align-items: flex-end; padding: 0 8px 8px; }
+.me-card .me-link .avatar { margin-top: -14px; background: var(--surface); }
+.me-card .me-link:hover, .me-card .me-link.active { background: none; box-shadow: none; }
+.me-card .me-link:hover b, .me-card .me-link.active b { text-decoration: underline; text-underline-offset: 3px; }
+.me-card .me-out { border-left: 0; align-self: flex-end; height: 36px; margin: 0 2px 8px 0; }
+.me-card .me-level { padding: 8px; border-top: 1px solid var(--line); font-weight: 700; color: var(--fg); }
+.me-card .me-level:hover .lv-bar { border-color: var(--accent); }
+/* Links: the open page is a card with the yellow mark, like the account page's tabs. */
+.side .navgroup > a { position: relative; margin-right: 3px; padding: 7px 10px; border: 1px solid transparent; }
+.side .navgroup > a:hover { background: var(--bg); }
+.side .navgroup > a.active { padding-left: 14px; color: var(--fg); background: var(--surface); border-color: var(--fg); box-shadow: 3px 3px 0 var(--fg); font-weight: 700; }
+.side .navgroup > a.active::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 5px; background: var(--accent); border-right: 1px solid var(--fg); }
+/* The phone tab bar: a yellow mark on the open tab, the player's avatar on "Account". */
+@media (max-width: 860px) {
+  .tabbar a.active { border-top: 3px solid var(--accent); margin-top: -1px; padding-top: 7px; font-weight: 700; background: linear-gradient(var(--bg), var(--surface)); }
+  .tabbar a { border-top-width: 3px; }
+  .tabbar .tab-me .avatar { width: 22px; height: 22px; }
+  .tabbar .tab-me.active .avatar { outline: 2px solid var(--accent); }
+}
+.me-card .me-out { width: 30px; }
+.me-card .me-link { padding-right: 4px; }
+.section-nav ~ .about { border-top: 0; padding-top: 0; }

@@ -49,7 +49,7 @@ export function GameUpdates({ game }: { game: Game }) {
   if (latest === undefined) return null;
   if (latest === null)
     return manager ? (
-      <section className="fb-teaser rel-teaser">
+      <section className="fb-teaser rel-teaser" id="updates">
         <div>
           <h2>{t("rel.whatsNew")}</h2>
           <p>{t("rel.firstPrompt")}</p>
@@ -59,7 +59,7 @@ export function GameUpdates({ game }: { game: Game }) {
     ) : null;
 
   return (
-    <section className="rel-teaser rel" aria-labelledby="rel-teaser-h">
+    <section className="rel-teaser rel" id="updates" aria-labelledby="rel-teaser-h">
       <header className="rel-head">
         <h2 id="rel-teaser-h">{t("rel.whatsNew")}</h2>
         <span className="ver">{latest.version}</span>
