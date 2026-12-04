@@ -1999,3 +1999,11 @@ article > :is(.page-hero, .page-head) { margin-bottom: 24px; }
 .friends .find { max-width: 560px; }
 @media (max-width: 560px) { .sechead .chips[role="group"] { width: auto; margin: 0; padding: 0; } }
 .tab-panel.account-panel { gap: 20px; }
+/* Phones held sideways: little height, so a slimmer band and no lead line under the title. */
+@media (max-height: 480px) and (min-width: 561px) {
+  .page-hero { padding: 14px 12px 12px; }
+  .hero-card { padding: 8px 14px; }
+  .hero-card.with-icon { min-height: 0; padding-left: 74px; }
+  .hero-icon { top: 50%; transform: translateY(-50%); width: 44px; height: 44px; left: 12px; }
+  .hero-card .hero-lead { display: none; }
+}
