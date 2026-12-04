@@ -127,6 +127,47 @@ export async function myBlocks(): Promise<Person[]> {
 }
 
 /** Players whose name starts with this text, for adding friends. */
+/** A player the friends page suggests, and why (see supabase/migrations/20261229090000_friend_suggestions.sql). */
+export interface Suggestion extends Person {
+  /** friends in common */
+  mutual: number;
+  /** a game both liked, or null */
+  game: string | null;
+  /** how many games both play */
+  plays: number;
+  /** how many developers both follow */
+  devs: number;
+  /** a kind of game (category) both play or like, or null */
+  kind: string | null;
+}
+
+/** Suggestions the player hid, newest last. Kept only in this browser. */
+const HIDDEN_KEY = "toki.hiddenSuggestions";
+const HIDDEN_MAX = 100;
+
+export function hiddenSuggestions(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]") as unknown;
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string").slice(-HIDDEN_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function hideSuggestion(id: string) {
+  const list = [...hiddenSuggestions().filter((x) => x !== id), id].slice(-HIDDEN_MAX);
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(list));
+  } catch {
+    // storage full or blocked: it's only hidden until the page reloads
+  }
+}
+
+/** Up to 15 suggestions, best first, without the ones hidden in this browser. */
+export async function friendSuggestions(): Promise<Suggestion[]> {
+  return (await rpc<Suggestion[] | null>("friend_suggestions", { p_skip: hiddenSuggestions() })) ?? [];
+}
+
 export async function findPlayers(q: string): Promise<Person[]> {
   const name = q.trim().toLowerCase().replace(/^@/, "").replace(/[^a-z0-9_]/g, "");
   if (name.length < 2) return [];

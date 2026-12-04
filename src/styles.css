@@ -615,6 +615,9 @@ a.author:hover { text-decoration: underline; color: var(--fg); }
 .people li > .btn { flex: none; margin-left: auto; }
 .people li > .actions { flex: 0 1 auto; justify-content: flex-end; margin-left: auto; }
 .people.pick li { padding: 6px 0; }
+.people.suggestions .actions { flex-wrap: nowrap; }
+.people.suggestions .person > span > .sub { white-space: normal; overflow-wrap: anywhere; }
+.people.suggestions .icon-btn { flex: none; cursor: pointer; }
 .people.pick .check { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 0; padding: 0; border: 0; background: none; font-size: 15px; }
 .blocked { margin-top: 28px; }
 .panel.friends, .panel.notifications, .panel.reports { max-width: 720px; }

@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useI18n } from "../lib/i18n";
+import { useI18n, type Key } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
 import { ago } from "../lib/feedback";
 import {
-  answerFriendRequest, findPlayers, isOnline, myBlocks, myFriends, openDm, removeFriend, sendFriendRequest,
-  SocialError, unblockUser, type FriendRow, type Person,
+  answerFriendRequest, findPlayers, friendSuggestions, hideSuggestion, isOnline, myBlocks, myFriends, openDm, removeFriend,
+  sendFriendRequest, SocialError, unblockUser, type FriendRow, type Person, type Suggestion,
 } from "../lib/social";
 import { useAuth } from "../lib/auth";
 import { Avatar } from "../components/Avatar";
 import { Name, PlayerLevel } from "../components/Looks";
 import { useTitle } from "../lib/useTitle";
 import { InviteToGame } from "../components/GameInvite";
+import { CloseIcon } from "../components/icons";
 
 export function Friends() {
   const { t, lang } = useI18n();
@@ -28,6 +29,9 @@ export function Friends() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [suggested, setSuggested] = useState<Suggestion[]>([]);
+  // Suggestions the player sent a request to stay on screen (as "Request sent") until the page is left.
+  const [asked, setAsked] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let alive = true;
@@ -37,6 +41,15 @@ export function Friends() {
       alive = false;
     };
   }, [reload, t]);
+
+  // Once per visit: sending a request doesn't reload them, so the row stays and shows "Request sent".
+  useEffect(() => {
+    let alive = true;
+    friendSuggestions().then((s) => alive && setSuggested(s), () => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     // An older, slower search must not replace the results of a newer one.
@@ -68,6 +81,65 @@ export function Friends() {
   const sent = rows?.filter((r) => r.status === "sent") ?? [];
   const known = new Map((rows ?? []).map((r) => [r.id, r.status]));
   const online = friends.filter((f) => isOnline(f.last_seen)).length;
+
+  // Five at a time; hiding one moves up the next. Someone who became a friend or sent a request
+  // in the meantime (or was found and added above) drops out.
+  const shown = suggested.filter((p) => asked.has(p.id) || !known.has(p.id)).slice(0, 5);
+  const hide = (id: string) => {
+    hideSuggestion(id);
+    setSuggested((list) => list.filter((p) => p.id !== id));
+  };
+  const why = (p: Suggestion): string => {
+    const g = gameTitle(p.game);
+    if (p.mutual > 0) return t("soc.sug.mutual", { n: p.mutual });
+    if (g) return t("soc.sug.likes", { game: g.title });
+    if (p.plays > 0) return t("soc.sug.plays", { n: p.plays });
+    if (p.devs > 0) return t("soc.sug.devs", { n: p.devs });
+    if (p.kind) {
+      const kind = t(`cat.${p.kind}` as Key);
+      return t("soc.sug.kind", { kind: lang === "en" ? kind.toLowerCase() : kind });
+    }
+    return t("soc.sug.active");
+  };
+  const suggestions: ReactNode = shown.length > 0 && (
+    <>
+      <h2>{t("soc.sug.title")}</h2>
+      <p className="hint">{t("soc.sug.help")}</p>
+      <ul className="people suggestions">
+        {shown.map((p) => (
+          <li key={p.id}>
+            <Link to={`/u/${p.username}`} className="person">
+              <Avatar person={p} />
+              <span>
+                <span><Name person={p} /><PlayerLevel id={p.id} /></span>
+                <span className="sub">{why(p)}</span>
+              </span>
+            </Link>
+            <div className="actions">
+              {asked.has(p.id) || known.get(p.id) === "sent" ? (
+                <span className="sub">{t("soc.requestSent")}</span>
+              ) : (
+                <button type="button" className="btn primary" disabled={busy === p.id}
+                  onClick={() => act(p.id, async () => {
+                    await sendFriendRequest(p.id);
+                    setAsked((s) => new Set(s).add(p.id));
+                  })}>
+                  {t("soc.sug.add")}
+                </button>
+              )}
+              {!asked.has(p.id) && (
+                <button type="button" className="icon-btn" aria-label={t("soc.sug.hide")} title={t("soc.sug.hide")} onClick={() => hide(p.id)}>
+                  <CloseIcon />
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+  // With few friends, suggestions come first; otherwise after the friends.
+  const suggestionsFirst = rows !== null && friends.length < 5;
 
   return (
     <section className="panel friends">
@@ -116,6 +188,8 @@ export function Friends() {
         </>
       )}
 
+      {suggestionsFirst && suggestions}
+
       <h2>{t("soc.yourFriends")} {friends.length > 0 && <span className="sub">{t("soc.onlineCount", { n: online })}</span>}</h2>
       {rows === null ? (
         <p className="msg">{t("loading")}</p>
@@ -147,6 +221,8 @@ export function Friends() {
           })}
         </ul>
       )}
+
+      {rows !== null && !suggestionsFirst && suggestions}
 
       {sent.length > 0 && (
         <>
