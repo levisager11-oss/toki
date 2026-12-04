@@ -18,6 +18,7 @@ import {
 } from "../lib/hosting";
 import { HostedUpload, type Picked } from "./HostedUpload";
 import { BuildAsk, BuildInfo, GitHubFollow, gitFailed } from "./GitHubFollow";
+import { PageHead } from "./PageHead";
 
 type Phase = "pick" | "scanning" | "review" | "publishing" | "done";
 type Step = "create" | "files" | "leaderboard";
@@ -267,11 +268,8 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
   if (phase === "pick" || phase === "scanning") {
     return (
       <section className="panel quick-add">
-<div className="sechead quick-head">
-          <h1 className="h">{t("quick.title")}</h1>
-          <button type="button" className="btn" onClick={advanced} title={t("quick.advancedHelp")}>{t("quick.advanced")}</button>
-        </div>
-        <p className="lead">{t("quick.lead")}</p>
+        <PageHead glyph="plus" title={t("quick.title")} lead={t("quick.lead")}
+          actions={<button type="button" className="btn" onClick={advanced} title={t("quick.advancedHelp")}>{t("quick.advanced")}</button>} />
         <div className="seg" role="radiogroup" aria-label={t("host.where")}>
           {(["upload", "github"] as const).map((k) => (
             <label key={k} className={kind === k ? "on" : ""}>
@@ -307,7 +305,7 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
     if (kind === "github" && scan.folder === null && !scan.needsBuild) {
       return (
         <section className="panel quick-add">
-          <h1 className="h">{t("quick.title")}</h1>
+          <PageHead title={t("quick.title")} />
           <p className="check warn">{t("quick.noGame")}</p>
           <div className="actions">
             <button type="button" className="btn" onClick={() => setPhase("pick")}>{t("quick.back")}</button>
@@ -326,11 +324,8 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
     });
     return (
       <section className="panel quick-add">
-        <div className="sechead quick-head">
-          <h1 className="h">{t("quick.reviewTitle")}</h1>
-          <button type="button" className="btn" onClick={advanced} title={t("quick.advancedHelp")}>{t("quick.advanced")}</button>
-        </div>
-        <p className="lead">{scan.ai ? t("quick.reviewLead") : t("quick.reviewLeadNoAi")}</p>
+        <PageHead title={t("quick.reviewTitle")} lead={scan.ai ? t("quick.reviewLead") : t("quick.reviewLeadNoAi")}
+          actions={<button type="button" className="btn" onClick={advanced} title={t("quick.advancedHelp")}>{t("quick.advanced")}</button>} />
         {kind === "github" && scan.needsBuild && <p className="check">{t("quick.willBuild")}</p>}
         <div className="form quick-form">
           <label htmlFor="q-title">{t("form.title")}</label>
@@ -453,7 +448,7 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
   const adding = listOf(chosen.map((f) => t(`quick.what.${f}`)), lang);
   return (
     <section className="panel quick-add">
-      <h1 className="h">{phase === "done" && steps.files === "ok" ? t("quick.liveTitle") : t("quick.publishing")}</h1>
+      <PageHead title={phase === "done" && steps.files === "ok" ? t("quick.liveTitle") : t("quick.publishing")} />
       <ol className="quick-steps">
         <li className={steps.create}><b aria-hidden="true">{mark(steps.create)}</b> {t("quick.step.create")}</li>
         <li className={steps.files}>

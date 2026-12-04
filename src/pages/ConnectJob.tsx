@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { ApiError, answerJob, cancelJob, connectError, getJob, jobCost, runJob, usd, type ConnectError, type ConnectJob as Job, type JobMessage, type Question } from "../lib/ai";
 import { featureKey, GitHubMark, JobBadge } from "./Connect";
+import { PageHead } from "../components/PageHead";
 
 /** One Toki Connect run: progress, the AI's questions, and the pull request (/connect/:id). */
 export function ConnectJob() {
@@ -57,8 +58,8 @@ export function ConnectJob() {
 
   return (
     <section className="fb-board connect-job">
-      <Link to="/connect" className="back">← {t("connect.back")}</Link>
-      <h1 className="h">{job.source === "upload" ? t("connect.onToki", { site: job.repo.replace(/^toki\//, "") }) : job.repo}</h1>
+      <PageHead above={<Link to="/connect">← {t("connect.back")}</Link>}
+        title={job.source === "upload" ? t("connect.onToki", { site: job.repo.replace(/^toki\//, "") }) : job.repo} />
       <p className="fb-meta">
         <JobBadge status={job.status} pr={!!job.pr_url} />
         <span>{job.features.map((f) => t(featureKey(f))).join(" + ")}</span>

@@ -1974,3 +1974,26 @@ section:has(> .page-hero, > .page-head) > :is(.lead, .note, .hint, .msg, .check,
 .friends > h2 .sub { font-family: var(--f-ui); text-transform: none; letter-spacing: 0; }
 .friends > h2 .count-pill { font-family: var(--f-ui); letter-spacing: 0; }
 .report-list blockquote { background: var(--bg); }
+
+/* Filters made of buttons (reviews, boards, feedback kinds, idea states): the same joined bar as .seg. */
+.chips[role="group"] { display: inline-flex; flex-wrap: nowrap; gap: 0; align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; border: 1px solid var(--line); background: var(--surface); }
+.chips[role="group"]::-webkit-scrollbar { display: none; }
+.chips[role="group"] button { flex: none; border: 0; border-right: 1px solid var(--line); background: none; padding: 7px 14px; font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background .1s; }
+.chips[role="group"] button:last-child { border-right: 0; }
+.chips[role="group"] button:not(.on):hover { color: var(--fg); background: var(--bg); }
+.chips[role="group"] button.on { background: var(--fg); color: var(--surface); }
+.chips[role="group"] button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+@media (max-width: 560px) { .chips[role="group"] button { padding: 10px 12px; } }
+
+/* Small links under a page's head (my games: inbox, docs, Toki Connect). */
+.quick-links { display: flex; flex-wrap: wrap; gap: 8px; }
+article > :is(.page-hero, .page-head) { margin-bottom: 24px; }
+
+/* Pages use the whole width of the screen. Only running text keeps a readable line length,
+   and single fields of a form keep a sensible width. */
+:is(.panel, .panel.narrow, .panel.friends, .panel.notifications, .panel.reports, .panel.top-players, .panel.trades,
+  .panel.feed, .panel.account, .fb-board, .fb-post, .quick-add, .add-start, .legal, .docs, .idea-form, .earn, .reviews) { max-width: none; }
+:is(.notif-list, .report-list, .board, .leaderboard .check, .table.scores, .ach-list, .top-list, .token-log, .push-switch, .rev-form, .rev-mine) { max-width: none; }
+.panel.narrow > :is(form, .form, .apply-sent, .actions) { width: 100%; max-width: 560px; }
+.legal > :is(p, ul, ol, h2, h3, .legal-more) { max-width: 75ch; }
+.friends .find { max-width: 560px; }

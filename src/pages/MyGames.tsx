@@ -18,6 +18,7 @@ import { DevUpdates } from "../components/DevUpdates";
 import { formatDuration } from "../lib/analytics";
 import { HiddenGame } from "../components/HiddenGame";
 import { useStanding } from "../lib/moderation";
+import { PageHead } from "../components/PageHead";
 
 export function MyGames() {
   const { t, lang } = useI18n();
@@ -53,16 +54,14 @@ export function MyGames() {
 
   return (
     <section>
-      <div className="sechead">
-        <h1 className="h">{isAdmin ? t("my.allTitle") : t("my.title")}</h1>
-        <div className="actions">
-          {isAdmin && <Link to="/applications" className="btn">{t("nav.applications")}</Link>}
-          <Link to="/feedback/inbox" className="btn">{t("fb.inbox.title")}</Link>
-          <Link to="/docs" className="btn">{t("nav.docs")}</Link>
-          {(ai.strong || ai.free) && <Link to="/connect" className="btn">{t("nav.connect")}</Link>}
-          <Link to="/add" className="btn primary"><span aria-hidden="true">+</span>{t("my.add")}</Link>
-        </div>
-      </div>
+      <PageHead glyph="pad" title={isAdmin ? t("my.allTitle") : t("my.title")}
+        actions={<Link to="/add" className="btn primary"><span aria-hidden="true">+</span>{t("my.add")}</Link>} />
+      <nav className="quick-links" aria-label={t("my.title")}>
+        {isAdmin && <Link to="/applications" className="btn small">{t("nav.applications")}</Link>}
+        <Link to="/feedback/inbox" className="btn small">{t("fb.inbox.title")}</Link>
+        <Link to="/docs" className="btn small">{t("nav.docs")}</Link>
+        {(ai.strong || ai.free) && <Link to="/connect" className="btn small">{t("nav.connect")}</Link>}
+      </nav>
       {standing.needs_review && <p className="check warn">{t("my.review")} <Link to="/decisions">{t("nav.decisions")}</Link></p>}
       {list.length > 0 && Object.keys(daily).length > 0 && (
         <div className="stat-tiles my-overview">

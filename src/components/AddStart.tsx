@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { useAiFeature } from "../lib/assist";
+import { PageHead } from "./PageHead";
 
 /** The three ways to add a game, picked on Add game's first screen (src/pages/GameForm.tsx). */
 export type AddStartChoice = "manual" | "ai" | "link";
@@ -21,8 +22,7 @@ export function AddStart({ onPick }: { onPick: (c: AddStartChoice) => void }) {
   ];
   return (
     <section className="panel add-start">
-      <h1 className="h">{t("form.addTitle")}</h1>
-      <p className="lead">{t("start.lead")}</p>
+      <PageHead glyph="plus" title={t("form.addTitle")} lead={t("start.lead")} />
       <div className="start-cards">
         {cards.map((c) => (
           <button key={c.id} type="button" className="start-card" onClick={() => onPick(c.id)}>
