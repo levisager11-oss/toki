@@ -169,7 +169,8 @@ export function Notifications() {
         };
       case "game_ai": {
         // A request (to admins), the answer, new rules, or the month's limit reached (to the developer).
-        const title = d.title ?? "";
+        // A game with several AIs: say which one ("main" is the game's first, unnamed one).
+        const title = `${d.title ?? ""}${d.ai && d.ai !== "main" ? ` · ${d.ai}` : ""}`;
         if (d.event === "request") return { line: t("notif.botRequest", { who, title }), to: "/admin/game-ai" };
         if (d.event === "changed") return { line: t("notif.botChanged", { who, title }), to: "/admin/game-ai" };
         const event = d.event === "approved" || d.event === "denied" || d.event === "stopped" || d.event === "rules" || d.event === "game_rules" ? d.event : "limit";

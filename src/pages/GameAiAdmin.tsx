@@ -44,7 +44,7 @@ export function GameAiAdmin() {
       <section className="ai-card" aria-labelledby="bot-req-h">
         <h2 id="bot-req-h">{t("bot.admin.requests")}</h2>
         {pending.length === 0 ? <p className="hint">{t("bot.admin.noRequests")}</p> : (
-          <ul className="bot-games">{pending.map((g) => <BotGame key={g.game_id} game={g} onDone={load} />)}</ul>
+          <ul className="bot-games">{pending.map((g) => <BotGame key={`${g.game_id}:${g.ai}`} game={g} onDone={load} />)}</ul>
         )}
       </section>
 
@@ -52,7 +52,7 @@ export function GameAiAdmin() {
         <h2 id="bot-games-h">{t("bot.admin.games")}</h2>
         <p className="sub">{t("bot.admin.monthSpent", { amount: usd(spent) })}</p>
         {others.length === 0 ? <p className="hint">{t("bot.admin.noGames")}</p> : (
-          <ul className="bot-games">{others.map((g) => <BotGame key={g.game_id} game={g} onDone={load} />)}</ul>
+          <ul className="bot-games">{others.map((g) => <BotGame key={`${g.game_id}:${g.ai}`} game={g} onDone={load} />)}</ul>
         )}
       </section>
 
@@ -74,7 +74,7 @@ function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }
     setBusy(true);
     setErr("");
     try {
-      await decideGameAi(g.game_id, status, note.trim(), g.updated_at);
+      await decideGameAi(g.game_id, g.ai, status, note.trim(), g.updated_at);
       setNote("");
       onDone();
     } catch (e) {
@@ -91,6 +91,7 @@ function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }
     <li className="bot-game">
       <div className="bot-game-head">
         <Link to={`/game/${g.slug}`}><b>{g.title}</b></Link>
+        {g.ai !== "main" && <code className="bot-name">{g.ai}</code>}
         <span className="sub">{g.username ? <Link to={`/u/${g.username}`}>@{g.username}</Link> : t("ai.deleted")}</span>
         <span className={`bot-status bot-${g.status}`}>{t(`bot.status.${g.status}` as Key)}{g.status === "approved" && !g.enabled ? ` · ${t("bot.admin.devOff")}` : ""}</span>
       </div>
@@ -183,7 +184,7 @@ function GameRules({ game: g, onDone }: { game: AdminBotGame; onDone: () => void
     setBusy(true);
     setState("");
     try {
-      await setGameAiGameRules(g.game_id, text.trim());
+      await setGameAiGameRules(g.game_id, g.ai, text.trim());
       setState("saved");
       onDone();
     } catch {

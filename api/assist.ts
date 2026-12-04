@@ -31,7 +31,7 @@ import { mayUseRepo } from "../server/githubAccess.js";
 import { body, context, isModerator, isUuid, json, type Ctx } from "../server/http.js";
 import type { ChatMessage } from "../server/ai/provider.js";
 import { SCHEMAS } from "../server/assist/schemas.js";
-import { BOT_LIMITS, botInput, botPrompt } from "../server/assist/gameBot.js";
+import { BOT_LIMITS, botInput, botName, botPrompt } from "../server/assist/gameBot.js";
 import { basics, gameFolder, readScan, readTokiJson, scanPrompt, withToki, type ScanFile } from "../server/assist/scan.js";
 
 // Vercel gives this function 5 minutes (vercel.json). Players and developers wait for most
@@ -914,6 +914,8 @@ const BOT_ERRORS: Record<string, [string, number]> = {
  */
 async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   if (!isUuid(b.game_id)) return json({ error: "bad_request" }, 400);
+  const ai = botName(b.ai);
+  if (!ai) return json({ error: "bad_request" }, 400);
   const input = botInput(b);
   if (!input) return json({ error: "bad_request" }, 400);
   if (!ctx.env.anthropicKey) return json({ error: "off" }, 403);
@@ -922,7 +924,7 @@ async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   const inputTokens = estimateMessageTokens(botPrompt(longest, input)) + 10 * (input.turns.length + 3);
   let r: { id: number; base_url: string; model: string; thinking: Thinking; instructions: string; title: string; rules: string | null; game_rules: string };
   try {
-    r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });
+    r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_ai: ai, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });
   } catch (e) {
     const known = e instanceof DbError ? BOT_ERRORS[e.message] : undefined;
     if (!known) return failed(e);

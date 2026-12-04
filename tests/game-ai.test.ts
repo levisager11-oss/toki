@@ -35,7 +35,7 @@ describe("toki.ai in the game script", () => {
   it("sends the message to Toki and gives back the answer", async () => {
     const { toki, sent, fromToki } = await load();
     const p = toki.ai("Hi Bob", { system: "In the shop", maxTokens: 300 });
-    expect(sent).toEqual([{ toki: 1, type: "ai", id: 1, data: { messages: "Hi Bob", system: "In the shop", maxTokens: 300 } }]);
+    expect(sent).toEqual([{ toki: 1, type: "ai", id: 1, data: { messages: "Hi Bob", system: "In the shop", maxTokens: 300, ai: "" } }]);
     fromToki({ toki: 1, type: "ai", id: 1, text: "Welcome!" });
     await expect(p).resolves.toBe("Welcome!");
   });
@@ -81,8 +81,8 @@ describe("toki.ai in the game script", () => {
 describe("the game page's side", () => {
   it("reads only AI messages from the game", () => {
     expect(aiRequest({ toki: 1, type: "ai-state" })).toBe("state");
-    expect(aiRequest({ toki: 1, type: "ai", id: 3, data: { messages: "hi", system: "x", maxTokens: 200 } })).toEqual({ id: 3, messages: "hi", system: "x", maxTokens: 200 });
-    expect(aiRequest({ toki: 1, type: "ai", id: 4, data: { messages: "hi", system: 5, maxTokens: "lots" } })).toEqual({ id: 4, messages: "hi", system: "", maxTokens: 0 });
+    expect(aiRequest({ toki: 1, type: "ai", id: 3, data: { messages: "hi", system: "x", maxTokens: 200, ai: "caller" } })).toEqual({ id: 3, messages: "hi", system: "x", maxTokens: 200, ai: "caller" });
+    expect(aiRequest({ toki: 1, type: "ai", id: 4, data: { messages: "hi", system: 5, maxTokens: "lots" } })).toEqual({ id: 4, messages: "hi", system: "", maxTokens: 0, ai: "" });
     expect(aiRequest({ toki: 1, type: "ai", id: "4", data: {} })).toBeNull();
     expect(aiRequest({ toki: 1, type: "score", data: 3 })).toBeNull();
     expect(aiRequest(null)).toBeNull();

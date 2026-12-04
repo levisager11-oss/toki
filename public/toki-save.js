@@ -1,4 +1,4 @@
-/* Toki save support v14. Put this in the game's HTML <head>, before the game's own scripts.
+/* Toki save support v15. Put this in the game's HTML <head>, before the game's own scripts.
    Inside Toki, it keeps a copy of everything the game stores in localStorage, so progress
    survives closing the app (iPhone deletes storage of games shown inside other sites) and
    follows logged-in players to other devices. Outside Toki it does nothing.
@@ -15,8 +15,9 @@
    toki.onName(fn): Toki calls fn with the name the player goes by (their Toki name, or one they
    chose in Toki), now if it knows it and again when it changes; use it in rooms instead of asking.
    toki.name has it too (null until Toki said).
-   AI: toki.ai(messages, { system, maxTokens }) asks the AI Toki lets the game use (once an admin
-   approved it for the game) and gives a Promise of its answer as text. messages is the player's
+   AI: toki.ai(messages, { system, maxTokens, ai }) asks an AI Toki lets the game use (once an admin
+   approved it for the game) and gives a Promise of its answer as text. ai: which of the game's AIs
+   (its name on Toki, e.g. "caller"); without it, the one named "main". messages is the player's
    message as text, or the conversation as [{ role: "user" | "assistant", content }], ending with
    the player's. system: what the AI should know for this message (where the player is, ...).
    If it can't answer, the Promise fails with an Error whose code is "not_in_toki", "login" (the
@@ -91,7 +92,8 @@
         top.postMessage({ toki: 1, type: "ai", id: id, data: {
           messages: messages,
           system: typeof opts.system === "string" ? opts.system : "",
-          maxTokens: typeof opts.maxTokens === "number" ? opts.maxTokens : 0
+          maxTokens: typeof opts.maxTokens === "number" ? opts.maxTokens : 0,
+          ai: typeof opts.ai === "string" ? opts.ai : ""
         } }, origin);
       } catch (err) { delete aiWait[id]; return fail("error"); }
       // An older Toki doesn't answer.

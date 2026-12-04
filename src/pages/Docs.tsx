@@ -88,6 +88,9 @@ try {
   showBubble("The shopkeeper is busy right now.");
 }
 
+// A game with several AIs (each asked for on Toki with a name) picks one:
+const caller = await window.toki.ai(playerText, { ai: "caller" });
+
 // Show the chat button only when the AI can answer:
 window.toki?.onAi((state) => {
   chatButton.hidden = state !== "ready"; // "ready", "login" or "off"

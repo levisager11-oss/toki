@@ -371,6 +371,8 @@ export interface Notification {
     /** trade offers: nothing wanted back (a gift), or an answer to one of your offers */
     gift?: boolean;
     counter?: boolean;
+    // AI in games: which of the game's AIs ("main" for the first one).
+    ai?: string;
   };
   created_at: string;
   read_at: string | null;

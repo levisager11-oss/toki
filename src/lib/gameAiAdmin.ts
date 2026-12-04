@@ -4,7 +4,14 @@ import { supabase } from "./supabase";
 
 export type BotStatus = "pending" | "approved" | "denied" | "stopped";
 
+/** A game's AI is named like "caller"; the first one is "main" (toki.ai without a name). */
+export const AI_NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
+/** Most AIs per game, as the database allows. */
+export const MAX_BOTS = 10;
+
 export interface GameBot {
+  /** its name: toki.ai(…, { ai: "caller" }); "main" without one */
+  ai: string;
   status: BotStatus;
   enabled: boolean;
   /** null when the admin took the model off the list: the developer picks another */
@@ -31,7 +38,8 @@ export interface MyGameAi {
   on: boolean;
   /** whether this account's games can have AI now (false: locked until paying for it is set up; admins can always) */
   open: boolean;
-  bot: GameBot | null;
+  /** the game's AIs, oldest first, each with this month's cost */
+  bots: (GameBot & { spent: number; calls: number })[];
   /** the admin's rules for every game's AI; null: Toki's default (DEFAULT_GAME_RULES) */
   rules: string | null;
   models: BotModel[];
@@ -53,27 +61,34 @@ export async function myGameAi(gameId: string): Promise<MyGameAi> {
   const { data, error } = await supabase.rpc("my_game_ai", { p_game: gameId });
   if (error) throw error;
   const d = data as MyGameAi;
-  return { ...d, open: d.open !== false, models: models(d.models), limit: d.limit === null ? null : num(d.limit), spent: num(d.spent), game_spent: num(d.game_spent), game_calls: num(d.game_calls) };
+  const bots = ((d.bots as MyGameAi["bots"] | null) ?? []).map((b) => ({ ...b, spent: num(b.spent), calls: num(b.calls) }));
+  return { ...d, bots, open: d.open !== false, models: models(d.models), limit: d.limit === null ? null : num(d.limit), spent: num(d.spent), game_spent: num(d.game_spent), game_calls: num(d.game_calls) };
 }
 
-export async function requestGameAi(gameId: string, reason: string, model: string, instructions: string): Promise<void> {
-  const { error } = await supabase.rpc("game_ai_request", { p_game: gameId, p_reason: reason, p_model: model, p_instructions: instructions });
+export async function requestGameAi(gameId: string, ai: string, reason: string, model: string, instructions: string): Promise<void> {
+  const { error } = await supabase.rpc("game_ai_request", { p_game: gameId, p_ai: ai, p_reason: reason, p_model: model, p_instructions: instructions });
   if (error) throw error;
 }
 
-export async function saveGameAi(gameId: string, model: string, instructions: string, enabled: boolean): Promise<void> {
-  const { error } = await supabase.rpc("game_ai_save", { p_game: gameId, p_model: model, p_instructions: instructions, p_enabled: enabled });
+export async function saveGameAi(gameId: string, ai: string, model: string, instructions: string, enabled: boolean): Promise<void> {
+  const { error } = await supabase.rpc("game_ai_save", { p_game: gameId, p_ai: ai, p_model: model, p_instructions: instructions, p_enabled: enabled });
+  if (error) throw error;
+}
+
+/** Takes one of the game's AIs away (one that waits or works; not one an admin said no to or stopped). */
+export async function removeGameAi(gameId: string, ai: string): Promise<void> {
+  const { error } = await supabase.rpc("game_ai_remove", { p_game: gameId, p_ai: ai });
   if (error) throw error;
 }
 
 /** The database's reason a request or save was refused, for the texts (bot.err.<code>). */
-export function botError(e: unknown): "reason_missing" | "bad_model" | "too_soon" | "already_approved" | "locked" | "error" {
+export function botError(e: unknown): "reason_missing" | "bad_model" | "too_soon" | "already_approved" | "locked" | "bad_name" | "too_many" | "error" {
   const m = (e as { message?: string } | null)?.message ?? "";
-  const known = ["reason_missing", "bad_model", "too_soon", "already_approved", "locked"] as const;
+  const known = ["reason_missing", "bad_model", "too_soon", "already_approved", "locked", "bad_name", "too_many"] as const;
   return known.find((k) => m.includes(k)) ?? "error";
 }
 
-/** The developer's games with AI approved (for the updates card on "My games"). */
+/** The developer's games with an AI approved (for the updates card on "My games"). */
 export async function approvedBotGames(): Promise<Set<string>> {
   const { data, error } = await supabase.from("game_ai").select("game_id").eq("status", "approved");
   if (error) throw error;
@@ -127,8 +142,8 @@ export const changesWait = (b: Pick<GameBot, "status" | "instructions" | "live_i
   b.status === "approved" && b.instructions !== (b.live_instructions ?? "");
 
 /** seen: the request's updated_at as the admin saw it; fails with "changed" if the developer changed it since. */
-export async function decideGameAi(gameId: string, status: Exclude<BotStatus, "pending">, note: string, seen: string): Promise<void> {
-  const { error } = await supabase.rpc("admin_game_ai_decide", { p_game: gameId, p_status: status, p_note: note, p_seen: seen });
+export async function decideGameAi(gameId: string, ai: string, status: Exclude<BotStatus, "pending">, note: string, seen: string): Promise<void> {
+  const { error } = await supabase.rpc("admin_game_ai_decide", { p_game: gameId, p_ai: ai, p_status: status, p_note: note, p_seen: seen });
   if (error) throw error;
 }
 
@@ -139,8 +154,8 @@ export async function setGameAiRules(rules: string | null): Promise<void> {
 }
 
 /** Extra rules for one game's AI ("" for none). Its developer is told. */
-export async function setGameAiGameRules(gameId: string, rules: string): Promise<void> {
-  const { error } = await supabase.rpc("admin_set_game_ai_game_rules", { p_game: gameId, p_rules: rules });
+export async function setGameAiGameRules(gameId: string, ai: string, rules: string): Promise<void> {
+  const { error } = await supabase.rpc("admin_set_game_ai_game_rules", { p_game: gameId, p_ai: ai, p_rules: rules });
   if (error) throw error;
 }
 

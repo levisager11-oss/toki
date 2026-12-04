@@ -182,8 +182,8 @@ async function run(ctx: Ctx, b: Record<string, unknown>, origin: string) {
     }
     // What the game's AI is for, so the code fits what the developer asked an admin for.
     if (game && job.features.includes("ai")) {
-      const [a] = await ctx.db.select<{ reason: string; instructions: string; status: string }>("game_ai", `game_id=eq.${job.game_id}&select=reason,instructions,status`).catch(() => []);
-      game.ai = a && a.status !== "denied" && a.status !== "stopped" ? { reason: a.reason, instructions: a.instructions, approved: a.status === "approved" } : null;
+      const ais = await ctx.db.select<{ ai: string; reason: string; instructions: string; status: string }>("game_ai", `game_id=eq.${job.game_id}&select=ai,reason,instructions,status&order=requested_at`).catch(() => []);
+      game.ai = ais.filter((a) => a.status !== "denied" && a.status !== "stopped").map((a) => ({ name: a.ai, reason: a.reason, instructions: a.instructions, approved: a.status === "approved" }));
     }
   }
   let bug: Bug | null = null;

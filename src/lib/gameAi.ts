@@ -32,6 +32,8 @@ export interface AiRequest {
   messages: unknown;
   system: string;
   maxTokens: number;
+  /** which of the game's AIs ("" for "main") */
+  ai: string;
 }
 
 /** A message to the AI from the game's frame, or null when the message is something else. */
@@ -40,12 +42,13 @@ export function aiRequest(data: unknown): AiRequest | "state" | null {
   if (!m || typeof m !== "object" || m.toki !== 1) return null;
   if (m.type === "ai-state") return "state";
   if (m.type !== "ai" || typeof m.id !== "number" || !Number.isSafeInteger(m.id)) return null;
-  const d = (m.data ?? {}) as { messages?: unknown; system?: unknown; maxTokens?: unknown };
+  const d = (m.data ?? {}) as { messages?: unknown; system?: unknown; maxTokens?: unknown; ai?: unknown };
   return {
     id: m.id,
     messages: d.messages,
     system: typeof d.system === "string" ? d.system : "",
     maxTokens: typeof d.maxTokens === "number" && Number.isFinite(d.maxTokens) ? d.maxTokens : 0,
+    ai: typeof d.ai === "string" ? d.ai.slice(0, 40) : "",
   };
 }
 
@@ -103,7 +106,7 @@ export function useAiBridge(frame: RefObject<HTMLIFrameElement>, game: Pick<Game
       try {
         const res = await api<{ text: string }>("/api/assist", {
           method: "POST",
-          body: JSON.stringify({ action: "game_ai", game_id: gameId, messages: r.messages, system: r.system, max_tokens: r.maxTokens || undefined }),
+          body: JSON.stringify({ action: "game_ai", game_id: gameId, messages: r.messages, system: r.system, max_tokens: r.maxTokens || undefined, ai: r.ai || undefined }),
         });
         if (alive) post({ type: "ai", id: r.id, text: res.text });
       } catch (e) {
