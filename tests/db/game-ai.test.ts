@@ -231,6 +231,11 @@ describe("admins in control", () => {
     // The same again tells nobody.
     await stop(game, false);
     expect(await events(dev)).toEqual([{ e: "stopped", note: "Too many questions about other games" }, { e: "allowed", note: null }]);
+    // Letting a game work that was never stopped tells nobody.
+    await stop(other, false);
+    await stopDev(dev2, false);
+    expect(await events(dev)).toHaveLength(2);
+    expect(await events(dev2)).toEqual([]);
     await expect(t.as(dev, "select admin_game_ai_stop($1, false, '')", [game.id])).rejects.toThrow(/not_allowed/);
   });
 
@@ -272,6 +277,17 @@ describe("reporting an answer", () => {
     expect(await on(game)).toBe(false);
     expect(await mine(dev, game)).toMatchObject({ stopped: true, reason: "Unsafe answers" });
     expect(await t.admin("select count(*)::int as n from content_reports where kind = 'game_ai' and handled_at is null")).toEqual([{ n: 0 }]);
+  });
+
+  it("of a later answer replaces the player's earlier report, also once it was handled", async () => {
+    const game = await t.game(dev);
+    await report(player, game, "First answer");
+    await report(player, game, "Second answer");
+    const open = () => t.admin<{ id: string; reason: string }>("select id, reason from content_reports where kind = 'game_ai' and target = $1 and handled_at is null", [game.id]);
+    expect((await open()).map((r) => r.reason)).toEqual(["Second answer"]);
+    await t.as(admin, "select handle_content_report($1, 'dismissed', '')", [(await open())[0].id]);
+    await report(player, game, "Third answer");
+    expect((await open()).map((r) => r.reason)).toEqual(["Third answer"]);
   });
 
   it("dismissed, changes nothing", async () => {

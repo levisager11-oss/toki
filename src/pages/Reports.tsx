@@ -181,6 +181,7 @@ export function ReportsPanel() {
               {r.category === "danger" && <p className="error">{t("rep.danger")}</p>}
               {r.auto_hidden && open && <p className="check warn">{t("rep.autoHidden")}</p>}
               {r.reason && <blockquote>{r.reason}</blockquote>}
+              {r.kind === "game_ai" && <small className="hint">{t("rep.aiQuote")}</small>}
               <AiVerdict verdict={r.ai_verdict} reason={r.ai_reason} />
               <p className="sub">
                 {r.reporter ? t("rep.by", { who: `@${r.reporter.username}` }) : t("rep.byToki")}

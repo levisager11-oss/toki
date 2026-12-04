@@ -919,10 +919,14 @@ async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   if (!ai) return json({ error: "bad_request" }, 400);
   const input = botInput(b);
   if (!input) return json({ error: "bad_request" }, 400);
+  // JSON asked for with something that isn't a schema (or one too big): the game hears it, nothing is spent.
+  if (b.json !== undefined && b.json !== null && b.json !== false && !input.json) return json({ error: "bad_schema" }, 400);
   if (!ctx.env.anthropicKey) return json({ error: "off" }, 403);
   // The rules are only known after the reservation: count them at their longest.
   const longest = { title: "x".repeat(BOT_LIMITS.title), rules: "x".repeat(BOT_LIMITS.rules), gameRules: "x".repeat(BOT_LIMITS.gameRules) };
-  const inputTokens = estimateMessageTokens(botPrompt(longest, input)) + 10 * (input.turns.length + 3);
+  // A schema also goes to the service on its own (structured outputs): count it twice.
+  const schemaTokens = typeof input.json === "object" ? Math.ceil(JSON.stringify(input.json).length / 3) : 0;
+  const inputTokens = estimateMessageTokens(botPrompt(longest, input)) + 10 * (input.turns.length + 3) + schemaTokens;
   let r: { id: number; base_url: string; model: string; thinking: Thinking; title: string; rules: string | null; game_rules: string };
   try {
     r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_ai: ai, p_model: input.model, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });

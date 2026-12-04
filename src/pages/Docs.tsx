@@ -87,7 +87,7 @@ try {
   );
   showBubble(reply);
 } catch (e) {
-  // e.code: "not_in_toki", "login", "off", "rate_limited", "limit_reached", "bad_json", "busy" or "error"
+  // e.code: "not_in_toki", "login", "off", "rate_limited", "limit_reached", "bad_json", "bad_schema", "busy" or "error"
   showBubble("The shopkeeper is busy right now.");
 }
 

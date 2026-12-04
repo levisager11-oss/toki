@@ -323,6 +323,10 @@ begin
   if v_title is null then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
+  -- Nothing to let work again.
+  if not coalesce(p_stop, false) and not exists (select 1 from public.game_ai_games where game_id = p_game and stopped) then
+    return;
+  end if;
   insert into public.game_ai_games as a (game_id, stopped, reason, stopped_at)
     values (p_game, coalesce(p_stop, false), case when p_stop then v_reason else '' end, case when p_stop then now() end)
     on conflict (game_id) do update
@@ -348,6 +352,9 @@ begin
   end if;
   if not exists (select 1 from public.profiles where id = p_user) then
     raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if not coalesce(p_stop, false) and not exists (select 1 from public.game_ai_devs where user_id = p_user and stopped) then
+    return;
   end if;
   insert into public.game_ai_devs as d (user_id, stopped, stop_reason)
     values (p_user, coalesce(p_stop, false), case when p_stop then v_reason else '' end)
@@ -437,6 +444,19 @@ begin
   execute replace(v_def, v_old, E'  elsif p_kind = ''game_ai'' then\n'
     || E'    select true, created_by, title into v_found, v_owner, v_title from public.games\n'
     || E'      where id = p_target and mod_state is distinct from ''hidden'';\n' || v_old);
+
+  -- Each report is about the AI's latest answer: a player who reports the same game's AI again
+  -- replaces their report (open again if it was handled), instead of being told it was sent
+  -- while nothing changed.
+  v_def := pg_get_functiondef('public.file_report(text, uuid, uuid, text, text)'::regprocedure);
+  v_old := E'      on conflict (kind, target, reporter_id) do nothing;\n';
+  if position(v_old in v_def) = 0 then
+    raise exception 'file_report changed';
+  end if;
+  execute replace(v_def, v_old, E'      on conflict (kind, target, reporter_id) do update\n'
+    || E'        set category = excluded.category, reason = excluded.reason, title = excluded.title, created_at = now(),\n'
+    || E'            handled_at = null, outcome = null, note = null, auto_hidden = false\n'
+    || E'        where content_reports.kind = ''game_ai'';\n');
 
   v_def := pg_get_functiondef('public.handle_content_report(bigint, text, text, integer, text)'::regprocedure);
   v_old := E'  elsif r.kind = ''idea_reply'' then\n    delete from public.game_idea_replies where id = r.target;\n';

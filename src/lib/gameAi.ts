@@ -10,7 +10,7 @@ import type { Game } from "./types";
 
 export type AiState = "ready" | "login" | "off";
 /** Why a message got no answer, as the game hears it (the codes toki-save.js documents). */
-export type AiFail = "login" | "off" | "rate_limited" | "limit_reached" | "busy" | "error";
+export type AiFail = "login" | "off" | "rate_limited" | "limit_reached" | "bad_schema" | "busy" | "error";
 
 /** Messages a game may wait for at once; more get "busy". */
 export const MAX_WAITING = 3;
@@ -23,7 +23,7 @@ export function aiFail(e: unknown): AiFail {
   const code = e instanceof ApiError ? e.message : "";
   if (code === "login_required") return "login";
   if (code === "off" || code === "not_allowed" || code === "not_configured") return "off";
-  if (code === "rate_limited" || code === "limit_reached" || code === "busy") return code;
+  if (code === "rate_limited" || code === "limit_reached" || code === "bad_schema" || code === "busy") return code;
   return "error";
 }
 
@@ -127,8 +127,9 @@ export function useAiBridge(
           }),
         });
         if (!alive) return;
-        post({ type: "ai", id: r.id, text: res.text, ...(r.json && !res.bad_json ? { hasJson: true, json: res.json ?? null } : {}) });
-        heard.current?.(res.text);
+        post({ type: "ai", id: r.id, text: res.text, ...(r.json && "json" in res ? { hasJson: true, json: res.json } : {}) });
+        // Answers the player reads can be reported (JSON is for the game).
+        if (!r.json) heard.current?.(res.text);
       } catch (e) {
         if (alive) fail(aiFail(e));
       } finally {

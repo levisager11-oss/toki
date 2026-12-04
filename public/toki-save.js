@@ -26,6 +26,7 @@
    If it can't answer, the Promise fails with an Error whose code is "not_in_toki", "login" (the
    player isn't logged in), "off", "rate_limited" (too many messages this hour), "limit_reached"
    (the game's AI budget is used up), "bad_json" (the answer wasn't JSON; error.text has it),
+   "bad_schema" (json isn't a JSON Schema object, or is over 4000 characters),
    "busy" or "error": show the game's own text then.
    toki.onAi(fn): Toki calls fn with "ready", "login" or "off", now and when it changes;
    toki.aiState has it too (null until Toki said).
