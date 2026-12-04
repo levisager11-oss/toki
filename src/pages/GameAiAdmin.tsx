@@ -9,6 +9,7 @@ import {
   type AdminBotGame, type AdminGameAi, type BotStatus,
 } from "../lib/gameAiAdmin";
 import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
 import { DEFAULT_GAME_RULES, SAFETY_RULE } from "../lib/aiRules";
 
 /**
@@ -27,8 +28,8 @@ export function GameAiAdmin() {
     void load();
   }, []);
 
-  if (error && !data) return <section className="fb-board ai-admin"><h1 className="h">{t("bot.admin.title")}</h1><p className="error" role="alert">{t("error")}</p></section>;
-  if (!data) return <section className="fb-board ai-admin"><h1 className="h">{t("bot.admin.title")}</h1><p className="hint" aria-busy="true">{t("loading")}</p></section>;
+  if (error && !data) return <section className="fb-board ai-admin"><PageHead glyph="bubble" title={t("bot.admin.title")} /><p className="error" role="alert">{t("error")}</p></section>;
+  if (!data) return <section className="fb-board ai-admin"><PageHead glyph="bubble" title={t("bot.admin.title")} /><p className="hint" aria-busy="true">{t("loading")}</p></section>;
 
   const pending = data.games.filter((g) => g.status === "pending");
   const others = data.games.filter((g) => g.status !== "pending");
@@ -36,8 +37,7 @@ export function GameAiAdmin() {
 
   return (
     <section className="fb-board ai-admin">
-      <h1 className="h">{t("bot.admin.title")}</h1>
-      <p className="lead">{t("bot.admin.lead")}</p>
+      <PageHead glyph="bubble" title={t("bot.admin.title")} lead={t("bot.admin.lead")} />
       {!data.enabled && <p className="error" role="alert">{t("bot.admin.aiOff")} <Link to="/admin/ai">{t("nav.ai")}</Link></p>}
 
       <section className="ai-card" aria-labelledby="bot-req-h">

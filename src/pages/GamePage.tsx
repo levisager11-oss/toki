@@ -16,6 +16,7 @@ import { browserStorage, useSaveBridge } from "../lib/saves";
 import { listenForPickup, needsPickup, readList } from "../lib/movedSaves";
 import { matchIsolation } from "../lib/isolation";
 import { GameGrid, Plays } from "../components/GameCard";
+import { SectionNav } from "../components/SectionNav";
 import { FavButton } from "../components/FavButton";
 import { GameFeedback } from "../components/GameFeedback";
 import { GameUpdates } from "../components/GameUpdates";
@@ -327,7 +328,7 @@ export function GamePage() {
           <AchievementToast toast={achievements.toast} guest={!userId} onDone={achievements.next} />
         </div>
         <PartyChat />
-        <div className="player-bar">
+        <div className="player-bar game-card">
           <div className="info">
             <h1>{game.title}</h1>
             <span className="sub">
@@ -378,15 +379,17 @@ export function GamePage() {
         )}
       </section>
 
+      <SectionNav key={game.id} />
+
       {game.screenshots.length > 0 && (
-        <section>
+        <section id="shots">
           <div className="sechead"><h2>{t("game.screenshots")}</h2></div>
           <Screenshots shots={game.screenshots} title={game.title} />
         </section>
       )}
 
       {(desc || controls) && (
-        <section className="about">
+        <section className="about" id="about">
           {desc && (
             <div>
               <h2>{t("game.about")}</h2>

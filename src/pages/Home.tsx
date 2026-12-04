@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
+import { Seg } from "../components/PageHead";
 import { useTitle } from "../lib/useTitle";
 import { clearRecent, useRecent } from "../lib/local";
 import { useGames } from "../lib/useGames";
@@ -145,22 +146,18 @@ export function Home() {
               </select>
             </label>
           )}
-          {(cats.length > 1 || anyMulti) && (
-            <div className="chips" role="group">
-              {cats.length > 1 && (
-                <>
-                  <button type="button" className={cat === "all" ? "on" : ""} aria-pressed={cat === "all"} onClick={() => setCat("all")}>{t("home.allCategories")}</button>
-                  {cats.map((c) => (
-                    <button type="button" key={c} className={cat === c ? "on" : ""} aria-pressed={cat === c} onClick={() => setCat(c)}>{t(`cat.${c}`)}</button>
-                  ))}
-                </>
-              )}
-              {anyMulti && (
-                <button type="button" className={`multi-chip ${multi ? "on" : ""}`} aria-pressed={multi} onClick={() => setMulti(!multi)}><PeopleIcon size={13} />{t("game.multiplayer")}</button>
-              )}
-            </div>
-          )}
         </div>
+        {(cats.length > 1 || anyMulti) && (
+          <div className="filters cat-filters">
+            {cats.length > 1 && (
+              <Seg className="scroll" name="home-cat" label={t("home.category")} value={cat} onChange={setCat}
+                options={[{ key: "all", label: t("home.allCategories") }, ...cats.map((c) => ({ key: c, label: t(`cat.${c}`) }))]} />
+            )}
+            {anyMulti && (
+              <button type="button" className="seg-toggle" aria-pressed={multi} onClick={() => setMulti(!multi)}><PeopleIcon size={13} />{t("game.multiplayer")}</button>
+            )}
+          </div>
+        )}
         {shown.length ? (
           <GameGrid games={shown} />
         ) : (

@@ -8,6 +8,7 @@ import { CAPTCHA_ON } from "../lib/captcha";
 import { KEEP_PREVIOUS_DAYS } from "../lib/hostingRules";
 import { aiServiceName, ANTHROPIC_HOST, IMPRINT_DATE, LEGAL_DATE, loadPolicyFacts, policyDate, type PolicyFacts } from "../lib/policy";
 import { comingTerms, termsApply, termsDate, TERMS_CHANGES } from "../lib/terms";
+import { PageHead } from "../components/PageHead";
 
 /** The day Toki may start asking for support (the terms about it apply). */
 const SUPPORT_DATE = TERMS_CHANGES.find((c) => c.id === "support")!.date;
@@ -99,8 +100,7 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
   const date = fmt(page === "privacy" ? since(policyDate(facts ?? null)) : page === "terms" ? termsDate() ?? LEGAL_DATE : since(IMPRINT_DATE));
   return (
     <article className="legal">
-      <h1 className="h">{title}</h1>
-      <p className="lead">{t(`legal.${page}.lead`)}</p>
+      <PageHead glyph="page" title={title} lead={t(`legal.${page}.lead`)} />
       <p className="hint">{t("legal.updated", { date })}</p>
       {page === "terms" && comingTerms().map((c) => (
         <p key={c.id} className="check">{inline(t(c.id === "reports" ? "legal.terms.coming" : `legal.terms.coming.${c.id}`, { date: fmt(c.date) }))}</p>

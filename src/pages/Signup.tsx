@@ -10,6 +10,7 @@ import { passwordError } from "../components/PasswordForm";
 import { isCaptchaError, useCaptcha } from "../lib/captcha";
 import { ageOf, bornValue, MIN_AGE, PARENT_AGE, rememberTooYoung, tooYoungHere } from "../lib/account";
 import { BirthFields } from "../components/BirthFields";
+import { PageHead } from "../components/PageHead";
 
 export function Signup() {
   const { t } = useI18n();
@@ -89,8 +90,7 @@ export function Signup() {
   if (done)
     return (
       <section className="panel narrow">
-        <h1 className="h">{t("signup.title")}</h1>
-        <p className="lead">{t("signup.done")}</p>
+        <PageHead title={t("signup.title")} lead={t("signup.done")} />
         <Link to="/login" className="btn primary">{t("nav.login")}</Link>
       </section>
     );
@@ -98,8 +98,7 @@ export function Signup() {
   if (tooYoung)
     return (
       <section className="panel narrow">
-        <h1 className="h">{t("age.tooYoung.title")}</h1>
-        <p className="lead">{t("age.tooYoung.text")}</p>
+        <PageHead title={t("age.tooYoung.title")} lead={t("age.tooYoung.text")} />
         <Link to="/" className="btn primary">{t("age.playOn")}</Link>
       </section>
     );
@@ -110,8 +109,7 @@ export function Signup() {
 
   return (
     <section className="panel narrow">
-      <h1 className="h">{t("signup.title")}</h1>
-      <p className="lead">{t("signup.subtitle")}</p>
+      <PageHead title={t("signup.title")} lead={t("signup.subtitle")} />
       <form className="form" onSubmit={submit}>
         <label htmlFor="username">{t("signup.username")}</label>
         <input id="username" required pattern="[a-z0-9_]{3,20}" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} autoComplete="username" autoCapitalize="none" spellCheck={false} aria-describedby="username-help" />

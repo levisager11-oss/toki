@@ -11,6 +11,7 @@ import { ReportsPanel } from "./Reports";
 import { useFeedLine } from "../components/FeedLine";
 import { Stars } from "../components/Looks";
 import { formatDuration } from "../lib/analytics";
+import { PageHead, TabPanel, Tabs } from "../components/PageHead";
 import {
   answerAppeal, CONTENT_TAGS, HIDE_REASONS, hideGame, LATER_HIDE, LATER_KINDS, lasts, lift, MIN_AGES, MOD_CHANGED, modAppeals, modChanged,
   modErrorKey, modGame, modGames, modLog, modPlayer, modPlayerDetails, modPlayers, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
@@ -40,19 +41,13 @@ export function Mod() {
 
   return (
     <section className="panel mod-page">
-      <h1 className="h">{t("nav.mod")}</h1>
-      <p className="lead">{t("mod.lead")}</p>
+      <PageHead glyph="shield" title={t("nav.mod")} lead={t("mod.lead")} />
       {!termsApply("moderation") && (
         <p className="check">{t("mod.later", { date: new Date(`${MOD_DATE}T12:00:00`).toLocaleDateString(lang === "de" ? "de-CH" : "en-GB", { day: "numeric", month: "long" }) })}</p>
       )}
-      <nav className="chips mod-tabs" aria-label={t("nav.mod")}>
-        {TABS.map((k) => (
-          <button key={k} type="button" className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}>
-            {t(`mod.tab.${k}` as Key)}
-            {count(k) > 0 && <span className="count-pill">{count(k)}</span>}
-          </button>
-        ))}
-      </nav>
+      <Tabs className="mod-tabs" idPrefix="mod" label={t("nav.mod")} value={tab} onChange={(k) => go(k)}
+        items={TABS.map((k) => ({ key: k, label: t(`mod.tab.${k}` as Key), count: count(k) }))} />
+      <TabPanel idPrefix="mod" value={tab}>
       {tab === "reports" && <ReportsPanel />}
       {tab === "games" && <GamesTab gameId={params.get("game")} open={(id) => go("games", id ? { game: id } : {})} />}
       {tab === "appeals" && <AppealsTab />}
@@ -60,6 +55,7 @@ export function Mod() {
       {tab === "banned" && <BannedTab />}
       {tab === "log" && <LogTab />}
       {tab === "settings" && <SettingsTab />}
+      </TabPanel>
     </section>
   );
 }

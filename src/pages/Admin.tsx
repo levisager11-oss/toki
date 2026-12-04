@@ -9,6 +9,7 @@ import { dailySchedule, setDailyGame, utcDay, type DailyPlan } from "../lib/dail
 import { useGames } from "../lib/useGames";
 import { KOFI_URL, saveSupportUrl, useSupportUrl } from "../lib/support";
 import { termsApply } from "../lib/terms";
+import { PageHead } from "../components/PageHead";
 
 // The admin pages, in one place, so the sidebar needs only one link for them.
 const PAGES = [
@@ -38,8 +39,7 @@ export function Admin() {
 
   return (
     <section className="panel narrow">
-      <h1 className="h">{t("nav.admin")}</h1>
-      <p className="lead">{t("admin.lead")}</p>
+      <PageHead glyph="key" title={t("nav.admin")} lead={t("admin.lead")} />
       <ul className="admin-links">
         {PAGES.map((p) => (
           <li key={p.to}>

@@ -18,6 +18,7 @@ import { levelProgress } from "../lib/progress";
 import { LevelBadge, Name, ThemeBand, Tokens } from "../components/Looks";
 import { Avatar } from "../components/Avatar";
 import { LinkRow, SettingGroup, SettingRow } from "../components/SettingRow";
+import { TabPanel, Tabs } from "../components/PageHead";
 
 const TABS = ["profile", "progress", "games", "settings"] as const;
 type Tab = (typeof TABS)[number];
@@ -46,14 +47,6 @@ export function Account() {
     n.delete("pw");
     return n;
   }, { replace: true });
-  const onTabKey = (e: React.KeyboardEvent, i: number) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = TABS[(i + step + TABS.length) % TABS.length];
-    open(next);
-    document.getElementById(`tab-${next}`)?.focus();
-  };
 
   return (
     <section className="panel account">
@@ -76,16 +69,10 @@ export function Account() {
         </div>
       </ThemeBand>
 
-      <div className="tabs account-tabs" role="tablist" aria-label={t("nav.account")}>
-        {TABS.map((k, i) => (
-          <button key={k} id={`tab-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls={`panel-${k}`}
-            tabIndex={tab === k ? 0 : -1} onClick={() => open(k)} onKeyDown={(e) => onTabKey(e, i)}>
-            {t(`account.tab.${k}` as Key)}
-          </button>
-        ))}
-      </div>
+      <Tabs className="account-tabs" idPrefix="account" label={t("nav.account")} value={tab} onChange={open}
+        items={TABS.map((k) => ({ key: k, label: t(`account.tab.${k}` as Key) }))} />
 
-      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="account-panel">
+      <TabPanel idPrefix="account" value={tab} className="account-panel">
         {pwSaved && <p className="check good" role="status">{t("pw.saved")}</p>}
 
         {tab === "profile" && (
@@ -159,7 +146,7 @@ export function Account() {
             </SettingGroup>
           </>
         )}
-      </div>
+      </TabPanel>
     </section>
   );
 }

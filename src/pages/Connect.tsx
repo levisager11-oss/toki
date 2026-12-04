@@ -11,6 +11,7 @@ import {
 } from "../lib/ai";
 import { useTitle } from "../lib/useTitle";
 import { updateFeatures, updateNotes, updatesFrom } from "../lib/gameUpdates";
+import { PageHead } from "../components/PageHead";
 
 /** Toki Connect for developers: connect GitHub, start a run, see earlier runs (/connect). */
 export function Connect() {
@@ -85,8 +86,7 @@ export function Connect() {
 
   return (
     <section className="fb-board connect">
-      <h1 className="h">{t("connect.title")}</h1>
-      <p className="lead">{t(strong ? "connect.lead" : "connect.leadGithubOnly")}</p>
+      <PageHead glyph="plug" title={t("connect.title")} lead={t(strong ? "connect.lead" : "connect.leadGithubOnly")} />
 
       {strong && <div className="ai-card connect-budget">
         <p>{budget.quota === null ? t("connect.budgetAdmin", { spent: usd(budget.spent) }) : t("connect.budget", { spent: usd(budget.spent), quota: usd(budget.quota) })}</p>

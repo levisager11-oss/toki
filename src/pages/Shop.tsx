@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n, type Key } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
+import { PageHead, Seg } from "../components/PageHead";
 import { useTitle } from "../lib/useTitle";
 import { ago } from "../lib/feedback";
 import {
@@ -76,30 +77,22 @@ export function Shop() {
 
   return (
     <section className="shop">
-      <div className="shop-head">
-        <div>
-          <h1 className="h">{t("shop.title")}</h1>
-          <p className="lead">{t("shop.lead")}</p>
+      <PageHead glyph="coin" title={t("shop.title")} lead={t("shop.lead")} actions={profile ? (
+        <div className="shop-me">
+          <Tokens n={me?.tokens} className="big" />
+          {lv && (
+            <div className="shop-level">
+              <LevelBadge level={lv.level} big />
+              <span className="lv-bar" aria-hidden="true"><i style={{ width: `${lv.share * 100}%` }} /></span>
+              <span className="sub">{t("lv.toNext", { n: lv.needed - lv.into })}</span>
+            </div>
+          )}
+          <span className="shop-links">
+            <Link to="/trades">{t("trade.title")}</Link>
+            <Link to="/top">{t("top.title")}</Link>
+          </span>
         </div>
-        {profile ? (
-          <div className="shop-me">
-            <Tokens n={me?.tokens} className="big" />
-            {lv && (
-              <div className="shop-level">
-                <LevelBadge level={lv.level} big />
-                <span className="lv-bar" aria-hidden="true"><i style={{ width: `${lv.share * 100}%` }} /></span>
-                <span className="sub">{t("lv.toNext", { n: lv.needed - lv.into })}</span>
-              </div>
-            )}
-            <span className="shop-links">
-              <Link to="/trades">{t("trade.title")}</Link>
-              <Link to="/top">{t("top.title")}</Link>
-            </span>
-          </div>
-        ) : (
-          <div className="shop-me"><Link to={login} className="btn primary">{t("shop.login")}</Link></div>
-        )}
-      </div>
+      ) : <Link to={login} className="btn primary">{t("shop.login")}</Link>} />
 
       <details className="earn">
         <summary>{t("shop.earn.title")}</summary>
@@ -114,13 +107,8 @@ export function Shop() {
         <p className="sub">{t("shop.earn.noMoney")}</p>
       </details>
 
-      <div className="chips" role="group" aria-label={t("shop.filter")}>
-        {(["all", ...KINDS, "games"] as Filter[]).map((f) => (
-          <button key={f} type="button" className={filter === f ? "on" : ""} aria-pressed={filter === f} onClick={() => { setFilter(f); setGot(null); setSure(null); }}>
-            {t(f === "all" ? "shop.all" : f === "games" ? "shop.fromGames" : (`shop.kinds.${f}` as Key))}
-          </button>
-        ))}
-      </div>
+      <Seg className="scroll" name="shop-filter" label={t("shop.filter")} value={filter} onChange={(f) => { setFilter(f); setGot(null); setSure(null); }}
+        options={(["all", ...KINDS, "games"] as Filter[]).map((f) => ({ key: f, label: t(f === "all" ? "shop.all" : f === "games" ? "shop.fromGames" : (`shop.kinds.${f}` as Key)) }))} />
       {err && <p className="error" role="alert">{err}</p>}
       {got && catalog?.get(got) && (
         <p className="check good" role="status">

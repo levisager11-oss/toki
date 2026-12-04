@@ -6,6 +6,7 @@ import { useI18n } from "../lib/i18n";
 import { useTitle } from "../lib/useTitle";
 import { useAuth } from "../lib/auth";
 import { isCaptchaError, useCaptcha } from "../lib/captcha";
+import { PageHead } from "../components/PageHead";
 
 export function Login() {
   const { t } = useI18n();
@@ -52,7 +53,7 @@ export function Login() {
   if (forgot)
     return (
       <section className="panel narrow">
-        <h1 className="h">{t("login.resetTitle")}</h1>
+        <PageHead title={t("login.resetTitle")} />
         {sent ? (
           <p className="check good" role="status">{t("login.resetSent")}</p>
         ) : (
@@ -75,8 +76,7 @@ export function Login() {
 
   return (
     <section className="panel narrow">
-      <h1 className="h">{t("login.title")}</h1>
-      <p className="lead">{t("login.subtitle")}</p>
+      <PageHead title={t("login.title")} lead={t("login.subtitle")} />
       <form className="form" onSubmit={submit}>
         <label htmlFor="email">{t("login.email")}</label>
         <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

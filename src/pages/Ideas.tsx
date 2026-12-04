@@ -7,6 +7,7 @@ import { canCreate } from "../lib/types";
 import { useTitle } from "../lib/useTitle";
 import { IdeaForm, IdeaMeta } from "../components/IdeaBits";
 import { ListSkeleton } from "../components/FeedbackBits";
+import { PageHead } from "../components/PageHead";
 
 type Filter = IdeaStatus | "mine" | "all";
 const FILTERS: Filter[] = [...IDEA_STATUSES, "mine", "all"];
@@ -57,8 +58,7 @@ export function Ideas() {
 
   return (
     <section className="fb-board">
-      <h1 className="h">{t(dev ? "idea.title" : "idea.mine")}</h1>
-      <p className="lead">{t(dev ? "idea.lead.dev" : "idea.lead.player")}</p>
+      <PageHead glyph="bulb" title={t(dev ? "idea.title" : "idea.mine")} lead={t(dev ? "idea.lead.dev" : "idea.lead.player")} />
 
       {writing ? (
         <IdeaForm onCancel={() => set("new")} onDone={(idea) => navigate(`/ideas/${idea.id}`, { state: { sent: true } })} />

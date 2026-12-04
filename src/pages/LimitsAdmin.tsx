@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useI18n, type Key } from "../lib/i18n";
 import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
 import {
   adminLimits, findAccount, setKeepTime, setLimit, setLimitOverride,
   type AdminLimits, type KeepRow, type LimitKey, type LimitRow,
@@ -31,8 +32,7 @@ export function LimitsAdmin() {
 
   return (
     <section className="fb-board ai-admin">
-      <h1 className="h">{t("nav.limits")}</h1>
-      <p className="lead">{t("lim.lead")}</p>
+      <PageHead glyph="sliders" title={t("nav.limits")} lead={t("lim.lead")} />
 
       <section className="ai-card" aria-labelledby="lim-h">
         <h2 id="lim-h">{t("lim.limits")}</h2>

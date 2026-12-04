@@ -8,6 +8,7 @@ import { SITE_URL } from "../lib/site";
 import { scriptTag } from "../lib/integration";
 import { githubWorkflow } from "../lib/hosting";
 import snippet from "../../public/toki-save.js?raw";
+import { PageHead } from "../components/PageHead";
 
 // The developer docs (/docs): how to put a game on Toki and add Toki's features by hand, for
 // developers who write their own code. Its texts are docs.body in src/lib/texts/dev*.ts: "## "
@@ -153,10 +154,15 @@ node toki-upload.mjs path/to/build --dry-run`,
   badge: { lang: "html", code: badgeCode("your-game").html },
 };
 
-/** Inline `code` and [links](/path) in a line of text. */
+/** Inline `code`, **bold** and [links](/path) in a line of text. */
 function inline(text: string): ReactNode[] {
   return text.split(/(`[^`]+`)/).map((part, i) =>
-    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? <code key={i}>{part.slice(1, -1)}</code> : <Fragment key={i}>{inlineLinks(part)}</Fragment>,
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? <code key={i}>{part.slice(1, -1)}</code> : (
+      <Fragment key={i}>
+        {part.split(/(\*\*[^*]+\*\*)/).map((bit, j) =>
+          bit.length > 4 && bit.startsWith("**") && bit.endsWith("**") ? <b key={j}>{inlineLinks(bit.slice(2, -2))}</b> : <Fragment key={j}>{inlineLinks(bit)}</Fragment>)}
+      </Fragment>
+    ),
   );
 }
 
@@ -216,8 +222,7 @@ export function Docs() {
   }, [hash, body]);
   return (
     <article className="legal docs">
-      <h1 className="h">{t("docs.title")}</h1>
-      <p className="lead">{t("docs.lead")}</p>
+      <PageHead glyph="book" title={t("docs.title")} lead={t("docs.lead")} />
       <nav className="doc-toc" aria-label={t("docs.contents")}>
         <ol>
           {docSections(body).map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.title}</a></li>)}

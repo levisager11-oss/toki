@@ -11,6 +11,7 @@ import { Avatar } from "../components/Avatar";
 import { Cover } from "../components/Cover";
 import { formatLeft, msUntilNextWeek, useMinuteClock } from "../lib/daily";
 import { LevelBadge, Name } from "../components/Looks";
+import { PageHead, Seg, TabPanel, Tabs } from "../components/PageHead";
 
 type List = "players" | "games" | "devs";
 const LISTS: List[] = ["players", "games", "devs"];
@@ -64,29 +65,19 @@ export function TopPlayers() {
 
   return (
     <section className="panel top-players">
-      <h1 className="h">{t(list === "games" ? "top.gamesTitle" : list === "devs" ? "top.devsTitle" : "top.title")}</h1>
-      <div className="chips" role="group" aria-label={t("top.which")}>
-        {LISTS.map((l) => (
-          <button key={l} type="button" className={list === l ? "on" : ""} aria-pressed={list === l} onClick={() => go({ list: l })}>
-            {t(l === "games" ? "top.tabGames" : l === "devs" ? "top.tabDevs" : "top.tabPlayers")}
-          </button>
-        ))}
+      <PageHead glyph="trophy" title={t(list === "games" ? "top.gamesTitle" : list === "devs" ? "top.devsTitle" : "top.title")}
+        lead={t(list === "games" ? "top.gamesLead" : list === "devs" ? "top.devsLead" : "top.lead")} />
+      <Tabs idPrefix="top" label={t("top.which")} value={list} onChange={(l) => go({ list: l })}
+        items={LISTS.map((l) => ({ key: l, label: t(l === "games" ? "top.tabGames" : l === "devs" ? "top.tabDevs" : "top.tabPlayers") }))} />
+      <TabPanel idPrefix="top" value={list}>
+      <div className="filters">
+        <Seg name="top-when" label={t("top.show")} value={week ? "week" : "all"} onChange={(w) => go({ week: w === "week" })}
+          options={[{ key: "all", label: t("week.allTime") }, { key: "week", label: t("week.tab") }]} />
+        {list === "players" && profile && (
+          <Seg name="top-who" label={t("top.title")} value={friends ? "friends" : "all"} onChange={(w) => go({ friends: w === "friends" })}
+            options={[{ key: "all", label: t("top.everyone") }, { key: "friends", label: t("top.friends") }]} />
+        )}
       </div>
-      <p className="lead">{t(list === "games" ? "top.gamesLead" : list === "devs" ? "top.devsLead" : "top.lead")}</p>
-      <div className="seg board-tabs" role="radiogroup" aria-label={t("top.show")}>
-        {[false, true].map((w) => (
-          <label key={String(w)} className={week === w ? "on" : ""}>
-            <input type="radio" name="top-when" checked={week === w} onChange={() => go({ week: w })} />
-            {t(w ? "week.tab" : "week.allTime")}
-          </label>
-        ))}
-      </div>
-      {list === "players" && profile && (
-        <div className="chips" role="group" aria-label={t("top.title")}>
-          <button type="button" className={friends ? "" : "on"} aria-pressed={!friends} onClick={() => go({ friends: false })}>{t("top.everyone")}</button>
-          <button type="button" className={friends ? "on" : ""} aria-pressed={friends} onClick={() => go({ friends: true })}>{t("top.friends")}</button>
-        </div>
-      )}
       {err ? <p className="msg">{t("error")}</p> : !shown || (list === "games" && !games) ? <p className="msg">{t("loading")}</p> : count === 0 ? (
         <p className="msg">{empty}</p>
       ) : (
@@ -126,6 +117,7 @@ export function TopPlayers() {
       {friends && shown?.players && shown.players.length <= 1 && <p className="note"><Link to="/friends">{t("top.addFriends")}</Link></p>}
       {week && <p className="hint">{t("top.weekHint", { left: formatLeft(msUntilNextWeek(now), lang) })}</p>}
       {list === "players" ? <p className="note"><Link to="/shop">{t("top.howToEarn")}</Link></p> : <p className="note">{t("top.playsNote")}</p>}
+      </TabPanel>
     </section>
   );
 }

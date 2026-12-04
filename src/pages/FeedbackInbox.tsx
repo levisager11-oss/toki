@@ -13,6 +13,7 @@ import { SummaryButton } from "../components/AiBits";
 import { PromptButton } from "../components/PromptButton";
 import { summarizeInbox } from "../lib/assist";
 import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
 
 const TOKI = "toki";
 
@@ -86,8 +87,7 @@ export function FeedbackInbox() {
 
   return (
     <section className="fb-board">
-      <h1 className="h">{t("fb.inbox.title")}</h1>
-      <p className="lead">{t(isAdmin ? "fb.inbox.leadAdmin" : "fb.inbox.lead")}</p>
+      <PageHead glyph="inbox" title={t("fb.inbox.title")} lead={t(isAdmin ? "fb.inbox.leadAdmin" : "fb.inbox.lead")} />
 
       {!posts ? (
         <ListSkeleton />

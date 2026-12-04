@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
+import { PageHead } from "../components/PageHead";
 import { useTitle } from "../lib/useTitle";
 import { ago } from "../lib/feedback";
 import { myFeed, type FeedItem } from "../lib/reviews";
@@ -53,8 +54,7 @@ export function Feed() {
 
   return (
     <section className="panel feed">
-      <h1 className="h">{t("feed.title")}</h1>
-      <p className="lead">{t("feed.lead")}</p>
+      <PageHead glyph="lines" title={t("feed.title")} lead={t("feed.lead")} />
       {err ? <p className="msg">{t("error")}</p> : !items ? <p className="msg">{t("loading")}</p> : items.length === 0 ? (
         <div className="msg">
           <p>{t("feed.empty")}</p>

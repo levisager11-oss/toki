@@ -7,6 +7,7 @@ import { apply, APPLY_LIMITS, ApplyError, myApplication, withdraw, type Applicat
 import { canCreate } from "../lib/types";
 import { ApplicationNotes } from "../components/ApplicationNotes";
 import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
 
 /** Applying for a developer account (/apply). */
 export function Apply() {
@@ -37,8 +38,7 @@ export function Apply() {
   if (canCreate(profile))
     return (
       <section className="panel narrow">
-        <h1 className="h">{t("apply.title")}</h1>
-        <p className="lead">{t("apply.alreadyDeveloper")}</p>
+        <PageHead glyph="star" title={t("apply.title")} lead={t("apply.alreadyDeveloper")} />
         <div className="actions">
           <Link to="/add" className="btn primary">{t("nav.addGame")}</Link>
           <Link to="/my-games" className="btn">{t("nav.myGames")}</Link>
@@ -77,7 +77,7 @@ export function Apply() {
   if (app?.status === "pending")
     return (
       <section className="panel narrow apply">
-        <h1 className="h">{t("apply.title")}</h1>
+        <PageHead glyph="star" title={t("apply.title")} />
         {sent ? <p className="check good" role="status">{t("apply.thanks")}</p> : <p className="lead">{t("apply.pendingHelp")}</p>}
         <div className="apply-sent">
           <p><span className="st st-in_progress">{t("apply.status.pending")}</span> <span className="sub">{t("apply.sent", { when: ago(app.created_at, lang) })}</span></p>
@@ -100,8 +100,7 @@ export function Apply() {
 
   return (
     <section className="panel narrow apply">
-      <h1 className="h">{t("apply.title")}</h1>
-      <p className="lead">{t("apply.lead")}</p>
+      <PageHead glyph="star" title={t("apply.title")} lead={t("apply.lead")} />
       {app?.status === "rejected" && (
         <div className="check warn">
           <p>{t("apply.declined")}</p>

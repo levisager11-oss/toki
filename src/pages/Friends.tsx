@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../lib/auth";
 import { Avatar } from "../components/Avatar";
 import { Name, PlayerLevel } from "../components/Looks";
+import { PageHead } from "../components/PageHead";
 import { useTitle } from "../lib/useTitle";
 import { InviteToGame } from "../components/GameInvite";
 import { CloseIcon } from "../components/icons";
@@ -143,10 +144,7 @@ export function Friends() {
 
   return (
     <section className="panel friends">
-      <div className="sechead">
-        <h1 className="h">{t("soc.friends")}</h1>
-        <Link to="/chat" className="btn">{t("nav.chat")}</Link>
-      </div>
+      <PageHead glyph="people" title={t("soc.friends")} actions={<Link to="/chat" className="btn">{t("nav.chat")}</Link>} />
       {err && <p className="error" role="alert">{err}</p>}
 
       <form className="form find" role="search" onSubmit={(e) => e.preventDefault()}>

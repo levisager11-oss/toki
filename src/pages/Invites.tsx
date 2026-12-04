@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useTitle } from "../lib/useTitle";
 import { SITE_URL } from "../lib/site";
+import { PageHead } from "../components/PageHead";
 
 interface Invite {
   code: string;
@@ -76,8 +77,7 @@ export function Invites() {
 
   return (
     <section className="panel">
-      <h1 className="h">{t("invites.title")}</h1>
-      <p className="lead">{t("invites.subtitle")}</p>
+      <PageHead glyph="ticket" title={t("invites.title")} lead={t("invites.subtitle")} />
       <form className="inline-form" onSubmit={create}>
         <input id="invite-note" maxLength={80} placeholder={t("invites.note")} aria-label={t("invites.note")} value={note} onChange={(e) => setNote(e.target.value)} />
         <button className="btn primary" disabled={busy}>{t("invites.create")}</button>

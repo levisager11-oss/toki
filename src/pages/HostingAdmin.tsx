@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { useTitle } from "../lib/useTitle";
 import { clearHostingConfig, hostError, hostingStatus, saveHostingConfig, saveWebhookSecret, testHostingConfig, type HostingStatus } from "../lib/hosting";
+import { PageHead } from "../components/PageHead";
 
 const GUIDE = "https://github.com/levisager11-oss/toki/blob/main/docs/hosting-setup.md";
 
@@ -27,8 +28,7 @@ export function HostingAdmin() {
 
   return (
     <section className="fb-board ai-admin host-admin">
-      <h1 className="h">{t("nav.hosting")}</h1>
-      <p className="lead">{t("hostAdmin.lead")}</p>
+      <PageHead glyph="cloud" title={t("nav.hosting")} lead={t("hostAdmin.lead")} />
       {!s ? <p className="msg" aria-busy="true">{t("loading")}</p> : (
         <>
           <StorageCard s={s} reload={load} />

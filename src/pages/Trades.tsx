@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n, type Key } from "../lib/i18n";
+import { PageHead } from "../components/PageHead";
 import { useTitle } from "../lib/useTitle";
 import { ago } from "../lib/feedback";
 import { myFriends, type FriendRow } from "../lib/social";
@@ -71,11 +72,8 @@ export function Trades() {
 
   return (
     <section className="panel trades">
-      <div className="sechead">
-        <h1 className="h">{t("trade.title")}</h1>
-        {tradingOpen() && <Link to="/trades/new" className="btn primary">{t("trade.new")}</Link>}
-      </div>
-      <p className="lead">{t("trade.lead")}</p>
+      <PageHead glyph="swap" title={t("trade.title")} lead={t("trade.lead")}
+        actions={tradingOpen() && <Link to="/trades/new" className="btn primary">{t("trade.new")}</Link>} />
       {!tradingOpen() && <p className="check">{opens}</p>}
       <p className="check warn">{t("trade.safety")}</p>
       {err && <p className="error" role="alert">{err}</p>}
@@ -217,7 +215,7 @@ export function NewTrade() {
   if (!tradingOpen()) {
     return (
       <section className="panel trades">
-        <h1 className="h">{t("trade.new")}</h1>
+        <PageHead above={<Link to="/trades">← {t("trade.title")}</Link>} title={t("trade.new")} />
         <p className="check">{opens}</p>
         <p><Link to="/shop">{t("shop.title")}</Link></p>
       </section>
@@ -226,7 +224,7 @@ export function NewTrade() {
 
   return (
     <section className="panel trades">
-      <h1 className="h">{t("trade.new")}</h1>
+      <PageHead above={<Link to="/trades">← {t("trade.title")}</Link>} title={t("trade.new")} />
       <p className="check warn">{t("trade.safety")}</p>
       {replyTo && <p className="check">{t("trade.counterHint")}</p>}
       <div className="field">

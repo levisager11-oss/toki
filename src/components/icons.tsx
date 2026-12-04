@@ -69,3 +69,52 @@ export const ClockIcon = () => (
     <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5ZM8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
   </svg>
 );
+
+/**
+ * 10×10 pixel pictures from rows of "X" (filled) and "." (empty): the icons on page headers, which
+ * the header's yellow band also repeats faintly as its pattern, so each page's band is its own.
+ */
+export const GLYPHS = {
+  trophy: ["..XXXXXX..", "XXXXXXXXXX", "X.XXXXXX.X", "X.XXXXXX.X", ".XXXXXXXX.", "...XXXX...", "....XX....", "....XX....", "..XXXXXX..", "..XXXXXX.."],
+  chart: ["........XX", "........XX", ".....XX.XX", ".....XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..........", "XXXXXXXXXX"],
+  heart: ["..........", ".XX....XX.", "XXXX..XXXX", "XXXXXXXXXX", "XXXXXXXXXX", ".XXXXXXXX.", "..XXXXXX..", "...XXXX...", "....XX....", ".........."],
+  coin: ["..XXXXXX..", ".XXXXXXXX.", "XXX....XXX", "XX..XX..XX", "XX.XXXX.XX", "XX.XXXX.XX", "XX..XX..XX", "XXX....XXX", ".XXXXXXXX.", "..XXXXXX.."],
+  swap: ["......X...", "......XX..", "XXXXXXXXX.", "......XX..", "......X...", "...X......", "..XX......", ".XXXXXXXXX", "..XX......", "...X......"],
+  people: ["..........", ".XX....XX.", "XXXX..XXXX", ".XX....XX.", "..........", "XXXX..XXXX", "XXXX..XXXX", "XXXX..XXXX", "..........", ".........."],
+  bubble: ["..........", "XXXXXXXXXX", "X........X", "X.XX..XX.X", "X........X", "XXXXXXXXXX", "..XX......", ".XX.......", "XX........", ".........."],
+  lines: ["..........", "XX.XXXXXXX", "XX.XXXXXXX", "..........", "XX.XXXXX..", "XX.XXXXX..", "..........", "XX.XXXXXXX", "XX.XXXXXXX", ".........."],
+  bell: ["....XX....", "...XXXX...", "..XXXXXX..", "..XXXXXX..", "..XXXXXX..", ".XXXXXXXX.", "XXXXXXXXXX", "..........", "....XX....", ".........."],
+  star: ["....XX....", "....XX....", "...XXXX...", "XXXXXXXXXX", ".XXXXXXXX.", "..XXXXXX..", "..XXXXXX..", ".XXX..XXX.", ".XX....XX.", ".X......X."],
+  alert: ["XXXXXXXXXX", "XXXX..XXXX", "XXXX..XXXX", "XXXX..XXXX", "XXXXXXXXXX", "XXXX..XXXX", "XXXXXXXXXX", "..XX......", ".XX.......", "X........."],
+  pad: ["..........", ".XXXXXXXX.", "XX.XXXXXXX", "X...XXX.XX", "XX.XXX.XXX", "XXXXXXXXXX", "XXX....XXX", "XX......XX", "..........", ".........."],
+  inbox: ["..........", "X........X", "X........X", "X........X", "XXX....XXX", "X.XXXXXX.X", "X........X", "XXXXXXXXXX", "..........", ".........."],
+  bulb: ["...XXXX...", "..XXXXXX..", ".XXXXXXXX.", ".XXXXXXXX.", ".XXXXXXXX.", "..XXXXXX..", "...XXXX...", "..........", "...XXXX...", "....XX...."],
+  book: ["..XXXXXXX.", ".XXXXXXXXX", ".XX.....XX", ".XX.XXX.XX", ".XX.....XX", ".XX.XXX.XX", ".XX.....XX", ".XXXXXXXXX", ".XX.......", "..XXXXXXX."],
+  plug: ["..X....X..", "..X....X..", "XXXXXXXXXX", "XXXXXXXXXX", ".XXXXXXXX.", "..XXXXXX..", "...XXXX...", "....XX....", "....XX....", "....XX...."],
+  cup: ["..X.X.X...", "...X.X....", "XXXXXXXX..", "XXXXXXXXXX", "XXXXXXXX.X", "XXXXXXXX.X", "XXXXXXXXXX", ".XXXXXX...", "..XXXX....", ".........."],
+  shield: ["XXXXXXXXXX", "XXXXXXXXXX", "XXXX..XXXX", "XX......XX", "XXXX..XXXX", ".XXX..XXX.", ".XXXXXXXX.", "..XXXXXX..", "...XXXX...", "....XX...."],
+  key: ["..........", "..........", ".XXX......", "X...X.....", "X...XXXXXX", "X...X..X.X", ".XXX...X.X", "..........", "..........", ".........."],
+  chip: [".X.X.X.X..", "XXXXXXXXX.", ".X.....X..", "XX.XXX.XX.", ".X.XXX.X..", "XX.XXX.XX.", ".X.....X..", "XXXXXXXXX.", ".X.X.X.X..", ".........."],
+  cloud: ["..........", "..........", "...XXX....", "..XXXXX...", ".XXXXXXXX.", "XXXXXXXXXX", "XXXXXXXXXX", ".XXXXXXXX.", "..........", ".........."],
+  sliders: ["..X.......", "XXXXXXXXXX", "..X.......", "......X...", "XXXXXXXXXX", "......X...", "...X......", "XXXXXXXXXX", "...X......", ".........."],
+  ticket: ["..........", "XXXXXXXXXX", "XXX.XXXXXX", ".XXXXXXXX.", ".XX.XXXXX.", "XXXXXXXXXX", "XXX.XXXXXX", "..........", "..........", ".........."],
+  clipboard: ["...XXXX...", ".XXX..XXX.", ".XXXXXXXX.", ".X......X.", ".X.XXXX.X.", ".X......X.", ".X.XXXX.X.", ".X......X.", ".X.XX...X.", ".XXXXXXXX."],
+  scale: ["....XX....", "XXXXXXXXXX", ".X..XX..X.", "X.X.XX.X.X", "X.X.XX.X.X", "XXX.XX.XXX", "....XX....", "....XX....", "..XXXXXX..", ".........."],
+  page: [".XXXXXX...", ".X....XX..", ".X.XX.XXX.", ".X......X.", ".X.XXXX.X.", ".X......X.", ".X.XXXX.X.", ".X......X.", ".XXXXXXXX.", ".........."],
+  plus: ["..........", "....XX....", "....XX....", "....XX....", "XXXXXXXXXX", "XXXXXXXXXX", "....XX....", "....XX....", "....XX....", ".........."],
+  pencil: ["......XX..", ".....XXXX.", "....XXXXX.", "...XXXXX..", "..XXXXX...", ".XXXXX....", "XXXXX.....", "XXXX......", "XX........", ".........."],
+} satisfies Record<string, string[]>;
+export type GlyphName = keyof typeof GLYPHS;
+
+export function Glyph({ name, size = 24 }: { name: GlyphName; size?: number }) {
+  return (
+    <svg viewBox="0 0 10 10" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
+      <path d={glyphPath(name)} fill="currentColor" />
+    </svg>
+  );
+}
+
+/** The picture as one SVG path (a 1×1 square per filled pixel). */
+export function glyphPath(name: GlyphName): string {
+  return GLYPHS[name].flatMap((r, y) => [...r].map((c, x) => (c === "X" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+}

@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useI18n, type Key } from "../lib/i18n";
 import { useTitle } from "../lib/useTitle";
 import { appealDecision, lasts, modErrorKey, myDecisions, reloadStanding, useStanding, type Decision } from "../lib/moderation";
+import { PageHead } from "../components/PageHead";
 
 const APPEAL_MAX = 1000;
 
@@ -40,8 +41,7 @@ export function Decisions() {
 
   return (
     <section className="panel narrow decisions">
-      <h1 className="h">{t("nav.decisions")}</h1>
-      <p className="lead">{t("dec.lead")}</p>
+      <PageHead glyph="scale" title={t("nav.decisions")} lead={t("dec.lead")} />
       {now.length === 0 && !standing.needs_review ? (
         <p className="check good">{t("dec.clear")}</p>
       ) : (

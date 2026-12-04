@@ -1,6 +1,6 @@
 import { CONTENT_TAGS, MIN_AGES } from "../lib/moderation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { useI18n, type Key } from "../lib/i18n";
@@ -52,6 +52,7 @@ const rememberStart = (c: AddStartChoice | null) => {
   }
 };
 import { isOnToki, JOIN_PARAM, siteFor, siteUrl } from "../lib/hostingRules";
+import { PageHead } from "../components/PageHead";
 
 
 export function GameForm() {
@@ -432,10 +433,13 @@ export function GameForm() {
 
   return (
     <section className="panel">
-      <div className="sechead quick-head">
-        <h1 className="h">{orig ? t("form.editTitle") : t("form.addTitle")}</h1>
-        {!orig && canHost && <button type="button" className="btn" onClick={toStart}>{t("start.other")}</button>}
-      </div>
+      {orig ? (
+        <PageHead glyph="pencil" cover={{ slug: orig.slug, cover: orig.cover, image: orig.thumbnail_url }}
+          above={<Link to={`/game/${orig.slug}`}>← {orig.title}</Link>} title={t("form.editTitle")}
+          actions={<Link to={`/game/${orig.slug}/stats`} className="btn small">{t("an.title")}</Link>} />
+      ) : (
+        <PageHead title={t("form.addTitle")} actions={canHost && <button type="button" className="btn" onClick={toStart}>{t("start.other")}</button>} />
+      )}
       <form className="form two" onSubmit={submit} onChange={() => setDirty(true)}>
         <div className="col">
           <ImportFromLink onImport={applyImport} />

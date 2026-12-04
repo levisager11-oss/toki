@@ -7,6 +7,7 @@ import { ago } from "../lib/feedback";
 import { refreshBadges, useBadges } from "../lib/useBadges";
 import { clearNotifications, listNotifications, markNotificationsRead, type Notification } from "../lib/social";
 import { Avatar } from "../components/Avatar";
+import { PageHead } from "../components/PageHead";
 import { useTitle } from "../lib/useTitle";
 import { INVITE_MS, joinPath } from "../lib/invites";
 import { PushSwitch } from "../components/PushSwitch";
@@ -209,15 +210,12 @@ export function Notifications() {
 
   return (
     <section className="panel notifications">
-      <div className="sechead">
-        <h1 className="h">{t("nav.notifications")}</h1>
-        {!!list?.length && !err && (
-          <div className="actions">
-            {confirmClear && <button type="button" className="btn" onClick={() => setConfirmClear(false)}>{t("form.cancel")}</button>}
-            <button type="button" className={`btn ${confirmClear ? "danger" : ""}`} onClick={clear} disabled={clearing}>{confirmClear ? t("notif.clearSure") : t("notif.clear")}</button>
-          </div>
-        )}
-      </div>
+      <PageHead glyph="bell" title={t("nav.notifications")} actions={!!list?.length && !err && (
+        <>
+          {confirmClear && <button type="button" className="btn" onClick={() => setConfirmClear(false)}>{t("form.cancel")}</button>}
+          <button type="button" className={`btn ${confirmClear ? "danger" : ""}`} onClick={clear} disabled={clearing}>{confirmClear ? t("notif.clearSure") : t("notif.clear")}</button>
+        </>
+      )} />
       {err ? <p className="msg">{t("error")}</p> : list === null ? <p className="msg">{t("loading")}</p> : list.length === 0 ? (
         <p className="msg">{t("notif.empty")}</p>
       ) : (
