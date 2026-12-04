@@ -1997,3 +1997,5 @@ article > :is(.page-hero, .page-head) { margin-bottom: 24px; }
 .panel.narrow > :is(form, .form, .apply-sent, .actions) { width: 100%; max-width: 560px; }
 .legal > :is(p, ul, ol, h2, h3, .legal-more) { max-width: 75ch; }
 .friends .find { max-width: 560px; }
+@media (max-width: 560px) { .sechead .chips[role="group"] { width: auto; margin: 0; padding: 0; } }
+.tab-panel.account-panel { gap: 20px; }

@@ -4,6 +4,7 @@ import { useTitle } from "../lib/useTitle";
 import { useAuth } from "../lib/auth";
 import { useSupport, useSupportUrl } from "../lib/support";
 import { inlineLinks as inline } from "../lib/inlineLinks";
+import { PageHead } from "../components/PageHead";
 
 /** Paragraphs, and lines starting with "- " as a list. */
 function Body({ text }: { text: string }) {
@@ -28,8 +29,7 @@ export function Support() {
 
   return (
     <section className="panel narrow">
-      <h1 className="h">{t("support.title")}</h1>
-      <p className="lead">{t("support.lead")}</p>
+      <PageHead glyph="cup" title={t("support.title")} lead={t("support.lead")} />
       {loading ? null : !url ? (
         <p className="sub">{t("support.off")}</p>
       ) : (

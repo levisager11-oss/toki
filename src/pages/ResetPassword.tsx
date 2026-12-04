@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useTitle } from "../lib/useTitle";
 import { PasswordForm } from "../components/PasswordForm";
+import { PageHead } from "../components/PageHead";
 
 /**
  * Where the "reset your password" email leads. Opening the link logs the player in
@@ -21,7 +22,7 @@ export function ResetPassword() {
   if (!session || failed)
     return (
       <section className="panel narrow">
-        <h1 className="h">{t("pw.resetTitle")}</h1>
+        <PageHead title={t("pw.resetTitle")} />
         <div className="msg">
           <p>{t("pw.linkExpired")}</p>
           <Link to="/login?forgot=1" className="btn primary">{t("pw.newLink")}</Link>
@@ -30,7 +31,7 @@ export function ResetPassword() {
     );
   return (
     <section className="panel narrow">
-      <h1 className="h">{t("pw.resetTitle")}</h1>
+      <PageHead title={t("pw.resetTitle")} />
       <PasswordForm onDone={() => navigate("/account?pw=1", { replace: true })} />
     </section>
   );

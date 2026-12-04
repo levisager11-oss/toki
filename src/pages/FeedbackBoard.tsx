@@ -9,6 +9,7 @@ import { KINDS, listPosts, PAGE, type FeedbackKind, type FeedbackPost, type Sort
 import { FeedbackForm } from "../components/FeedbackForm";
 import { ListSkeleton, PostRow } from "../components/FeedbackBits";
 import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
 
 const FILTERS: StatusFilter[] = ["active", "closed", "all"];
 const asKind = (v: string | null) => (KINDS as readonly string[]).includes(v ?? "") ? (v as FeedbackKind) : undefined;
@@ -93,9 +94,9 @@ export function FeedbackBoard() {
 
   return (
     <section className="fb-board">
-      {slug && <Link to={`/game/${slug}`} className="back">← {t("fb.backToGame")}</Link>}
-      <h1 className="h">{title}</h1>
-      <p className="lead">{t(slug ? "fb.lead.game" : "fb.lead.toki")}</p>
+      <PageHead glyph="alert" cover={game ? { slug: game.slug, cover: game.cover, image: game.thumbnail_url } : undefined}
+        above={slug && <Link to={`/game/${slug}`}>← {t("fb.backToGame")}</Link>}
+        title={title} lead={t(slug ? "fb.lead.game" : "fb.lead.toki")} />
 
       {writing && session ? (
         <FeedbackForm

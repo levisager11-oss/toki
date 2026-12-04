@@ -9,6 +9,7 @@ import { ReleaseCard } from "../components/ReleaseCard";
 import { ReleaseForm } from "../components/ReleaseForm";
 import { useTitle } from "../lib/useTitle";
 import { markUpdatesSeen } from "../lib/whatsNew";
+import { PageHead } from "../components/PageHead";
 
 /** Release notes of one game (/game/:slug/updates) or of Toki itself (/updates). */
 export function Releases() {
@@ -129,9 +130,9 @@ export function Releases() {
 
   return (
     <section className="fb-board rel-page">
-      {slug && <Link to={`/game/${slug}`} className="back">← {t("fb.backToGame")}</Link>}
-      <h1 className="h">{title}</h1>
-      <p className="lead">{game ? t("rel.lead.game", { title: game.title }) : t("rel.lead.toki")}</p>
+      <PageHead glyph="star" cover={game ? { slug: game.slug, cover: game.cover, image: game.thumbnail_url } : undefined}
+        above={slug && <Link to={`/game/${slug}`}>← {t("fb.backToGame")}</Link>}
+        title={title} lead={game ? t("rel.lead.game", { title: game.title }) : t("rel.lead.toki")} />
 
       {manager && releases && (writing ? (
         <ReleaseForm gameId={gameId ?? null} suggestedVersion={nextVersion(releases.find((r) => !r.small)?.version)} suggestedSmallVersion={nextSmallVersion(releases)} onSaved={saved} onCancel={() => setWriting(false)} />

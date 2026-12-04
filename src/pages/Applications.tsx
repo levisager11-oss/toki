@@ -8,6 +8,7 @@ import {
   APPLICATIONS_CHANGED, developers, linkParts, openApplications, reviewApplication, setDeveloper, type Application,
 } from "../lib/applications";
 import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
 
 /** Admins: open applications for developer accounts, and who is a developer (/applications). */
 export function Applications() {
@@ -58,8 +59,7 @@ export function Applications() {
   if (error) return <p className="msg">{t("error")}</p>;
   return (
     <section className="fb-board">
-      <h1 className="h">{t("apps.title")}</h1>
-      <p className="lead">{t("apps.lead")}</p>
+      <PageHead glyph="clipboard" title={t("apps.title")} lead={t("apps.lead")} />
       {done && <p className="check good" role="status">{done}</p>}
       {!apps ? (
         <p className="msg" aria-busy="true">{t("loading")}</p>

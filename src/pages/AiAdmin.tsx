@@ -8,6 +8,7 @@ import {
   type AiFeature, type Overview, type UsageRow,
 } from "../lib/ai";
 import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
 
 type Form = { enabled: boolean; base_url: string; monthly_cap: string; default_quota: string; max_output_tokens: number; agent_enabled: boolean; agent_budget: string };
 
@@ -127,8 +128,7 @@ export function AiAdmin() {
 
   return (
     <section className="fb-board ai-admin">
-      <h1 className="h">{t("ai.title")}</h1>
-      <p className="lead">{t("ai.lead")}</p>
+      <PageHead glyph="chip" title={t("ai.title")} lead={t("ai.lead")} />
 
       <section className="ai-card" aria-labelledby="ai-month-h">
         <h2 id="ai-month-h">{t("ai.month")}</h2>
