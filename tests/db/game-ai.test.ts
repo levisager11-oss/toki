@@ -27,13 +27,13 @@ beforeEach(async () => {
   await t.admin("delete from limit_overrides");
   await t.admin("delete from game_ai_models");
   await t.admin("insert into game_ai_models (model, input_price, output_price, thinking) values ('test-model', 1, 2, 'low')");
-  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5");
+  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5, game_rules = null");
   await t.admin("update limits set player = 30, creator = 30 where key in ('ai_game', 'ai_game_all')");
   await t.admin("update profiles set suspended_until = null");
 });
 
 const M = 1_000_000;
-type Reservation = { id: number; model: string; max_cost: number; instructions: string; title: string; thinking: string };
+type Reservation = { id: number; model: string; max_cost: number; instructions: string; title: string; thinking: string; rules: string | null; game_rules: string };
 const reserve = (who: { id: string }, game: { id: string }, input = 1000, output = 1000) =>
   t.service<{ r: Reservation }>("select game_ai_reserve($1, $2, $3, $4) as r", [who.id, game.id, input, output]).then((r) => r[0].r);
 const settle = (id: number, input: number, output: number) => t.service("select ai_settle($1, $2, $3, true)", [id, input, output]);
@@ -258,5 +258,61 @@ describe("the account's data", () => {
     const [{ d }] = await t.as<{ d: { game_ai_requests: { game_id: string }[]; game_ai_limit: { monthly_usd: string }[] } }>(dev, "select export_my_data() as d");
     expect(d.game_ai_requests.map((x) => x.game_id)).toEqual([game.id]);
     expect(Number(d.game_ai_limit[0].monthly_usd)).toBe(3);
+  });
+});
+
+describe("the admin's rules", () => {
+  const notes = (who: { id: string }, event: string) =>
+    t.admin<{ slug: string | null }>("select data->>'slug' as slug from notifications where user_id = $1 and kind = 'game_ai' and data->>'event' = $2", [who.id, event]);
+
+  it("for every game: Toki's default until an admin sets them, and back to it", async () => {
+    const game = await approvedGame();
+    expect((await reserve(player, game)).rules).toBeNull();
+    await t.as(admin, "select admin_set_game_ai_rules($1)", ["  Be a pirate in every game.  "]);
+    expect((await reserve(player, game)).rules).toBe("Be a pirate in every game.");
+    // None at all is allowed too.
+    await t.as(admin, "select admin_set_game_ai_rules('')");
+    expect((await reserve(player, game)).rules).toBe("");
+    await t.as(admin, "select admin_set_game_ai_rules(null)");
+    expect((await reserve(player, game)).rules).toBeNull();
+    // Developers and the admin page see them.
+    await t.as(admin, "select admin_set_game_ai_rules('Rule A')");
+    expect((await mine(dev, game)).rules).toBe("Rule A");
+    const [{ r }] = await t.as<{ r: { rules: string } }>(admin, "select admin_game_ai() as r");
+    expect(r.rules).toBe("Rule A");
+  });
+
+  it("tells developers with AI approved, once an hour", async () => {
+    const game = await approvedGame();
+    await t.game(dev2).then((g) => request(dev2, g));
+    await t.admin("delete from notifications");
+    await t.as(admin, "select admin_set_game_ai_rules('Rule A')");
+    await t.as(admin, "select admin_set_game_ai_rules('Rule B')");
+    expect(await notes(dev, "rules")).toEqual([{ slug: (await t.admin<{ slug: string }>("select slug from games where id = $1", [game.id]))[0].slug }]);
+    // dev2's request isn't approved yet.
+    expect(await notes(dev2, "rules")).toEqual([]);
+  });
+
+  it("for one game: extra rules after the general ones, and the developer is told", async () => {
+    const game = await approvedGame();
+    const other = await approvedGame(dev2);
+    await t.admin("delete from notifications");
+    const [{ before }] = await t.admin<{ before: string }>("select updated_at::text as before from game_ai where game_id = $1", [game.id]);
+    await t.as(admin, "select admin_set_game_ai_game_rules($1, $2)", [game.id, " No talk about the war. "]);
+    expect((await reserve(player, game)).game_rules).toBe("No talk about the war.");
+    expect((await reserve(player, other)).game_rules).toBe("");
+    expect((await mine(dev, game)).bot).toMatchObject({ admin_rules: "No talk about the war." });
+    expect(await notes(dev, "game_rules")).toHaveLength(1);
+    // The same again tells nobody; it isn't a change of the request.
+    await t.as(admin, "select admin_set_game_ai_game_rules($1, 'No talk about the war.')", [game.id]);
+    expect(await notes(dev, "game_rules")).toHaveLength(1);
+    await t.as(admin, "select admin_game_ai_decide($1, 'stopped', '', $2::timestamptz)", [game.id, before]);
+  });
+
+  it("only admins set them", async () => {
+    const game = await approvedGame();
+    await expect(t.as(dev, "select admin_set_game_ai_rules('x')")).rejects.toThrow(/not_allowed/);
+    await expect(t.as(dev, "select admin_set_game_ai_game_rules($1, 'x')", [game.id])).rejects.toThrow(/not_allowed/);
+    await expect(t.as(admin, "select admin_set_game_ai_game_rules($1, $2)", [game.id, "x".repeat(2001)])).rejects.toThrow(/check/);
   });
 });

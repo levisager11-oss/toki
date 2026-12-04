@@ -381,6 +381,8 @@ export const playerDe: Record<GroupKey["player"], string> = {
   "notif.ideaReply": "{who} hat zur Spielidee „{title}“ geschrieben",
   "notif.appQuestion": "Ein Admin hat eine Frage zu deiner Entwickler-Bewerbung",
   "notif.botRequest": "{who} fragt nach KI in „{title}“",
+  "notif.bot.rules": "Toki hat die Regeln geändert, denen die KI in deinen Spielen folgt",
+  "notif.bot.game_rules": "Toki hat Regeln für die KI in „{title}“ hinzugefügt",
   "notif.botChanged": "{who} hat die Anweisungen der KI in „{title}“ geändert: Sie warten auf einen Admin",
   "notif.bot.approved": "KI in „{title}“ ist freigegeben: Dein Spiel kann jetzt toki.ai nutzen",
   "notif.bot.denied": "KI in „{title}“ wurde nicht freigegeben",

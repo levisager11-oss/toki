@@ -5,14 +5,16 @@ import { ago } from "../lib/feedback";
 import { usd, THINKING } from "../lib/ai";
 import { CLAUDE_PRICES } from "../lib/claudeModels";
 import {
-  addBotModel, adminGameAi, BOT_MAX, changesWait, decideGameAi, removeBotModel, setGameAiDefault, setGameAiQuota,
+  addBotModel, adminGameAi, BOT_MAX, changesWait, decideGameAi, removeBotModel, setGameAiDefault, setGameAiGameRules, setGameAiQuota, setGameAiRules,
   type AdminBotGame, type AdminGameAi, type BotStatus,
 } from "../lib/gameAiAdmin";
 import { useTitle } from "../lib/useTitle";
+import { DEFAULT_GAME_RULES, SAFETY_RULE } from "../lib/aiRules";
 
 /**
  * Admins: AI in developers' games (/admin/game-ai). Requests to approve or deny, games to stop,
- * the models developers may pick, the monthly limit per developer, and this month's costs.
+ * the rules every game's AI follows (and extra rules per game), the models developers may pick,
+ * the monthly limit per developer, and this month's costs.
  * Messages per player and hour are on /admin/limits ("ai_game").
  */
 export function GameAiAdmin() {
@@ -53,6 +55,7 @@ export function GameAiAdmin() {
         )}
       </section>
 
+      <Rules rules={data.rules} onDone={load} />
       <Limits data={data} onDone={load} />
       <Models data={data} onDone={load} />
     </section>
@@ -106,6 +109,7 @@ function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }
           <pre className="helper-guide">{g.live_instructions || t("bot.admin.noInstructions")}</pre>
         </details>
       )}
+      <GameRules game={g} onDone={onDone} />
       {g.admin_note && g.status !== "pending" && <p className="sub">{t("bot.admin.yourNote", { note: g.admin_note })}</p>}
       <label htmlFor={`${id}-n`} className="sr-only">{t("bot.admin.note")}</label>
       <input id={`${id}-n`} value={note} maxLength={BOT_MAX.note} onChange={(e) => setNote(e.target.value)} placeholder={t("bot.admin.note")} />
@@ -118,6 +122,89 @@ function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }
       </div>
       {err && <p className="error" role="alert">{t(err === "changed" ? "bot.admin.changedMeanwhile" : "error")}</p>}
     </li>
+  );
+}
+
+/** The rules for every game's AI: Toki's default, or the admin's own (all of it can be changed). */
+function Rules({ rules, onDone }: { rules: string | null; onDone: () => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState(rules ?? DEFAULT_GAME_RULES);
+  const [state, setState] = useState<"" | "saved" | "error">("");
+  const [busy, setBusy] = useState(false);
+  const save = async (next: string | null) => {
+    setBusy(true);
+    setState("");
+    try {
+      // The default text as it is stays "Toki's default", so later changes to it reach every game.
+      const value = next === null || next.trim() === DEFAULT_GAME_RULES.trim() ? null : next;
+      await setGameAiRules(value);
+      if (value === null) setText(DEFAULT_GAME_RULES);
+      setState("saved");
+      onDone();
+    } catch {
+      setState("error");
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="ai-card" aria-labelledby="bot-rules-h">
+      <h2 id="bot-rules-h">{t("bot.admin.rules")}</h2>
+      <p className="hint">{t("bot.admin.rulesHelp")}</p>
+      <details>
+        <summary>{t("bot.admin.lockedRule")}</summary>
+        <pre className="helper-guide">{SAFETY_RULE}</pre>
+      </details>
+      <p className="sub">{t(rules === null ? "bot.admin.rulesDefault" : "bot.admin.rulesOwn")}</p>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); void save(text); }}>
+        <label htmlFor="bot-rules" className="sr-only">{t("bot.admin.rules")}</label>
+        <textarea id="bot-rules" rows={14} maxLength={BOT_MAX.rules} value={text} onChange={(e) => { setText(e.target.value); setState(""); }} />
+        {!text.includes(SAFETY_RULE) && <p className="check" role="note">{t("bot.admin.rulesLocked")}</p>}
+        {state === "saved" && <p className="check good" role="status">{t("bot.admin.rulesSaved")}</p>}
+        {state === "error" && <p className="error" role="alert">{t("ai.saveError")}</p>}
+        <div className="actions">
+          <button className="btn primary" disabled={busy}>{t("ai.save")}</button>
+          {rules !== null && <button type="button" className="btn" disabled={busy} onClick={() => void save(null)}>{t("bot.admin.rulesReset")}</button>}
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** Extra rules for one game's AI, after the rules for every game. */
+function GameRules({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }) {
+  const { t } = useI18n();
+  const id = useId();
+  const [text, setText] = useState(g.admin_rules);
+  const [state, setState] = useState<"" | "saved" | "error">("");
+  const [busy, setBusy] = useState(false);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setState("");
+    try {
+      await setGameAiGameRules(g.game_id, text.trim());
+      setState("saved");
+      onDone();
+    } catch {
+      setState("error");
+    }
+    setBusy(false);
+  };
+  return (
+    <details open={!!g.admin_rules}>
+      <summary>{t("bot.admin.gameRules")}{g.admin_rules ? "" : ` · ${t("bot.admin.gameRulesNone")}`}</summary>
+      <form className="form" onSubmit={save}>
+        <label htmlFor={`${id}-r`} className="sr-only">{t("bot.admin.gameRules")}: {g.title}</label>
+        <textarea id={`${id}-r`} rows={3} maxLength={BOT_MAX.gameRules} value={text} placeholder={t("bot.admin.gameRulesPlaceholder")}
+          onChange={(e) => { setText(e.target.value); setState(""); }} aria-describedby={`${id}-rh`} />
+        <small id={`${id}-rh`}>{t("bot.admin.gameRulesHelp")}</small>
+        {state === "saved" && <p className="check good" role="status">{t("ai.saved")}</p>}
+        {state === "error" && <p className="error" role="alert">{t("ai.saveError")}</p>}
+        <div className="actions">
+          <button className="btn" disabled={busy || text.trim() === g.admin_rules}>{t("ai.save")}</button>
+        </div>
+      </form>
+    </details>
   );
 }
 
