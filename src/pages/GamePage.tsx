@@ -109,7 +109,10 @@ export function GamePage() {
   }, [filled, src]);
   useEffect(tellFilled, [tellFilled, frameKey]);
   const bridge = useRoomBridge(gameFrame, game, frameKey);
-  useAiBridge(gameFrame, game, userId, frameKey);
+  // The last answer of the game's AI, so the player can report it (kept only on this page).
+  const [aiAnswer, setAiAnswer] = useState("");
+  useEffect(() => setAiAnswer(""), [frameKey]);
+  useAiBridge(gameFrame, game, userId, frameKey, setAiAnswer);
   const inviteFirst = game?.multiplayer && userId && /^[0-9a-f-]{36}$/i.test(params.get("invite") ?? "") ? params.get("invite") : null;
   const invites = useGameInvites(game, bridge, inviteFirst);
   usePartyOnGame({
@@ -357,6 +360,11 @@ export function GamePage() {
           </div>
         </div>
         {game.multiplayer && userId && <InviteStatus invites={invites} />}
+        {aiAnswer && !canEdit && (
+          <div className="report-line">
+            <ReportButton key={`ai-${game.id}`} kind="game_ai" target={game.id} quote={aiAnswer} label={t("report.aiAnswer")} />
+          </div>
+        )}
         {freeAi && helper && <GameHelper key={game.id} game={game} onClose={() => setHelper(false)} />}
         {(saves.lost || saves.conflict) && (
           <div className="check warn save-conflict" role="alert">

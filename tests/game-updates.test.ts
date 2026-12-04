@@ -178,7 +178,7 @@ describe("the achievements update", () => {
 
 describe("the AI update", () => {
   const ai = gameUpdate("ai")!;
-  it("is only for games an admin approved AI for, and Toki Connect adds it", () => {
+  it("is only for games that use AI, and Toki Connect adds it", () => {
     expect(ai.feature).toBe("ai");
     expect(ai.applies({ ai: true })).toBe(true);
     expect(ai.applies({ ai: false, multiplayer: true })).toBe(false);
@@ -192,5 +192,7 @@ describe("the AI update", () => {
     expect(text).toContain("window.toki?.onAi(fn)");
     expect(text).toContain('"limit_reached"');
     expect(ai.add).toContain("toki.ai");
+    expect(text).toContain("json");
+    expect(text).toContain("nothing to set up on Toki");
   });
 });

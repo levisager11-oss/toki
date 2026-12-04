@@ -32,8 +32,12 @@ export interface AiRequest {
   messages: unknown;
   system: string;
   maxTokens: number;
-  /** which of the game's AIs ("" for "main") */
+  /** the game's name for who talks ("" for "main"), only for the cost per name */
   ai: string;
+  /** the model the game asked for ("" for Toki's default) */
+  model: string;
+  /** the answer has to be JSON: true, or the JSON Schema it follows */
+  json: boolean | Record<string, unknown>;
 }
 
 /** A message to the AI from the game's frame, or null when the message is something else. */
@@ -42,17 +46,19 @@ export function aiRequest(data: unknown): AiRequest | "state" | null {
   if (!m || typeof m !== "object" || m.toki !== 1) return null;
   if (m.type === "ai-state") return "state";
   if (m.type !== "ai" || typeof m.id !== "number" || !Number.isSafeInteger(m.id)) return null;
-  const d = (m.data ?? {}) as { messages?: unknown; system?: unknown; maxTokens?: unknown; ai?: unknown };
+  const d = (m.data ?? {}) as { messages?: unknown; system?: unknown; maxTokens?: unknown; ai?: unknown; model?: unknown; json?: unknown };
   return {
     id: m.id,
     messages: d.messages,
     system: typeof d.system === "string" ? d.system : "",
     maxTokens: typeof d.maxTokens === "number" && Number.isFinite(d.maxTokens) ? d.maxTokens : 0,
     ai: typeof d.ai === "string" ? d.ai.slice(0, 40) : "",
+    model: typeof d.model === "string" ? d.model.slice(0, 100) : "",
+    json: d.json === true ? true : d.json && typeof d.json === "object" && !Array.isArray(d.json) ? (d.json as Record<string, unknown>) : false,
   };
 }
 
-/** Whether a game's AI works now (approved, switched on, not hidden). */
+/** Whether a game's AI works now (AI on, not stopped or switched off, the game not hidden). */
 export async function gameAiOn(gameId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc("game_ai_on", { p_game: gameId });
   if (error) throw error;
@@ -64,7 +70,16 @@ export async function gameAiOn(gameId: string): Promise<boolean> {
  * (and nothing is loaded) until the game uses toki.ai or toki.onAi. It starts over when the game
  * is loaded again (`run` changes).
  */
-export function useAiBridge(frame: RefObject<HTMLIFrameElement>, game: Pick<Game, "id" | "play_url"> | undefined, userId: string | undefined, run: string): void {
+export function useAiBridge(
+  frame: RefObject<HTMLIFrameElement>,
+  game: Pick<Game, "id" | "play_url"> | undefined,
+  userId: string | undefined,
+  run: string,
+  /** each answer the player got, so they can report it (kept only on the page) */
+  onAnswer?: (text: string) => void,
+): void {
+  const heard = useRef(onAnswer);
+  heard.current = onAnswer;
   const loggedIn = useRef(!!userId);
   loggedIn.current = !!userId;
   // Whether the game asked about the state, and what it was last told.
@@ -104,11 +119,16 @@ export function useAiBridge(frame: RefObject<HTMLIFrameElement>, game: Pick<Game
       if (waiting >= MAX_WAITING) return fail("busy");
       waiting++;
       try {
-        const res = await api<{ text: string }>("/api/assist", {
+        const res = await api<{ text: string; json?: unknown; bad_json?: boolean }>("/api/assist", {
           method: "POST",
-          body: JSON.stringify({ action: "game_ai", game_id: gameId, messages: r.messages, system: r.system, max_tokens: r.maxTokens || undefined, ai: r.ai || undefined }),
+          body: JSON.stringify({
+            action: "game_ai", game_id: gameId, messages: r.messages, system: r.system, max_tokens: r.maxTokens || undefined,
+            ai: r.ai || undefined, model: r.model || undefined, json: r.json || undefined,
+          }),
         });
-        if (alive) post({ type: "ai", id: r.id, text: res.text });
+        if (!alive) return;
+        post({ type: "ai", id: r.id, text: res.text, ...(r.json && !res.bad_json ? { hasJson: true, json: res.json ?? null } : {}) });
+        heard.current?.(res.text);
       } catch (e) {
         if (alive) fail(aiFail(e));
       } finally {

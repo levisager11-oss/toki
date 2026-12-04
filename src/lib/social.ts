@@ -344,7 +344,7 @@ export interface Notification {
     /** game_idea: the idea, and what happened to it */
     idea?: string;
     event?: "new" | "reply" | "claimed" | "released" | "done" | "question" | "answer" | "offer" | "declined" | "failed"
-      | "request" | "changed" | "approved" | "denied" | "stopped" | "limit" | "rules" | "game_rules" | "credit" | "refund";
+      | "request" | "changed" | "approved" | "denied" | "stopped" | "allowed" | "dev_stopped" | "dev_allowed" | "limit" | "rules" | "game_rules" | "credit" | "refund";
     /** level_up: the level and its tokens. review: the stars */
     level?: number;
     tokens?: number;

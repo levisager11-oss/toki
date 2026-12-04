@@ -69,8 +69,11 @@ if (invited) joinRoom(invited);`,
   },
   gameAi: {
     lang: "js",
-    code: `// One message from the player (once AI is approved for the game on Toki):
-const answer = await window.toki.ai("Hi! What do you sell?");
+    code: `// Who the AI is: the same text every time for the same character (Toki caches it).
+const shopkeeper = "You are Bob, a grumpy but kind shopkeeper in a fantasy village. Answer in 1 to 3 short sentences.";
+
+// One message from the player:
+const answer = await window.toki.ai("Hi! What do you sell?", { system: shopkeeper });
 
 // Or the conversation so far, plus what the AI should know right now:
 try {
@@ -80,16 +83,26 @@ try {
       { role: "assistant", content: "Welcome to my shop, traveller." },
       { role: "user", content: playerText },
     ],
-    { system: "The player has 30 gold and stands in the forest shop.", maxTokens: 300 },
+    { system: shopkeeper + "\\nThe player has 30 gold.", maxTokens: 300, ai: "shopkeeper" },
   );
   showBubble(reply);
 } catch (e) {
-  // e.code: "not_in_toki", "login", "off", "rate_limited", "limit_reached", "busy" or "error"
+  // e.code: "not_in_toki", "login", "off", "rate_limited", "limit_reached", "bad_json", "busy" or "error"
   showBubble("The shopkeeper is busy right now.");
 }
 
-// A game with several AIs (each asked for on Toki with a name) picks one:
-const caller = await window.toki.ai(playerText, { ai: "caller" });
+// An answer the game reads, as JSON of a shape you give, from a stronger model:
+const move = await window.toki.ai(boardAsText, {
+  system: "You play chess as black. Answer with your next move.",
+  model: "claude-sonnet-5-5", // one of the models in your game's settings on Toki
+  json: {
+    type: "object",
+    properties: { move: { type: "string" }, taunt: { type: "string" } },
+    required: ["move", "taunt"],
+    additionalProperties: false,
+  },
+});
+playMove(move.move);
 
 // Show the chat button only when the AI can answer:
 window.toki?.onAi((state) => {
