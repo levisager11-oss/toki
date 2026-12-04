@@ -12,6 +12,8 @@ export interface GameBot {
   instructions: string;
   /** the instructions an admin approved, which the AI uses; different from instructions while changes wait */
   live_instructions: string | null;
+  /** an admin's extra rules for this game's AI */
+  admin_rules: string;
   reason: string;
   admin_note: string;
   requested_at: string;
@@ -28,6 +30,8 @@ export interface MyGameAi {
   /** whether games can have AI at all (Toki's AI on, and at least one model to pick) */
   on: boolean;
   bot: GameBot | null;
+  /** the admin's rules for every game's AI; null: Toki's default (DEFAULT_GAME_RULES) */
+  rules: string | null;
   models: BotModel[];
   /** the developer's monthly limit for all their games (null: none, admins) */
   limit: number | null;
@@ -37,7 +41,7 @@ export interface MyGameAi {
 }
 
 /** Longest texts, as the database allows them. */
-export const BOT_MAX = { reason: 1000, instructions: 4000, note: 500 } as const;
+export const BOT_MAX = { reason: 1000, instructions: 4000, note: 500, rules: 8000, gameRules: 2000 } as const;
 
 const num = (v: unknown) => Number(v) || 0;
 const models = (list: unknown): BotModel[] =>
@@ -94,6 +98,8 @@ export interface AdminBotModel extends BotModel {
 export interface AdminGameAi {
   enabled: boolean;
   default_quota: number;
+  /** the rules for every game's AI; null: Toki's default (DEFAULT_GAME_RULES) */
+  rules: string | null;
   models: AdminBotModel[];
   games: AdminBotGame[];
   devs: { user_id: string; username: string; role: string; quota: number | null; spent: number }[];
@@ -119,6 +125,18 @@ export const changesWait = (b: Pick<GameBot, "status" | "instructions" | "live_i
 /** seen: the request's updated_at as the admin saw it; fails with "changed" if the developer changed it since. */
 export async function decideGameAi(gameId: string, status: Exclude<BotStatus, "pending">, note: string, seen: string): Promise<void> {
   const { error } = await supabase.rpc("admin_game_ai_decide", { p_game: gameId, p_status: status, p_note: note, p_seen: seen });
+  if (error) throw error;
+}
+
+/** The rules for every game's AI; null: back to Toki's default. Developers with AI are told. */
+export async function setGameAiRules(rules: string | null): Promise<void> {
+  const { error } = await supabase.rpc("admin_set_game_ai_rules", { p_rules: rules });
+  if (error) throw error;
+}
+
+/** Extra rules for one game's AI ("" for none). Its developer is told. */
+export async function setGameAiGameRules(gameId: string, rules: string): Promise<void> {
+  const { error } = await supabase.rpc("admin_set_game_ai_game_rules", { p_game: gameId, p_rules: rules });
   if (error) throw error;
 }
 

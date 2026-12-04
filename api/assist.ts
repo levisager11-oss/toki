@@ -917,9 +917,10 @@ async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   const input = botInput(b);
   if (!input) return json({ error: "bad_request" }, 400);
   if (!ctx.env.anthropicKey) return json({ error: "off" }, 403);
-  // The instructions are only known after the reservation: count them at their longest (4000).
-  const inputTokens = estimateMessageTokens(botPrompt({ title: "x".repeat(BOT_LIMITS.title), instructions: "x".repeat(4000) }, input)) + 10 * (input.turns.length + 3);
-  let r: { id: number; base_url: string; model: string; thinking: Thinking; instructions: string; title: string };
+  // The rules and instructions are only known after the reservation: count them at their longest.
+  const longest = { title: "x".repeat(BOT_LIMITS.title), instructions: "x".repeat(4000), rules: "x".repeat(BOT_LIMITS.rules), gameRules: "x".repeat(BOT_LIMITS.gameRules) };
+  const inputTokens = estimateMessageTokens(botPrompt(longest, input)) + 10 * (input.turns.length + 3);
+  let r: { id: number; base_url: string; model: string; thinking: Thinking; instructions: string; title: string; rules: string | null; game_rules: string };
   try {
     r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });
   } catch (e) {
@@ -928,7 +929,7 @@ async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
     if (e instanceof DbError && e.message === "limit_reached") await ctx.db.rpc("game_ai_limit_note", { p_game: b.game_id }).catch(() => {});
     return json({ error: known[0] }, known[1]);
   }
-  const messages = botPrompt(r, input);
+  const messages = botPrompt({ ...r, gameRules: r.game_rules }, input);
   try {
     const c = await complete(
       { provider: "anthropic", baseUrl: r.base_url, model: r.model, apiKey: ctx.env.anthropicKey, thinking: r.thinking },

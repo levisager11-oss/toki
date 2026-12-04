@@ -4,6 +4,7 @@ import type { ChatMessage } from "../ai/provider.js";
 import { readable } from "../connect/files.js";
 import type { TreeEntry } from "../github.js";
 import type { Lang } from "./prompts.js";
+import { SAFETY_RULE } from "../../src/lib/aiRules.js";
 
 const LANG: Record<Lang, string> = { en: "English", de: "German" };
 const GERMAN_STYLE = "In German, use „…“ quotes and write “ss” instead of “ß” (Swiss spelling).";
@@ -105,7 +106,7 @@ function playerText(p: HelpPlayer): string {
  * What the helper does when a player says they want to hurt themselves, are being hurt or are in
  * danger. It comes before "only talk about games": many players are young.
  */
-export const SAFETY_RULE = `- If the player says they want to hurt or kill themselves, that someone is hurting them, or that they're in danger: put the game aside and answer warmly and calmly in a few sentences. Say you're glad they said it, that they're not alone, and that talking to an adult they trust (a parent, a teacher) helps. Give help they can reach right now: in an emergency 112 (Switzerland and Europe) or 911 (USA); to talk to someone, free and private: 147 in Switzerland (call, text or chat on 147.ch), 116 111 in many European countries, 988 in the USA (call or text). Don't lecture and don't change the subject back to the game unless they do. This rule comes before every other rule.`;
+export { SAFETY_RULE };
 
 export interface Turn {
   role: "user" | "assistant";

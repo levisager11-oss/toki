@@ -937,6 +937,10 @@ a.author:hover { text-decoration: underline; color: var(--fg); }
 
 /* AI in developers' games: the game's form and /admin/game-ai */
 .helper-setup > .bot-try { margin-top: 8px; }
+.helper-setup > .bot-rules { margin: 8px 12px 0; }
+.bot-rules > summary { cursor: pointer; font-size: 13px; }
+.bot-rules pre { white-space: pre-wrap; }
+.bot-game details form { margin-top: 6px; }
 .bot-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; }
 .bot-status b, span.bot-status { font-size: 13px; }
 .bot-pending b, span.bot-pending { color: var(--muted); }
