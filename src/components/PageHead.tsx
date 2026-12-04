@@ -1,65 +1,60 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { useAuth } from "../lib/auth";
-import { useCatalog, useLook } from "../lib/cosmetics";
-import { ThemeBand } from "./Looks";
+import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Cover } from "./Cover";
+import { Glyph, glyphPath, type GlyphName } from "./icons";
+
+/** The band's pattern: the page's pixel icon, faint, twice per tile on Toki's yellow. */
+function bandPattern(glyph: GlyphName): CSSProperties {
+  const d = glyphPath(glyph);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32" shape-rendering="crispEdges">`
+    + `<path transform="translate(3 3)" fill="#101317" fill-opacity=".14" d="${d}"/>`
+    + `<path transform="translate(19 19)" fill="#101317" fill-opacity=".14" d="${d}"/></svg>`;
+  return { "--band": `url("data:image/svg+xml,${encodeURIComponent(svg)}")` } as CSSProperties;
+}
 
 /**
  * The top of a page, in the account page's look.
- * - band "theme": a band in the player's profile theme (yellow stripes without one), with a card
- *   on it holding the title. For the pages players use most (top players, shop, friends, …).
- * - band "cover": the band is a game's cover (a game's stats, its form, a Toki Connect run).
- * - no band: a plain title, for forms, admin pages and the like.
- * `icon` sits on the card's corner; `actions` (buttons) go to the card's right.
+ * - With `glyph`: a band in Toki's yellow, patterned with the page's own pixel icon, and a card on
+ *   it with the title and that icon. For the pages players use most (top players, shop, friends…).
+ * - With `cover` too: a game's page for its developer (stats, form, Toki Connect run); the game's
+ *   cover sits on the card's corner instead of the icon, at its own shape, so it is never cut.
+ * - Neither: a plain title, for forms, admin pages and the like.
+ * `actions` (buttons) go to the card's right.
  */
-export function PageHead({ title, lead, icon, actions, band, cover, above, className = "" }: {
+export function PageHead({ title, lead, glyph, cover, actions, above, className = "" }: {
   title: ReactNode;
   lead?: ReactNode;
-  icon?: ReactNode;
-  actions?: ReactNode;
-  band?: "theme" | "cover";
+  glyph?: GlyphName;
   cover?: { slug: string; cover: string | null; image?: string | null };
+  actions?: ReactNode;
   /** A small line over the title, e.g. a link back. */
   above?: ReactNode;
   className?: string;
 }) {
-  const { profile } = useAuth();
-  const look = useLook(band === "theme" ? profile?.id : null);
-  const catalog = useCatalog();
-  const card = (
-    <div className={`hero-card${icon ? " with-icon" : ""}`}>
-      {icon && <span className="hero-icon" aria-hidden="true">{icon}</span>}
-      <div className="hero-text">
-        {above && <div className="hero-above">{above}</div>}
-        <h1 className="h">{title}</h1>
-        {lead && <p className="hero-lead">{lead}</p>}
-      </div>
-      {actions && <div className="hero-acts">{actions}</div>}
+  const text = (
+    <div className="hero-text">
+      {above && <div className="hero-above">{above}</div>}
+      <h1 className="h">{title}</h1>
+      {lead && <p className="hero-lead">{lead}</p>}
     </div>
   );
-  if (band === "cover" && cover)
+  if (!glyph)
     return (
-      <header className={`page-hero cover-band ${className}`}>
-        <Cover slug={cover.slug} cover={cover.cover} image={cover.image} wide eager className="band-cover" />
-        {card}
+      <header className={`page-head ${className}`}>
+        {text}
+        {actions && <div className="hero-acts">{actions}</div>}
       </header>
     );
-  if (band === "theme") {
-    const style = look?.theme ? catalog?.get(look.theme)?.style : undefined;
-    return (
-      <ThemeBand style={style} className={`page-hero ${style ? "" : "toki-band"} ${className}`}>
-        {card}
-      </ThemeBand>
-    );
-  }
   return (
-    <header className={`page-head ${className}`}>
-      <div className="hero-text">
-        {above && <div className="hero-above">{above}</div>}
-        <h1 className="h">{title}</h1>
-        {lead && <p className="hero-lead">{lead}</p>}
+    <header className={`page-hero ${className}`} style={bandPattern(glyph)}>
+      <div className={`hero-card ${cover ? "with-cover" : "with-icon"}`}>
+        {cover ? (
+          <span className="hero-cover"><Cover slug={cover.slug} cover={cover.cover} image={cover.image} eager /></span>
+        ) : (
+          <span className="hero-icon"><Glyph name={glyph} /></span>
+        )}
+        {text}
+        {actions && <div className="hero-acts">{actions}</div>}
       </div>
-      {actions && <div className="hero-acts">{actions}</div>}
     </header>
   );
 }

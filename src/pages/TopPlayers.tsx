@@ -12,7 +12,6 @@ import { Cover } from "../components/Cover";
 import { formatLeft, msUntilNextWeek, useMinuteClock } from "../lib/daily";
 import { LevelBadge, Name } from "../components/Looks";
 import { PageHead, Seg, TabPanel, Tabs } from "../components/PageHead";
-import { TrophyGlyph } from "../components/icons";
 
 type List = "players" | "games" | "devs";
 const LISTS: List[] = ["players", "games", "devs"];
@@ -66,7 +65,7 @@ export function TopPlayers() {
 
   return (
     <section className="panel top-players">
-      <PageHead band="theme" icon={<TrophyGlyph />} title={t(list === "games" ? "top.gamesTitle" : list === "devs" ? "top.devsTitle" : "top.title")}
+      <PageHead glyph="trophy" title={t(list === "games" ? "top.gamesTitle" : list === "devs" ? "top.devsTitle" : "top.title")}
         lead={t(list === "games" ? "top.gamesLead" : list === "devs" ? "top.devsLead" : "top.lead")} />
       <Tabs idPrefix="top" label={t("top.which")} value={list} onChange={(l) => go({ list: l })}
         items={LISTS.map((l) => ({ key: l, label: t(l === "games" ? "top.tabGames" : l === "devs" ? "top.tabDevs" : "top.tabPlayers") }))} />

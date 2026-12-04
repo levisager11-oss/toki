@@ -70,13 +70,25 @@ export const ClockIcon = () => (
   </svg>
 );
 
-/** A 10×10 pixel picture from rows of "X" (filled) and "." (empty), for page headers. */
-function Glyph({ rows, size = 24 }: { rows: string[]; size?: number }) {
+/**
+ * 10×10 pixel pictures from rows of "X" (filled) and "." (empty): the icons on page headers, which
+ * the header's yellow band also repeats faintly as its pattern, so each page's band is its own.
+ */
+export const GLYPHS = {
+  trophy: ["..XXXXXX..", "XXXXXXXXXX", "X.XXXXXX.X", "X.XXXXXX.X", ".XXXXXXXX.", "...XXXX...", "....XX....", "....XX....", "..XXXXXX..", "..XXXXXX.."],
+  chart: ["........XX", "........XX", ".....XX.XX", ".....XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..........", "XXXXXXXXXX"],
+} satisfies Record<string, string[]>;
+export type GlyphName = keyof typeof GLYPHS;
+
+export function Glyph({ name, size = 24 }: { name: GlyphName; size?: number }) {
   return (
     <svg viewBox="0 0 10 10" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
-      {rows.flatMap((r, y) => [...r].map((c, x) => (c === "X" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="currentColor" /> : null)))}
+      <path d={glyphPath(name)} fill="currentColor" />
     </svg>
   );
 }
-export const TrophyGlyph = () => <Glyph rows={["..XXXXXX..", "XXXXXXXXXX", "X.XXXXXX.X", "X.XXXXXX.X", ".XXXXXXXX.", "...XXXX...", "....XX....", "....XX....", "..XXXXXX..", "..XXXXXX.."]} />;
-export const ChartGlyph = () => <Glyph rows={["........XX", "........XX", ".....XX.XX", ".....XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..XX.XX.XX", "..........", "XXXXXXXXXX"]} />;
+
+/** The picture as one SVG path (a 1×1 square per filled pixel). */
+export function glyphPath(name: GlyphName): string {
+  return GLYPHS[name].flatMap((r, y) => [...r].map((c, x) => (c === "X" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+}

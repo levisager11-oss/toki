@@ -10,7 +10,6 @@ import type { Game } from "../lib/types";
 import { useTitle } from "../lib/useTitle";
 import { NotFound } from "./NotFound";
 import { PageHead, Seg } from "../components/PageHead";
-import { ChartGlyph } from "../components/icons";
 
 const RANGES = [7, 30, 90, 365] as const;
 type Measure = "plays" | "time";
@@ -50,7 +49,7 @@ export function GameStats() {
   const dur = (s: number) => formatDuration(s, lang);
   return (
     <section className="game-stats">
-      <PageHead band="cover" cover={{ slug: game.slug, cover: game.cover, image: game.thumbnail_url }} icon={<ChartGlyph />}
+      <PageHead glyph="chart" cover={{ slug: game.slug, cover: game.cover, image: game.thumbnail_url }}
         above={<Link to={`/game/${game.slug}`}>← {game.title}</Link>} title={t("an.title")}
         actions={<Link to={`/edit/${game.slug}`} className="btn small">{t("game.edit")}</Link>} />
       <Seg name="an-range" label={t("an.range")} value={range} onChange={setRange} options={RANGES.map((r) => ({ key: r, label: t("an.days", { n: r }) }))} />

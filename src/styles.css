@@ -1842,15 +1842,19 @@ main.content:focus { outline: none; }
 .punish-pick label { display: grid; gap: 4px; }
 
 /* ---------- shared page parts in the account page's look (src/components/PageHead.tsx) ---------- */
-/* The top of a page: a band (the player's theme, Toki's yellow stripes, or a game's cover) with a card on it. */
-.page-hero { min-height: 0; padding: 40px 16px 16px; overflow: visible; }
-.page-hero.toki-band { background: repeating-linear-gradient(135deg, var(--accent) 0 14px, color-mix(in srgb, var(--accent) 82%, #b8860b) 14px 28px); }
-.cover-band { position: relative; isolation: isolate; padding: 80px 16px 16px; border: 1px solid var(--fg); background: #000; }
-.cover-band .band-cover { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+/* The top of a page: a band in Toki's yellow, patterned with the page's own pixel icon (--band), with a card on it. */
+.page-hero { position: relative; padding: 40px 16px 16px; border: 1px solid var(--fg);
+  background: var(--band) 0 0 / 64px 64px, repeating-linear-gradient(135deg, var(--accent) 0 14px, color-mix(in srgb, var(--accent) 86%, #b8860b) 14px 28px);
+  animation: band-drift 40s linear infinite; }
+@keyframes band-drift { to { background-position: 64px -64px, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .page-hero { animation: none; } }
 .hero-card { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--fg); box-shadow: 4px 4px 0 var(--fg); }
 .hero-card.with-icon { padding-left: 84px; min-height: 64px; }
-.hero-icon { position: absolute; left: 16px; top: -26px; width: 54px; height: 54px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--fg); box-shadow: 3px 3px 0 var(--fg); }
-.toki-band .hero-icon { background: var(--fg); color: var(--accent); }
+.hero-icon { position: absolute; left: 16px; top: -26px; width: 54px; height: 54px; display: grid; place-items: center; background: #101317; color: var(--accent); border: 1px solid #101317; box-shadow: 3px 3px 0 var(--surface), 3px 3px 0 1px #101317; }
+/* A game's cover on the card's corner, at its own 4:3 shape (like the avatar on the account page). */
+.hero-card.with-cover { padding-left: 124px; min-height: 72px; }
+.hero-cover { position: absolute; left: 16px; top: -30px; width: 96px; border: 1px solid var(--fg); background: var(--surface); box-shadow: 3px 3px 0 var(--fg); }
+.hero-cover .cover { display: block; }
 .hero-text { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .hero-text .h { font-size: 26px; line-height: 1.15; overflow-wrap: anywhere; }
 .hero-lead { margin: 0; color: var(--muted); max-width: 62ch; }
@@ -1882,7 +1886,8 @@ main.content:focus { outline: none; }
 
 @media (max-width: 560px) {
   .page-hero { padding: 36px 10px 10px; }
-  .cover-band { padding-top: 64px; }
+  .hero-card.with-cover { padding-left: 14px; padding-top: 52px; }
+  .hero-cover { left: 12px; width: 84px; }
   .hero-card { padding: 12px 14px; }
   .hero-card.with-icon { padding-left: 14px; padding-top: 36px; }
   .hero-icon { width: 46px; height: 46px; left: 12px; top: -24px; }
