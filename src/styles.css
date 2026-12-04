@@ -31,7 +31,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 h1, h2 { text-wrap: balance; }
 
-.app { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+/* Nothing may make the page wider than the screen: on iPhones that lets a pinch zoom out below
+   normal size and get stuck there, with the page shifted and the bottom bar mid-screen.
+   clip (not hidden) keeps the sticky top bar working. */
+.app { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; overflow-x: clip; }
 
 /* sidebar */
 .side { border-right: 1px solid var(--line); background: var(--surface); padding: 22px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -428,7 +431,9 @@ label.check input[type="checkbox"] { flex: none; width: 18px; height: 18px; marg
 .fb-form-actions { margin-top: 14px; }
 .form .fb-form-actions .btn.primary { margin-top: 0; }
 .seg { display: inline-flex; border: 1px solid var(--line); align-self: flex-start; max-width: 100%; }
-.seg label { margin: 0; padding: 7px 14px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; border-right: 1px solid var(--line); }
+/* position: relative keeps the hidden radio inside its label, so a scrolling .seg clips it
+   instead of it making the whole page wider than a phone screen. */
+.seg label { position: relative; margin: 0; padding: 7px 14px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; border-right: 1px solid var(--line); }
 .seg label:last-child { border-right: 0; }
 .seg label.on { background: var(--fg); color: var(--surface); }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
