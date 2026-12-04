@@ -958,6 +958,27 @@ a.author:hover { text-decoration: underline; color: var(--fg); }
 .bot-game-head .bot-status { margin-left: auto; }
 .bot-game details > summary { cursor: pointer; font-size: 14px; }
 .bot-game .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The admin page's summary on top, and the parts hidden under "Manage". */
+.ai-glance-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.ai-glance-list > div { display: contents; }
+.ai-glance-list dt { color: var(--muted); font-size: 14px; }
+.ai-glance-list dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ai-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: step; }
+.ai-steps li { display: flex; gap: 10px; align-items: baseline; counter-increment: step; }
+.ai-step-mark { flex: none; width: 22px; height: 22px; display: inline-grid; place-items: center; border: 2px solid var(--fg); font-size: 13px; font-weight: 700; }
+.ai-steps li:not(.done) .ai-step-mark::before { content: counter(step); }
+.ai-steps li.done .ai-step-mark { background: #2f9e5b; border-color: #2f9e5b; color: #fff; }
+.ai-steps li.done > span:last-child { color: var(--muted); text-decoration: line-through; }
+.bot-manage > summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.bot-manage[open] { display: flex; flex-direction: column; gap: 6px; }
+.bot-manage h3 { font-size: 14px; margin: 8px 0 0; }
+.ai-admin > .ai-card + .ai-card, .ai-admin .tab-panel > .ai-card + .ai-card { margin-top: 14px; }
+@media (max-width: 520px) {
+  .ai-table td { white-space: normal; overflow-wrap: anywhere; padding: 8px 6px; }
+  .ai-table th { padding: 6px; }
+  .ai-glance-list { grid-template-columns: 1fr; gap: 0; }
+  .ai-glance-list dd { margin-bottom: 8px; }
+}
 .bot-models { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .bot-models li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow-wrap: anywhere; }
 

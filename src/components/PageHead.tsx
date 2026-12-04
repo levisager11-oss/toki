@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Cover } from "./Cover";
 import { Glyph, glyphPath, type GlyphName } from "./icons";
 
@@ -79,6 +79,16 @@ export function Tabs<K extends string>({ items, value, onChange, label, idPrefix
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // On a narrow screen the row scrolls sideways: keep the chosen tab in view (without moving the page).
+  useEffect(() => {
+    const row = ref.current;
+    const tab = row?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (!row || !tab) return;
+    const r = row.getBoundingClientRect();
+    const b = tab.getBoundingClientRect();
+    if (b.left < r.left) row.scrollLeft -= r.left - b.left;
+    else if (b.right > r.right) row.scrollLeft += b.right - r.right;
+  }, [value]);
   const onKey = (e: KeyboardEvent, i: number) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     const to = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : step ? (i + step + items.length) % items.length : -1;
