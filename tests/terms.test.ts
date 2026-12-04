@@ -40,7 +40,7 @@ describe("the rules for Toki Tokens", () => {
     expect(termsDate(new Date("2026-11-20T12:00:00Z"))).toBeNull();
     expect(termsDate(new Date("2026-11-30T12:00:00Z"))).toBe("2026-11-28");
     expect(termsDate(new Date("2026-12-05T12:00:00Z"))).toBe("2026-12-05");
-    expect(comingTerms(new Date("2026-11-30T12:00:00Z")).map((c) => c.id)).toEqual(["tokens", "support", "moderation"]);
+    expect(comingTerms(new Date("2026-11-30T12:00:00Z")).map((c) => c.id)).toEqual(["tokens", "support", "moderation", "credit"]);
   });
 
   it("moderators and the other new moderation rules apply from 16 December, by themselves", () => {

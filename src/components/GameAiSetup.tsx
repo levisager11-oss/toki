@@ -60,6 +60,7 @@ export function GameAiSetup({ gameId }: { gameId: string }) {
               : t("bot.usage", { spent: usd(data.spent), limit: usd(data.limit) })}
             {" · "}
             {t("bot.usageGame", { spent: usd(data.game_spent), n: data.game_calls })}
+            {data.limit !== null && <>{" · "}<Link to="/my-games#ai-credit">{t("bot.creditLink")}</Link></>}
           </p>
         )}
       </div>

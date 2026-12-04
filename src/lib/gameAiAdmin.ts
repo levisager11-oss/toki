@@ -1,6 +1,7 @@
 // The AI in developers' games, for the game's form (developers) and /admin/game-ai (admins).
 // Rules and checks: supabase/migrations/20261230090000_game_ai.sql. The game's side: gameAi.ts.
 import { supabase } from "./supabase";
+import type { Billing } from "./creditApi";
 
 export type BotStatus = "pending" | "approved" | "denied" | "stopped";
 
@@ -121,7 +122,9 @@ export interface AdminGameAi {
   rules: string | null;
   models: AdminBotModel[];
   games: AdminBotGame[];
-  devs: { user_id: string; username: string; role: string; quota: number | null; spent: number }[];
+  devs: { user_id: string; username: string; role: string; quota: number | null; spent: number; credit: number }[];
+  /** paying for more than the free amount (supabase/migrations/20270103090000_game_ai_credit.sql) */
+  billing: Billing;
 }
 
 export async function adminGameAi(): Promise<AdminGameAi> {
@@ -133,7 +136,8 @@ export async function adminGameAi(): Promise<AdminGameAi> {
     default_quota: num(d.default_quota),
     models: models(d.models) as AdminBotModel[],
     games: d.games.map((g) => ({ ...g, spent: num(g.spent), calls: num(g.calls) })),
-    devs: d.devs.map((v) => ({ ...v, quota: v.quota === null ? null : num(v.quota), spent: num(v.spent) })),
+    devs: d.devs.map((v) => ({ ...v, quota: v.quota === null ? null : num(v.quota), spent: num(v.spent), credit: num(v.credit) })),
+    billing: { ...d.billing, markup: num(d.billing?.markup), fee_percent: num(d.billing?.fee_percent), fee_fixed: num(d.billing?.fee_fixed) },
   };
 }
 

@@ -344,7 +344,7 @@ export interface Notification {
     /** game_idea: the idea, and what happened to it */
     idea?: string;
     event?: "new" | "reply" | "claimed" | "released" | "done" | "question" | "answer" | "offer" | "declined" | "failed"
-      | "request" | "changed" | "approved" | "denied" | "stopped" | "limit" | "rules" | "game_rules";
+      | "request" | "changed" | "approved" | "denied" | "stopped" | "limit" | "rules" | "game_rules" | "credit" | "refund";
     /** level_up: the level and its tokens. review: the stars */
     level?: number;
     tokens?: number;
@@ -373,6 +373,8 @@ export interface Notification {
     counter?: boolean;
     // AI in games: which of the game's AIs ("main" for the first one).
     ai?: string;
+    // AI credit added or refunded, in US dollars.
+    amount?: number | string;
   };
   created_at: string;
   read_at: string | null;

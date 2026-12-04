@@ -33,7 +33,7 @@ export function decrypt(stored: string, serviceKey: string): string | null {
   }
 }
 
-export type SecretName = "anthropic_api_key" | "github_app" | "cloudflare_r2";
+export type SecretName = "anthropic_api_key" | "github_app" | "cloudflare_r2" | "lemon_squeezy";
 
 export async function saveSecret(db: Db, env: ServerEnv, name: SecretName, plain: string, by: string): Promise<void> {
   await db.insert(

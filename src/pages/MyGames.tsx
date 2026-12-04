@@ -20,6 +20,7 @@ import { HiddenGame } from "../components/HiddenGame";
 import { useStanding } from "../lib/moderation";
 import { PageHead } from "../components/PageHead";
 import { approvedBotGames } from "../lib/gameAiAdmin";
+import { AiCredit } from "../components/AiCredit";
 
 export function MyGames() {
   const { t, lang } = useI18n();
@@ -123,6 +124,7 @@ export function MyGames() {
       )}
       {/* Only the developer's own games, also for admins: the others are their developers' to update. */}
       <DevUpdates games={list.filter((g) => g.created_by === profile.id).map((g) => (withAi.has(g.id) ? { ...g, ai: true } : g))} />
+      <AiCredit />
       <DevBadges userId={profile.id} own />
       <TokiBadge games={list.filter((g) => g.created_by === profile.id)} />
       {list.length > 0 && <MultiplayerSetup id="toki-features" open={location.hash === "#toki-features"} />}

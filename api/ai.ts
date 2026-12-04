@@ -1,9 +1,16 @@
-// Admins: set up the AI key and the Toki GitHub App on Toki, see what is set up, and test the AI.
+// Admins: set up the AI key, the Toki GitHub App and Lemon Squeezy on Toki, see what is set up,
+// and test the AI. Developers: buy AI credit for their games (a Lemon Squeezy checkout). Lemon
+// Squeezy: tells Toki about payments and refunds (?hook=lemon_squeezy, signed).
 import { AI_FEATURES, budgetedCompletion } from "../server/ai/budget.js";
 import { anthropicCheckKey } from "../server/ai/anthropic.js";
 import { AiError, listModels } from "../server/ai/provider.js";
 import { errorCode } from "../server/connect/agent.js";
 import { body, context, json, type Ctx } from "../server/http.js";
+import { serviceDb } from "../server/db.js";
+import { serverEnv } from "../server/env.js";
+import { checkLemonSqueezy, createCheckout, LemonSqueezyError, lemonSqueezyConfig, loadLemonSqueezy, readHook, signatureOk } from "../server/lemonSqueezy.js";
+import { creditPriceCents, isCreditAmount } from "../src/lib/credit.js";
+import { termsApply } from "../src/lib/terms.js";
 import { github } from "../server/github.js";
 import { githubFromManifestCode, removeSecret, saveSecret } from "../server/secrets.js";
 
@@ -15,6 +22,7 @@ export async function GET(request: Request) {
   const missing = ctx.sources.github
     ? await github(ctx.env.github).missingAppPermissions().catch(() => null)
     : null;
+  const ls = await loadLemonSqueezy(ctx.db, ctx.env.serviceKey);
   return json({
     serviceKey: true,
     anthropicKey: !!ctx.sources.anthropicKey,
@@ -23,14 +31,37 @@ export async function GET(request: Request) {
     githubSource: ctx.sources.github,
     githubSlug: ctx.env.github.slug || null,
     githubMissing: missing,
+    lemonSqueezy: ls ? { storeId: ls.storeId, variantId: ls.variantId } : null,
+    // Where the admin points Lemon Squeezy's webhook.
+    lemonSqueezyHook: `${new URL(request.url).origin}/api/ai?hook=lemon_squeezy`,
   });
 }
 
 export async function POST(request: Request) {
-  const ctx = await context(request, ["admin"]);
-  if (ctx instanceof Response) return ctx;
+  if (new URL(request.url).searchParams.get("hook") === "lemon_squeezy") return lemonSqueezyHook(request);
   const b = await body(request);
+  // Developers buy credit; everything else here is for admins.
+  const ctx = await context(request, b.action === "credit_checkout" ? ["admin", "creator"] : ["admin"]);
+  if (ctx instanceof Response) return ctx;
   switch (b.action) {
+    case "credit_checkout":
+      return creditCheckout(ctx, request, b);
+    case "set_lemon_squeezy": {
+      const c = lemonSqueezyConfig(b);
+      if (!c) return json({ error: "bad_request" }, 400);
+      // Asks Lemon Squeezy first, so a mistyped key, store or product never gets saved.
+      try {
+        const names = await checkLemonSqueezy(c);
+        await saveSecret(ctx.db, ctx.env, "lemon_squeezy", JSON.stringify(c), ctx.user.id);
+        return json({ ok: true, ...names });
+      } catch (e) {
+        return json({ error: e instanceof LemonSqueezyError && (e.status === 401 || e.status === 404) ? "ls_rejected" : "ls_error", message: e instanceof Error ? e.message.slice(0, 300) : "" }, 400);
+      }
+    }
+    case "clear_lemon_squeezy":
+      // Developers can't pay any more: AI in games locks again for them (a trigger in the database).
+      await removeSecret(ctx.db, "lemon_squeezy");
+      return json({ ok: true });
     case "test":
       try {
         const c = await budgetedCompletion({
@@ -104,4 +135,72 @@ async function checkKey(ctx: Ctx, key: string) {
   } catch (e) {
     return { ok: false as const, error: e instanceof AiError ? `ai_${e.code}` : "error", message: e instanceof Error ? e.message.split(key).join("***").slice(0, 300) : "" };
   }
+}
+
+/** A Lemon Squeezy checkout for credit: for developers of 18 or older, once paying is open. */
+async function creditCheckout(ctx: Ctx, request: Request, b: Record<string, unknown>) {
+  const credit = b.credit;
+  if (!isCreditAmount(credit)) return json({ error: "bad_request" }, 400);
+  const admin = ctx.user.role === "admin";
+  // Admins can try it before the terms allow it (in Lemon Squeezy's test mode, for example).
+  if (!admin && !termsApply("credit")) return json({ error: "not_yet" }, 403);
+  const [s] = await ctx.db.select<{ game_ai_open: boolean; pay_fee_percent: number; pay_fee_fixed: number; pay_test: boolean }>(
+    "ai_settings", "id=eq.1&select=game_ai_open,pay_fee_percent,pay_fee_fixed,pay_test",
+  );
+  if (!s || (!s.game_ai_open && !admin)) return json({ error: "locked" }, 403);
+  const ls = await loadLemonSqueezy(ctx.db, ctx.env.serviceKey);
+  if (!ls) return json({ error: "locked" }, 403);
+  const [p] = await ctx.db.select<{ born: string | null }>("profiles", `id=eq.${ctx.user.id}&select=born`);
+  if (!p?.born || !adult(p.born)) return json({ error: "too_young" }, 403);
+  try {
+    const url = await createCheckout(ls, {
+      userId: ctx.user.id,
+      credit,
+      priceCents: creditPriceCents(credit, Number(s.pay_fee_percent), Number(s.pay_fee_fixed)),
+      redirectUrl: `${new URL(request.url).origin}/my-games?credit=thanks#ai-credit`,
+      test: s.pay_test,
+      lang: b.lang === "de" ? "de" : "en",
+    });
+    return json({ url });
+  } catch (e) {
+    return json({ error: "ls_error", message: e instanceof Error ? e.message.slice(0, 200) : "" }, 502);
+  }
+}
+
+/** 18 or older, from the month of birth ("YYYY-MM-01"), like age_of() in the database: from the first day of the month after. */
+export function adult(born: string, now = new Date()): boolean {
+  const [y, m] = born.split("-").map(Number);
+  if (!y || !m) return false;
+  return now.getTime() >= Date.UTC(y + 18, m, 1);
+}
+
+/** Lemon Squeezy's webhook: credit for a payment, taken back after a refund. */
+async function lemonSqueezyHook(request: Request) {
+  const env = serverEnv();
+  if (!env.serviceKey) return json({ error: "not_configured" }, 503);
+  const db = serviceDb(env.serviceKey);
+  const ls = await loadLemonSqueezy(db, env.serviceKey);
+  if (!ls) return json({ error: "not_configured" }, 503);
+  const raw = await request.text();
+  if (raw.length > 200_000 || !signatureOk(raw, request.headers.get("x-signature"), ls.webhookSecret)) return json({ error: "bad_signature" }, 401);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return json({ error: "bad_request" }, 400);
+  }
+  const hook = readHook(parsed, ls.storeId);
+  if (hook.kind === "ignore") return json({ ok: true, ignored: hook.why });
+  // Test payments count only while the admin tries Lemon Squeezy out in its test mode.
+  if (hook.test) {
+    const [s] = await db.select<{ pay_test: boolean }>("ai_settings", "id=eq.1&select=pay_test");
+    if (!s?.pay_test) return json({ ok: true, ignored: "test payment" });
+  }
+  // Errors here make Lemon Squeezy try again later; each order counts once.
+  if (hook.kind === "paid") {
+    await db.rpc("game_ai_credit_paid", { p_order: hook.orderId, p_user: hook.userId, p_credit: hook.credit, p_paid: hook.paid, p_test: hook.test });
+  } else {
+    await db.rpc("game_ai_credit_refunded", { p_order: hook.orderId, p_share: hook.share });
+  }
+  return json({ ok: true });
 }

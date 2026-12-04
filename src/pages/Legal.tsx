@@ -68,6 +68,7 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
   const ai = !facts ? t("legal.privacy.ai.loading") : hosts.length ? t("legal.privacy.ai.on", { service }) : t("legal.privacy.ai.off");
   const supporting = !!facts?.support && termsApply("support");
   const moderation = termsApply("moderation");
+  const paying = !!facts?.payments;
   const vars = {
     email: CONTACT_EMAIL,
     ai,
@@ -81,7 +82,10 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
     ai_line: services.map((s) => t("legal.privacy.ai.line", { service: s }) + "\n").join(""),
     // Ko-fi only while Toki asks for support there (a Ko-fi page is set and the terms apply).
     kofi_line: supporting ? t("legal.privacy.kofi.line") + "\n" : "",
-    money: t(supporting ? "legal.imprint.money.support" : "legal.imprint.money.none"),
+    // Selling AI credit (through Lemon Squeezy) means Toki earns money: the notice says so then.
+    money: paying
+      ? `${t(supporting ? "legal.imprint.money.support" : "legal.imprint.money.ads")} ${t("legal.imprint.money.credit")}`
+      : t(supporting ? "legal.imprint.money.support" : "legal.imprint.money.none"),
     // The terms: each announced change applies from its day by itself (src/lib/terms.ts).
     reports: t(moderation ? "legal.terms.reports.mods" : termsApply("reports") ? "legal.terms.reports.next" : "legal.terms.reports.now"),
     moderation: t(moderation ? "legal.terms.moderation.next" : "legal.terms.moderation.now", { email: CONTACT_EMAIL }),
@@ -93,11 +97,17 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
     to: t(moderation ? "legal.imprint.to.next" : "legal.imprint.to.now"),
     tokens: termsApply("tokens") ? t("legal.terms.tokens") : "",
     support: termsApply("support") ? t("legal.terms.support") : "",
+    credit: termsApply("credit") ? t("legal.terms.credit", { email: CONTACT_EMAIL }) : "",
+    credit_free: termsApply("credit") ? t("legal.terms.credit_free") : "",
+    // Lemon Squeezy only while developers can pay through it (set up and AI in games open).
+    credit_data: paying ? t("legal.privacy.credit.data") : "",
+    lemon_line: paying ? t("legal.privacy.lemon.line") : "",
   };
   const fmt = (d: string) => new Intl.DateTimeFormat(lang === "de" ? "de-CH" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00"));
   // Asking for support moves the privacy policy's and the legal notice's date to when it started.
   const since = (d: string) => (supporting && SUPPORT_DATE > d ? SUPPORT_DATE : d);
-  const date = fmt(page === "privacy" ? since(policyDate(facts ?? null)) : page === "terms" ? termsDate() ?? LEGAL_DATE : since(IMPRINT_DATE));
+  // The legal notice changes with paying too (the settings' date, like the privacy policy's).
+  const date = fmt(page === "privacy" ? since(policyDate(facts ?? null)) : page === "terms" ? termsDate() ?? LEGAL_DATE : since(paying ? policyDate(facts ?? null, IMPRINT_DATE) : IMPRINT_DATE));
   return (
     <article className="legal">
       <PageHead glyph="page" title={title} lead={t(`legal.${page}.lead`)} />
