@@ -1258,7 +1258,7 @@ export const devEn = {
   "bot.admin.lsOn": "Set up: store {store}, product variant {variant}.",
   "bot.admin.lsOff": "Not set up.",
   "bot.admin.lsHook": "Webhook address:",
-  "bot.admin.lsHelp": "In Lemon Squeezy: create a store and a product “AI credit” with one variant (any price: Toki sets it per payment). Under Settings → API make an API key. Under Settings → Webhooks add the address above with a signing secret you make up, and the events order_created and order_refunded.",
+  "bot.admin.lsHelp": "In Lemon Squeezy: create a store in US dollars and a product “AI credit” with one variant (any price: Toki sets it per payment). Under Settings → API make an API key. Under Settings → Webhooks add the address above with a signing secret you make up, and the events order_created and order_refunded.",
   "bot.admin.lsKey": "API key",
   "bot.admin.lsStore": "Store ID",
   "bot.admin.lsVariant": "Variant ID of the product",

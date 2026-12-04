@@ -5,6 +5,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Db } from "./db.js";
 import { decrypt } from "./secrets.js";
+import { isCreditAmount } from "../src/lib/credit.js";
 
 const API = "https://api.lemonsqueezy.com/v1";
 
@@ -58,7 +59,9 @@ async function call<T>(c: LemonSqueezyConfig, path: string, init: RequestInit, f
 /** Checks the key, store and variant before they are saved. Returns the store's name. */
 export async function checkLemonSqueezy(c: LemonSqueezyConfig, fetchImpl: typeof fetch = fetch): Promise<{ store: string; variant: string }> {
   const store = await call<{ data?: { attributes?: { name?: string } } }>(c, `/stores/${c.storeId}`, { method: "GET" }, fetchImpl);
-  const variant = await call<{ data?: { attributes?: { name?: string } } }>(c, `/variants/${c.variantId}`, { method: "GET" }, fetchImpl);
+  const variant = await call<{ data?: { attributes?: { name?: string; product_id?: number } } }>(c, `/variants/${c.variantId}`, { method: "GET" }, fetchImpl);
+  const product = await call<{ data?: { attributes?: { store_id?: number } } }>(c, `/products/${variant.data?.attributes?.product_id ?? 0}`, { method: "GET" }, fetchImpl);
+  if (String(product.data?.attributes?.store_id ?? "") !== c.storeId) throw new LemonSqueezyError(404, "The variant belongs to another store.");
   return { store: store.data?.attributes?.name ?? c.storeId, variant: variant.data?.attributes?.name ?? c.variantId };
 }
 
@@ -84,9 +87,10 @@ export async function createCheckout(
             redirect_url: o.redirectUrl,
             enabled_variants: [Number(c.variantId)],
           },
-          checkout_options: { embed: false, media: false },
-          // Lemon Squeezy hands this back with the payment: whose credit it is, and how much.
-          checkout_data: { custom: { user_id: o.userId, credit: String(o.credit) } },
+          checkout_options: { embed: false, media: false, discount: false },
+          // Lemon Squeezy hands this back with the payment: whose credit it is, how much, the
+          // price, and Toki's signature over them (the product's public link can't make one).
+          checkout_data: { custom: { user_id: o.userId, credit: String(o.credit), price: String(o.priceCents), sig: creditSig(c, o.userId, o.credit, o.priceCents) } },
           expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
           test_mode: o.test,
         },
@@ -100,6 +104,11 @@ export async function createCheckout(
   const url = r.data?.attributes?.url;
   if (!url || !url.startsWith("https://")) throw new LemonSqueezyError(502, "no checkout address");
   return url;
+}
+
+/** Toki's signature over a checkout's credit: whose, how much, at what price (cents). */
+export function creditSig(c: Pick<LemonSqueezyConfig, "webhookSecret">, userId: string, credit: number, priceCents: number): string {
+  return createHmac("sha256", `toki.credit:${c.webhookSecret}`).update(`${userId}:${credit}:${priceCents}`).digest("hex").slice(0, 40);
 }
 
 /** Whether the webhook's X-Signature is the HMAC of its body with the signing secret. */
@@ -117,7 +126,7 @@ export type Hook =
   | { kind: "ignore"; why: string };
 
 /** What a webhook means for Toki. Only orders for this store, of credit bought through Toki. */
-export function readHook(body: unknown, storeId: string): Hook {
+export function readHook(body: unknown, c: Pick<LemonSqueezyConfig, "storeId" | "webhookSecret">): Hook {
   const b = body as {
     meta?: { event_name?: string; test_mode?: boolean; custom_data?: Record<string, unknown> };
     data?: { type?: string; id?: string | number; attributes?: Record<string, unknown> };
@@ -127,17 +136,21 @@ export function readHook(body: unknown, storeId: string): Hook {
   if (b?.data?.type !== "orders") return { kind: "ignore", why: "not an order" };
   const orderId = String(b.data.id ?? "");
   if (!/^\d{1,30}$/.test(orderId)) return { kind: "ignore", why: "no order id" };
-  if (String(a.store_id ?? "") !== storeId) return { kind: "ignore", why: "another store" };
+  if (String(a.store_id ?? "") !== c.storeId) return { kind: "ignore", why: "another store" };
+  // Only credit bought through Toki's own checkout, signed by Toki.
+  const custom = b.meta?.custom_data ?? {};
+  const userId = String(custom.user_id ?? "");
+  const credit = Number(custom.credit);
+  const price = Number(custom.price);
+  if (!UUID.test(userId) || !isCreditAmount(credit) || !Number.isInteger(price) || price < credit * 100
+      || String(custom.sig ?? "") !== creditSig(c, userId, credit, price)) return { kind: "ignore", why: "not Toki credit" };
   const test = b.meta?.test_mode === true || a.test_mode === true;
   const num = (k: string) => (typeof a[k] === "number" ? (a[k] as number) : Number.NaN);
   if (event === "order_created") {
     if (a.status !== "paid") return { kind: "ignore", why: `status ${String(a.status)}` };
-    const userId = String(b.meta?.custom_data?.user_id ?? "");
-    const credit = Number(b.meta?.custom_data?.credit);
-    if (!UUID.test(userId) || !Number.isFinite(credit) || credit <= 0 || credit > 1000) return { kind: "ignore", why: "not Toki credit" };
-    // The price before tax covers at least the credit (no discount codes on credit).
+    // The price before tax is Toki's price (the store is in US dollars; no discount codes).
     const subtotal = num("subtotal_usd");
-    if (!Number.isFinite(subtotal) || subtotal < credit * 100) return { kind: "ignore", why: "paid less than the credit" };
+    if (!Number.isFinite(subtotal) || subtotal < price) return { kind: "ignore", why: "paid less than the price" };
     return { kind: "paid", orderId, userId, credit, paid: subtotal / 100, test };
   }
   if (event === "order_refunded") {

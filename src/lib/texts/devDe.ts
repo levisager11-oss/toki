@@ -1259,7 +1259,7 @@ export const devDe: Record<GroupKey["dev"], string> = {
   "bot.admin.lsOn": "Eingerichtet: Store {store}, Produktvariante {variant}.",
   "bot.admin.lsOff": "Nicht eingerichtet.",
   "bot.admin.lsHook": "Webhook-Adresse:",
-  "bot.admin.lsHelp": "In Lemon Squeezy: Erstell einen Store und ein Produkt „KI-Guthaben“ mit einer Variante (beliebiger Preis: Toki legt ihn pro Zahlung fest). Unter Settings → API erstellst du einen API-Schlüssel. Unter Settings → Webhooks fügst du die Adresse oben mit einem selbst ausgedachten Signing Secret hinzu, mit den Events order_created und order_refunded.",
+  "bot.admin.lsHelp": "In Lemon Squeezy: Erstell einen Store in US-Dollar und ein Produkt „KI-Guthaben“ mit einer Variante (beliebiger Preis: Toki legt ihn pro Zahlung fest). Unter Settings → API erstellst du einen API-Schlüssel. Unter Settings → Webhooks fügst du die Adresse oben mit einem selbst ausgedachten Signing Secret hinzu, mit den Events order_created und order_refunded.",
   "bot.admin.lsKey": "API-Schlüssel",
   "bot.admin.lsStore": "Store-ID",
   "bot.admin.lsVariant": "Varianten-ID des Produkts",

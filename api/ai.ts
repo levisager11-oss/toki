@@ -189,7 +189,7 @@ async function lemonSqueezyHook(request: Request) {
   } catch {
     return json({ error: "bad_request" }, 400);
   }
-  const hook = readHook(parsed, ls.storeId);
+  const hook = readHook(parsed, ls);
   if (hook.kind === "ignore") return json({ ok: true, ignored: hook.why });
   // Test payments count only while the admin tries Lemon Squeezy out in its test mode.
   if (hook.test) {
@@ -200,6 +200,10 @@ async function lemonSqueezyHook(request: Request) {
   if (hook.kind === "paid") {
     await db.rpc("game_ai_credit_paid", { p_order: hook.orderId, p_user: hook.userId, p_credit: hook.credit, p_paid: hook.paid, p_test: hook.test });
   } else {
+    // A refund of an order Toki hasn't heard of yet (the payment's webhook still to come): Lemon
+    // Squeezy tries again later, so the refund isn't lost.
+    const known = await db.select<{ id: number }>("game_ai_payments", `order_id=eq.${hook.orderId}&select=id`);
+    if (!known.length) return json({ error: "unknown_order" }, 409);
     await db.rpc("game_ai_credit_refunded", { p_order: hook.orderId, p_share: hook.share });
   }
   return json({ ok: true });

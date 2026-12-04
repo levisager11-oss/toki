@@ -86,8 +86,8 @@ export function AiCredit() {
         <details>
           <summary>{t("credit.payments")}</summary>
           <ul className="credit-payments">
-            {data.payments.map((p) => (
-              <li key={p.created_at}>
+            {data.payments.map((p, i) => (
+              <li key={i}>
                 {new Date(p.created_at).toLocaleDateString(lang === "de" ? "de-CH" : "en-GB")} · {t("credit.paymentLine", { credit: usd(p.credit), paid: usd(p.paid) })}
                 {p.refunded > 0 && ` · ${t("credit.refunded", { amount: usd(p.refunded) })}`}
                 {p.test && ` · ${t("credit.test")}`}
