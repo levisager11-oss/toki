@@ -1,5 +1,5 @@
 // The browser's side of AI credit (src/lib/credit.ts has the prices): the developer's balance and
-// payments, buying credit through Lemon Squeezy, and the admin's settings for it.
+// payments, buying credit through Stripe, and the admin's settings for it.
 import { api } from "./api";
 import { supabase } from "./supabase";
 import type { CreditAmount } from "./credit";
@@ -13,9 +13,9 @@ export interface MyCredit {
   markup: number;
   fee_percent: number;
   fee_fixed: number;
-  /** whether developers can buy credit (Lemon Squeezy set up and AI in games open) */
+  /** whether developers can buy credit (Stripe set up with a live key and AI in games open) */
   pay: boolean;
-  /** whether Lemon Squeezy is set up (admins can try it before it opens) */
+  /** whether Stripe is set up (admins can try it before it opens) */
   connected: boolean;
   /** 18 or older: may buy credit */
   adult: boolean;
@@ -40,14 +40,14 @@ export async function myCredit(): Promise<MyCredit> {
   };
 }
 
-/** A Lemon Squeezy checkout for this much credit; the browser goes there. */
+/** A Stripe checkout for this much credit; the browser goes there. */
 export const creditCheckout = (credit: CreditAmount, lang: "en" | "de") =>
   api<{ url: string }>("/api/ai", { method: "POST", body: JSON.stringify({ action: "credit_checkout", credit, lang }) });
 
 /** Why buying failed, for the texts credit.err.* */
-export function creditError(e: unknown): "not_yet" | "locked" | "too_young" | "ls_error" | "error" {
+export function creditError(e: unknown): "not_yet" | "locked" | "too_young" | "pay_error" | "error" {
   const m = (e as { message?: string } | null)?.message ?? "";
-  return (["not_yet", "locked", "too_young", "ls_error"] as const).find((k) => m === k) ?? "error";
+  return (["not_yet", "locked", "too_young", "pay_error"] as const).find((k) => m === k) ?? "error";
 }
 
 // ---------- admins ----------
@@ -65,21 +65,21 @@ export async function setBilling(markup: number, feePercent: number, feeFixed: n
   if (error) throw error;
 }
 
-/** Opens AI in games for all developers (needs Lemon Squeezy), or locks it again. */
+/** Opens AI in games for all developers (needs Stripe with a live key), or locks it again. */
 export async function setGameAiOpen(open: boolean): Promise<void> {
   const { error } = await supabase.rpc("admin_set_game_ai_open", { p_open: open });
   if (error) throw error;
 }
 
-export interface LemonSqueezyStatus {
-  lemonSqueezy: { storeId: string; variantId: string } | null;
-  lemonSqueezyHook: string;
+export interface StripeStatus {
+  /** the Stripe account's name, and whether its key is a test key */
+  stripe: { account: string; test: boolean } | null;
 }
 
-export const lemonSqueezyStatus = () => api<LemonSqueezyStatus>("/api/ai");
+export const stripeStatus = () => api<StripeStatus>("/api/ai");
 
-/** Checked with Lemon Squeezy before it's saved; the key and secret can't be read back. */
-export const setLemonSqueezy = (c: { apiKey: string; storeId: string; variantId: string; webhookSecret: string }) =>
-  api<{ ok: boolean; store: string; variant: string }>("/api/ai", { method: "POST", body: JSON.stringify({ action: "set_lemon_squeezy", ...c }) });
+/** Checked with Stripe before it's saved (Toki makes the product and the webhook there); the key can't be read back. */
+export const setStripe = (secretKey: string) =>
+  api<{ ok: boolean; account: string; test: boolean }>("/api/ai", { method: "POST", body: JSON.stringify({ action: "set_stripe", secretKey }) });
 
-export const clearLemonSqueezy = () => api<{ ok: boolean }>("/api/ai", { method: "POST", body: JSON.stringify({ action: "clear_lemon_squeezy" }) });
+export const clearStripe = () => api<{ ok: boolean }>("/api/ai", { method: "POST", body: JSON.stringify({ action: "clear_stripe" }) });

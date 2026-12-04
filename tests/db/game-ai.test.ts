@@ -25,12 +25,12 @@ beforeEach(async () => {
   await t.admin("delete from content_reports where kind = 'game_ai'");
   await t.admin("delete from game_ai_devs");
   await t.admin("delete from game_ai_payments");
-  await t.admin("delete from server_secrets where name = 'lemon_squeezy'");
+  await t.admin("delete from server_secrets where name = 'stripe'");
   await t.admin("delete from notifications");
   await t.admin("delete from limit_overrides");
   await t.admin("delete from game_ai_models");
   await t.admin("insert into game_ai_models (model, input_price, output_price, thinking) values ('test-model', 1, 2, 'low')");
-  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5, game_rules = null, game_ai_open = true, game_markup = 0.1");
+  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5, game_rules = null, game_ai_open = true, game_markup = 0.1, pay_test = false");
   await t.admin("update limits set player = 30, creator = 30 where key in ('ai_game', 'ai_game_all')");
   await t.admin("update profiles set suspended_until = null");
 });
@@ -457,22 +457,38 @@ describe("paying for more than the free amount", () => {
     expect(JSON.stringify(d)).toContain("order-4");
   });
 
-  it("opens for developers only once Lemon Squeezy is set up, and the privacy policy follows", async () => {
+  it("opens for developers only once Stripe is set up with a live key, and the privacy policy follows", async () => {
     await t.admin("update ai_settings set game_ai_open = false");
     await expect(t.as(admin, "select admin_set_game_ai_open(true)")).rejects.toThrow(/payments_missing/);
     await expect(t.as(dev, "select admin_set_game_ai_open(false)")).rejects.toThrow(/not_allowed/);
-    await t.admin("insert into server_secrets (name, value) values ('lemon_squeezy', 'v1:x')");
+    // A test key: admins can try it, developers can't pay, and it can't open.
+    await t.admin("insert into server_secrets (name, value) values ('stripe', 'v1:x')");
+    await t.service("update ai_settings set pay_test = true where id = 1");
+    await expect(t.as(admin, "select admin_set_game_ai_open(true)")).rejects.toThrow(/payments_test/);
+    const [{ a: testing }] = await t.as<{ a: { billing: Record<string, unknown> } }>(admin, "select admin_game_ai() as a");
+    expect(testing.billing).toMatchObject({ connected: true, test: true });
+    // A live key: it opens.
+    await t.service("update ai_settings set pay_test = false where id = 1");
     await t.as(admin, "select admin_set_game_ai_open(true)");
     const [{ f }] = await t.as<{ f: { payments: boolean; changed_at: string } }>(null, "select policy_facts() as f");
     expect(f.payments).toBe(true);
     expect(f.changed_at).toBeTruthy();
-    await t.as(admin, "select admin_set_game_ai_billing(0.15, 5, 0.5, false)");
+    const [{ c }] = await t.as<{ c: { pay: boolean; connected: boolean } }>(dev, "select my_game_ai_credit() as c");
+    expect(c).toMatchObject({ pay: true, connected: true });
+    // The admin's test flag is ignored: the key decides.
+    await t.as(admin, "select admin_set_game_ai_billing(0.15, 7, 0.4, true)");
     const [{ a }] = await t.as<{ a: { billing: Record<string, unknown>; devs: unknown[] } }>(admin, "select admin_game_ai() as a");
     expect(a.billing).toMatchObject({ connected: true, test: false });
     expect(Number(a.billing.markup)).toBe(0.15);
+    expect(Number(a.billing.fee_percent)).toBe(7);
     await expect(t.as(dev, "select admin_set_game_ai_billing(0, 0, 0, false)")).rejects.toThrow(/not_allowed/);
-    // Without Lemon Squeezy it locks again.
-    await t.admin("delete from server_secrets where name = 'lemon_squeezy'");
+    // A test key replacing the live one locks it again.
+    await t.service("update ai_settings set pay_test = true where id = 1");
+    expect(await t.admin("select game_ai_open from ai_settings")).toEqual([{ game_ai_open: false }]);
+    // So does removing Stripe.
+    await t.service("update ai_settings set pay_test = false where id = 1");
+    await t.as(admin, "select admin_set_game_ai_open(true)");
+    await t.admin("delete from server_secrets where name = 'stripe'");
     expect(await t.admin("select game_ai_open from ai_settings")).toEqual([{ game_ai_open: false }]);
   });
 });

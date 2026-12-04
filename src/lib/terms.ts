@@ -23,7 +23,7 @@ export const TERMS_CHANGES: TermsChange[] = [
   // Moderators, posting bans and suspensions, hiding games, blocked words, the AI's checks of new
   // public posts and hiding by many reports (supabase/migrations/20261225090000_moderation.sql).
   { id: "moderation", announced: "2026-12-01", date: "2026-12-16" },
-  // AI credit for developers' games, bought through Lemon Squeezy (Toki 2.9,
+  // AI credit for developers' games, bought through Stripe (Toki 2.9; moved from Lemon Squeezy in 2.11,
   // supabase/migrations/20270103090000_game_ai_credit.sql).
   { id: "credit", announced: "2026-12-04", date: "2026-12-19" },
 ];

@@ -12,7 +12,7 @@ import { useTitle } from "../lib/useTitle";
 import { PageHead, TabPanel, Tabs } from "../components/PageHead";
 import { UsesTable } from "../components/GameAiSetup";
 import { DEFAULT_GAME_RULES, SAFETY_RULE } from "../lib/aiRules";
-import { clearLemonSqueezy, lemonSqueezyStatus, setBilling, setGameAiOpen, setLemonSqueezy, type LemonSqueezyStatus } from "../lib/creditApi";
+import { clearStripe, setBilling, setGameAiOpen, setStripe, stripeStatus, type StripeStatus } from "../lib/creditApi";
 import { creditPriceCents, dollars } from "../lib/credit";
 import { termsApply, TERMS_CHANGES } from "../lib/terms";
 
@@ -21,7 +21,7 @@ import { termsApply, TERMS_CHANGES } from "../lib/terms";
  * summary: who can use it, this month's cost, open reports, the default model, payments, and the
  * steps (and the switch) to open it for every developer. Below, tabs: the games and developers
  * using it (stop their AI with a reason), the rules for every game's AI, the models games may
- * pick, and money (the free amount, Toki's share, Lemon Squeezy).
+ * pick, and money (the free amount, Toki's share, Stripe).
  * Messages per player and hour are on /admin/limits ("ai_game").
  */
 const TABS = ["games", "devs", "rules", "models", "money"] as const;
@@ -81,7 +81,7 @@ export function GameAiAdmin() {
 function Glance({ data, onDone, go }: { data: AdminGameAi; onDone: () => void; go: (tab: Tab) => void }) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<"" | "error" | "payments_missing">("");
+  const [err, setErr] = useState<"" | "error" | "payments_missing" | "payments_test">("");
   const b = data.billing;
   const spent = data.games.reduce((n, g) => n + g.spent, 0);
   const used = data.games.filter((g) => g.calls > 0).length;
@@ -102,7 +102,8 @@ function Glance({ data, onDone, go }: { data: AdminGameAi; onDone: () => void; g
       await setGameAiOpen(!data.open);
       onDone();
     } catch (e) {
-      setErr(((e as { message?: string } | null)?.message ?? "").includes("payments_missing") ? "payments_missing" : "error");
+      const m = (e as { message?: string } | null)?.message ?? "";
+      setErr(m.includes("payments_missing") ? "payments_missing" : m.includes("payments_test") ? "payments_test" : "error");
     }
     setBusy(false);
   };
@@ -134,18 +135,19 @@ function Glance({ data, onDone, go }: { data: AdminGameAi; onDone: () => void; g
         <>
           <p className="sub">{t("bot.admin.steps")}</p>
           <ol className="ai-steps">
-            {step(b.connected, <>{t("bot.admin.step.ls")} <button type="button" className="linkish" onClick={() => go("money")}>{t("bot.admin.step.lsGo")}</button></>)}
+            {step(b.connected && !b.test, <>{t("bot.admin.step.pay")} <button type="button" className="linkish" onClick={() => go("money")}>{t("bot.admin.step.payGo")}</button></>)}
             {step(termsOk, t("bot.admin.step.terms", { date: termsDate }))}
             {step(false, t("bot.admin.step.open"))}
           </ol>
         </>
       )}
       <div className="actions">
-        <button type="button" className={`btn${data.open ? "" : " primary"}`} disabled={busy || (!data.open && !b.connected)} onClick={() => void toggle()}>
+        <button type="button" className={`btn${data.open ? "" : " primary"}`} disabled={busy || (!data.open && (!b.connected || b.test))} onClick={() => void toggle()}>
           {t(data.open ? "bot.admin.payLock" : "bot.admin.payOpenBtn")}
         </button>
       </div>
-      {err === "payments_missing" && <p className="error" role="alert">{t("bot.admin.payNeedsLs")}</p>}
+      {err === "payments_missing" && <p className="error" role="alert">{t("bot.admin.payNeedsStripe")}</p>}
+      {err === "payments_test" && <p className="error" role="alert">{t("bot.admin.payNeedsLive")}</p>}
       {err === "error" && <p className="error" role="alert">{t("ai.saveError")}</p>}
     </section>
   );
@@ -523,24 +525,23 @@ function Models({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
 }
 
 /**
- * Paying for more than the free amount: Toki's markup, the payment fee added to the price, test
- * mode, and Lemon Squeezy (sells credit as the merchant of record). The switch for all developers
- * is in the summary on top.
+ * Paying for more than the free amount: Toki's markup, the payment fee added to the price, and
+ * Stripe (sells credit as the merchant of record through Managed Payments). A test key means test
+ * mode: only admins can buy, with test cards. The switch for all developers is in the summary on top.
  */
 function Payments({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
   const { t } = useI18n();
   const b = data.billing;
-  const [status, setStatus] = useState<LemonSqueezyStatus | null>(null);
+  const [status, setStatus] = useState<StripeStatus | null>(null);
   const [markup, setMarkup] = useState(String(Math.round(b.markup * 1000) / 10));
   const [pct, setPct] = useState(String(b.fee_percent));
   const [fixed, setFixed] = useState(String(b.fee_fixed));
-  const [test, setTest] = useState(b.test);
-  const [ls, setLs] = useState({ apiKey: "", storeId: "", variantId: "", webhookSecret: "" });
-  const [state, setState] = useState<"" | "saved" | "error" | "connected" | "ls_rejected" | "ls_error">("");
+  const [key, setKey] = useState("");
+  const [state, setState] = useState<"" | "saved" | "error" | "connected" | "pay_rejected" | "pay_error" | "bad_key">("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    lemonSqueezyStatus().then(setStatus).catch(() => {});
-  }, [b.connected]);
+    stripeStatus().then(setStatus).catch(() => {});
+  }, [b.connected, b.test]);
 
   const run = async (f: () => Promise<unknown>, ok: typeof state) => {
     setBusy(true);
@@ -551,7 +552,7 @@ function Payments({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
       onDone();
     } catch (e) {
       const m = (e as { message?: string } | null)?.message ?? "";
-      setState(m === "ls_rejected" || m === "ls_error" ? m : "error");
+      setState(m === "pay_rejected" || m === "pay_error" ? m : m === "bad_request" ? "bad_key" : "error");
     }
     setBusy(false);
   };
@@ -561,13 +562,16 @@ function Payments({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
     const p = Number(pct);
     const f = Number(fixed);
     if (![m, p, f].every(Number.isFinite) || m < 0 || m > 1 || p < 0 || p > 30 || f < 0 || f > 10) return setState("error");
-    void run(() => setBilling(m, p, f, test), "saved");
+    void run(() => setBilling(m, p, f, b.test), "saved");
   };
   const connect = (e: FormEvent) => {
     e.preventDefault();
-    void run(() => setLemonSqueezy(ls).then(() => setLs({ apiKey: "", storeId: "", variantId: "", webhookSecret: "" })), "connected");
+    const k = key.trim();
+    if (!/^(sk|rk)_(test|live)_[A-Za-z0-9]{10,240}$/.test(k)) return setState("bad_key");
+    void run(() => setStripe(k).then(() => setKey("")), "connected");
   };
   const example = dollars(creditPriceCents(10, Number(pct) || 0, Number(fixed) || 0));
+  const account = status?.stripe?.account || "…";
 
   return (
     <section className="ai-card" aria-labelledby="bot-pay-h">
@@ -584,45 +588,37 @@ function Payments({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
         <label htmlFor="bot-fee-fixed">{t("bot.admin.feeFixed")}</label>
         <input id="bot-fee-fixed" type="number" min="0" max="10" step="0.01" inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} aria-describedby="bot-fee-h" />
         <small id="bot-fee-h">{t("bot.admin.feeHelp", { price: example })}</small>
-        <label className="fb-check">
-          <input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} />
-          <span>{t("bot.admin.payTest")}</span>
-        </label>
         <button className="btn" disabled={busy}>{t("ai.save")}</button>
       </form>
 
-      <h3>{t("bot.admin.ls")}</h3>
-      {b.connected
-        ? <p className="check good">{t("bot.admin.lsOn", { store: status?.lemonSqueezy?.storeId ?? "…", variant: status?.lemonSqueezy?.variantId ?? "…" })}</p>
-        : <p className="sub">{t("bot.admin.lsOff")}</p>}
-      <details className="bot-manage" open={!b.connected}>
-      <summary>{t(b.connected ? "bot.admin.lsChange" : "bot.admin.lsSetUp")}</summary>
-      {status && <p className="sub">{t("bot.admin.lsHook")} <code>{status.lemonSqueezyHook}</code></p>}
-      <p className="hint">{t("bot.admin.lsHelp")}</p>
-      <form className="form" onSubmit={connect}>
-        <label htmlFor="ls-key">{t("bot.admin.lsKey")}</label>
-        <input id="ls-key" type="password" autoComplete="off" required value={ls.apiKey} onChange={(e) => setLs({ ...ls, apiKey: e.target.value })} />
-        <label htmlFor="ls-store">{t("bot.admin.lsStore")}</label>
-        <input id="ls-store" inputMode="numeric" pattern="[0-9]{1,12}" required value={ls.storeId} onChange={(e) => setLs({ ...ls, storeId: e.target.value })} />
-        <label htmlFor="ls-variant">{t("bot.admin.lsVariant")}</label>
-        <input id="ls-variant" inputMode="numeric" pattern="[0-9]{1,12}" required value={ls.variantId} onChange={(e) => setLs({ ...ls, variantId: e.target.value })} aria-describedby="ls-variant-h" />
-        <small id="ls-variant-h">{t("bot.admin.lsVariantHelp")}</small>
-        <label htmlFor="ls-secret">{t("bot.admin.lsSecret")}</label>
-        <input id="ls-secret" type="password" autoComplete="off" required minLength={6} maxLength={40} value={ls.webhookSecret} onChange={(e) => setLs({ ...ls, webhookSecret: e.target.value })} />
-        <div className="actions">
-          <button className="btn primary" disabled={busy}>{t(b.connected ? "bot.admin.lsReplace" : "bot.admin.lsConnect")}</button>
-          {b.connected && (
-            <button type="button" className="linkish" disabled={busy} onClick={() => confirm(t("bot.admin.lsClearConfirm")) && void run(clearLemonSqueezy, "saved")}>
-              {t("bot.admin.lsClear")}
-            </button>
-          )}
-        </div>
-      </form>
+      <h3>{t("bot.admin.stripe")}</h3>
+      {!b.connected
+        ? <p className="sub">{t("bot.admin.stripeOff")}</p>
+        : b.test
+          ? <p className="check">{t("bot.admin.stripeTest", { account })}</p>
+          : <p className="check good">{t("bot.admin.stripeOn", { account })}</p>}
+      <details className="bot-manage" open={!b.connected || b.test}>
+        <summary>{t(!b.connected ? "bot.admin.stripeSetUp" : b.test ? "bot.admin.stripeGoLive" : "bot.admin.stripeChange")}</summary>
+        <p className="hint">{t("bot.admin.stripeHelp")}</p>
+        <form className="form" onSubmit={connect}>
+          <label htmlFor="stripe-key">{t("bot.admin.stripeKey")}</label>
+          <input id="stripe-key" type="password" autoComplete="off" spellCheck={false} required placeholder="sk_test_…" value={key} onChange={(e) => setKey(e.target.value)} aria-describedby="stripe-key-h" />
+          <small id="stripe-key-h">{t("bot.admin.stripeKeyHelp")}</small>
+          <div className="actions">
+            <button className="btn primary" disabled={busy}>{t(b.connected ? "bot.admin.stripeReplace" : "bot.admin.stripeConnect")}</button>
+            {b.connected && (
+              <button type="button" className="linkish" disabled={busy} onClick={() => confirm(t("bot.admin.stripeClearConfirm")) && void run(clearStripe, "saved")}>
+                {t("bot.admin.stripeClear")}
+              </button>
+            )}
+          </div>
+        </form>
       </details>
       {state === "saved" && <p className="check good" role="status">{t("ai.saved")}</p>}
-      {state === "connected" && <p className="check good" role="status">{t("bot.admin.lsSaved")}</p>}
-      {state === "ls_rejected" && <p className="error" role="alert">{t("bot.admin.lsRejected")}</p>}
-      {state === "ls_error" && <p className="error" role="alert">{t("bot.admin.lsError")}</p>}
+      {state === "connected" && <p className="check good" role="status">{t("bot.admin.stripeSaved")}</p>}
+      {state === "bad_key" && <p className="error" role="alert">{t("bot.admin.stripeBadKey")}</p>}
+      {state === "pay_rejected" && <p className="error" role="alert">{t("bot.admin.stripeRejected")}</p>}
+      {state === "pay_error" && <p className="error" role="alert">{t("bot.admin.stripeError")}</p>}
       {state === "error" && <p className="error" role="alert">{t("ai.saveError")}</p>}
     </section>
   );
