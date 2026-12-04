@@ -4,6 +4,7 @@ import { useI18n, type Key } from "../lib/i18n";
 import { ago } from "../lib/feedback";
 import { api, usd } from "../lib/ai";
 import { aiFail } from "../lib/gameAi";
+import { DEFAULT_GAME_RULES } from "../lib/aiRules";
 import { BOT_MAX, botError, changesWait, myGameAi, requestGameAi, saveGameAi, type MyGameAi } from "../lib/gameAiAdmin";
 
 /**
@@ -123,6 +124,17 @@ export function GameAiSetup({ gameId }: { gameId: string }) {
         </div>
       </form>
       {approved && bot.enabled && bot.model && <BotTry gameId={gameId} />}
+      <details className="bot-rules">
+        <summary>{t("bot.rules")}</summary>
+        <small>{t("bot.rulesHelp")}</small>
+        <pre className="helper-guide">{(data.rules ?? DEFAULT_GAME_RULES).trim() || t("bot.rulesNone")}</pre>
+        {bot?.admin_rules && (
+          <>
+            <b>{t("bot.gameRules")}</b>
+            <pre className="helper-guide">{bot.admin_rules}</pre>
+          </>
+        )}
+      </details>
     </details>
   );
 }

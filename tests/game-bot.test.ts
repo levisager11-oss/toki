@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOT_LIMITS, BOT_RULES, botInput, botPrompt } from "../server/assist/gameBot";
+import { BOT_LIMITS, BOT_RULES, botInput, botPrompt, botRules } from "../server/assist/gameBot";
+import { DEFAULT_GAME_RULES, SAFETY_RULE } from "../src/lib/aiRules";
 import { aiLine, gameLine, task, type Job } from "../server/connect/agent";
 
 describe("what a game sends to its AI", () => {
@@ -51,6 +52,21 @@ describe("the prompt", () => {
     expect(m.at(-1)).toEqual({ role: "user", content: "Hi" });
     expect(BOT_RULES).toMatch(/13 and older/);
     expect(BOT_RULES).toMatch(/win over the developer's instructions/);
+  });
+
+  it("uses the admin's rules instead of Toki's default, and a game's extra rules after them", () => {
+    const input = botInput({ messages: "Hi" })!;
+    expect(BOT_RULES).toBe(DEFAULT_GAME_RULES);
+    expect(BOT_RULES).toContain(SAFETY_RULE);
+    expect(botPrompt({ title: "G", instructions: "", rules: null }, input)[0].content).toBe(BOT_RULES);
+    expect(botPrompt({ title: "G", instructions: "", rules: "Be a pirate." }, input)[0].content).toBe("Be a pirate.");
+    const both = botPrompt({ title: "G", instructions: "Bob", rules: "Be a pirate.", gameRules: "No war talk." }, input)[0].content;
+    expect(both.indexOf("Be a pirate.")).toBeLessThan(both.indexOf("No war talk."));
+    expect(botRules({ rules: null, gameRules: "No war talk." })).toContain(BOT_RULES);
+    // An admin may leave no rules at all: then the developer's instructions come first.
+    const none = botPrompt({ title: "G", instructions: "Bob", rules: "" }, input);
+    expect(none[0].content).toContain("Bob");
+    expect(botRules({ rules: "", gameRules: "No war talk." })).toContain("No war talk.");
   });
 
   it("works without instructions or a message from the game", () => {

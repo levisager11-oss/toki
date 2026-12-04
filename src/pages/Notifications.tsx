@@ -167,11 +167,11 @@ export function Notifications() {
           to: "/terms",
         };
       case "game_ai": {
-        // A request (to admins), the answer, or the month's limit reached (to the developer).
+        // A request (to admins), the answer, new rules, or the month's limit reached (to the developer).
         const title = d.title ?? "";
         if (d.event === "request") return { line: t("notif.botRequest", { who, title }), to: "/admin/game-ai" };
         if (d.event === "changed") return { line: t("notif.botChanged", { who, title }), to: "/admin/game-ai" };
-        const event = d.event === "approved" || d.event === "denied" || d.event === "stopped" ? d.event : "limit";
+        const event = d.event === "approved" || d.event === "denied" || d.event === "stopped" || d.event === "rules" || d.event === "game_rules" ? d.event : "limit";
         const why = d.note ? ` ${t("mod.why", { note: d.note })}` : "";
         return { line: `${t(`notif.bot.${event}` as Key, { title })}${why}`, to: d.slug ? `/edit/${d.slug}#game-ai` : "/my-games" };
       }
