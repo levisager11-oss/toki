@@ -105,7 +105,7 @@ export interface Job {
     /** The game's high-score lists besides the main one (runs that add high scores or boards). */
     boards?: Pick<Board, "id" | "name" | "score_order" | "score_format" | "day_list">[];
     /** The game's AIs: what each is for and who it is, as the developer told Toki (runs that add AI). */
-    /** for runs that add AI: the models Toki offers, cheapest (the default) first */
+    /** for runs that add AI: the models Toki offers, the default (cheapest, newest on a tie) first */
     aiModels?: string[] | null;
   } | null;
   /** The bug to fix (runs with the "fix" feature). */
