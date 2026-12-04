@@ -41,6 +41,14 @@ export function GameAiSetup({ gameId }: { gameId: string }) {
   }, [gameId]);
 
   if (!data || (!data.on && !data.bot)) return null;
+  // Locked for developers until paying for it is set up on Toki: say it's coming.
+  if (!data.open)
+    return (
+      <details id="game-ai" className="helper-setup">
+        <summary><b>{t("bot.title")}</b> <span className="sub">· {t("bot.soon")}</span></summary>
+        <div className="ai-panel"><small>{t("bot.locked")} <Link to="/docs#game-ai">{t("bot.docs")}</Link></small></div>
+      </details>
+    );
   const bot = data.bot;
   const approved = bot?.status === "approved";
   // Asking (again): without a request yet, while it waits, or after a "no" or a stop.

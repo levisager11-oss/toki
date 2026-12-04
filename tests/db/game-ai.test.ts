@@ -27,7 +27,7 @@ beforeEach(async () => {
   await t.admin("delete from limit_overrides");
   await t.admin("delete from game_ai_models");
   await t.admin("insert into game_ai_models (model, input_price, output_price, thinking) values ('test-model', 1, 2, 'low')");
-  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5, game_rules = null");
+  await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5, game_rules = null, game_ai_open = true");
   await t.admin("update limits set player = 30, creator = 30 where key in ('ai_game', 'ai_game_all')");
   await t.admin("update profiles set suspended_until = null");
 });
@@ -314,5 +314,28 @@ describe("the admin's rules", () => {
     await expect(t.as(dev, "select admin_set_game_ai_rules('x')")).rejects.toThrow(/not_allowed/);
     await expect(t.as(dev, "select admin_set_game_ai_game_rules($1, 'x')", [game.id])).rejects.toThrow(/not_allowed/);
     await expect(t.as(admin, "select admin_set_game_ai_game_rules($1, $2)", [game.id, "x".repeat(2001)])).rejects.toThrow(/check/);
+  });
+});
+
+describe("locked until paying for it is set up", () => {
+  it("only admins' games work and only admins can ask; developers are told it's locked", async () => {
+    const game = await approvedGame();
+    const own = await t.game(admin);
+    await t.admin("update ai_settings set game_ai_open = false");
+    expect(await on(game)).toBe(false);
+    await expect(reserve(player, game)).rejects.toThrow(/bot_off/);
+    await expect(request(dev, await t.game(dev))).rejects.toThrow(/locked/);
+    expect((await mine(dev, game)).open).toBe(false);
+    // Admins keep testing it on their own games.
+    await request(admin, own);
+    await decide(own, "approved");
+    expect(await on(own)).toBe(true);
+    await reserve(player, own);
+    expect((await mine(admin, own)).open).toBe(true);
+    const [{ r }] = await t.as<{ r: { open: boolean } }>(admin, "select admin_game_ai() as r");
+    expect(r.open).toBe(false);
+    // Opened: the developer's approved game works again.
+    await t.admin("update ai_settings set game_ai_open = true");
+    expect(await on(game)).toBe(true);
   });
 });
