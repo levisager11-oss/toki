@@ -323,7 +323,9 @@ export type NotificationKind =
   /** a developer you follow released a new game or a big update */
   | "follow_news"
   /** a moderator answered your appeal */
-  | "appeal_answer";
+  | "appeal_answer"
+  /** AI in a game: a developer asks for it (to admins), the admin's answer, or the month's limit reached (to the developer) */
+  | "game_ai";
 
 export interface Notification {
   id: number;
@@ -341,7 +343,8 @@ export interface Notification {
     board_name_de?: string | null;
     /** game_idea: the idea, and what happened to it */
     idea?: string;
-    event?: "new" | "reply" | "claimed" | "released" | "done" | "question" | "answer" | "offer" | "declined" | "failed";
+    event?: "new" | "reply" | "claimed" | "released" | "done" | "question" | "answer" | "offer" | "declined" | "failed"
+      | "request" | "approved" | "denied" | "stopped" | "limit";
     /** level_up: the level and its tokens. review: the stars */
     level?: number;
     tokens?: number;

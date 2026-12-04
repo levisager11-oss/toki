@@ -180,6 +180,11 @@ async function run(ctx: Ctx, b: Record<string, unknown>, origin: string) {
         "game_boards", `game_id=eq.${job.game_id}&select=id,name,score_order,score_format,day_list&order=position,id`,
       ).catch(() => []);
     }
+    // What the game's AI is for, so the code fits what the developer asked an admin for.
+    if (game && job.features.includes("ai")) {
+      const [a] = await ctx.db.select<{ reason: string; instructions: string; status: string }>("game_ai", `game_id=eq.${job.game_id}&select=reason,instructions,status`).catch(() => []);
+      game.ai = a && a.status !== "denied" && a.status !== "stopped" ? { reason: a.reason, instructions: a.instructions, approved: a.status === "approved" } : null;
+    }
   }
   let bug: Bug | null = null;
   if (job.feedback_id) {

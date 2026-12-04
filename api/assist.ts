@@ -10,7 +10,7 @@
 // Each feature has its own Claude model (ai_features). Every call is counted against Toki's
 // monthly cap, developers' quotas and the calls per hour per feature (ai_reserve).
 import { createHash } from "node:crypto";
-import { AiError } from "../server/ai/provider.js";
+import { AiError, complete, estimateMessageTokens, type Thinking } from "../server/ai/provider.js";
 import { AI_FEATURES, budgetedCompletion, featureOn, type AiFeature } from "../server/ai/budget.js";
 import { budgetedBatch, collectBatch } from "../server/ai/batch.js";
 import {
@@ -31,6 +31,7 @@ import { mayUseRepo } from "../server/githubAccess.js";
 import { body, context, isModerator, isUuid, json, type Ctx } from "../server/http.js";
 import type { ChatMessage } from "../server/ai/provider.js";
 import { SCHEMAS } from "../server/assist/schemas.js";
+import { botInput, botPrompt } from "../server/assist/gameBot.js";
 import { basics, gameFolder, readScan, readTokiJson, scanPrompt, withToki, type ScanFile } from "../server/assist/scan.js";
 
 // Vercel gives this function 5 minutes (vercel.json). Players and developers wait for most
@@ -76,6 +77,8 @@ export async function POST(request: Request) {
         return await helpLearning(ctx, b);
       case "test":
         return await test(ctx, b);
+      case "game_ai":
+        return await gameAi(ctx, b);
       default:
         return json({ error: "bad_request" }, 400);
     }
@@ -889,5 +892,58 @@ async function test(ctx: Ctx, b: Record<string, unknown>) {
     const r = failed(e, true);
     const out = (await r.json()) as { error: string; message?: string };
     return json({ ok: false, ...out });
+  }
+}
+
+// ---------- the AI in developers' games ----------
+
+/** What a game's AI may answer with, after Toki's checks (src/lib/gameAi.ts explains each to the game). */
+const BOT_ERRORS: Record<string, [string, number]> = {
+  ai_disabled: ["off", 403],
+  bot_off: ["off", 403],
+  not_allowed: ["not_allowed", 403],
+  rate_limited: ["rate_limited", 429],
+  limit_reached: ["limit_reached", 429],
+  cap_reached: ["limit_reached", 429],
+};
+
+/**
+ * One message from a player to a game's AI (toki.ai), sent on by the game's page on Toki. The
+ * game must have AI approved by an admin; the cost is the game's developer's (game_ai_reserve).
+ * The conversation is only passed on, never stored.
+ */
+async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
+  if (!isUuid(b.game_id)) return json({ error: "bad_request" }, 400);
+  const input = botInput(b);
+  if (!input) return json({ error: "bad_request" }, 400);
+  if (!ctx.env.anthropicKey) return json({ error: "off" }, 403);
+  // The instructions are only known after the reservation: count them at their longest (4000).
+  const inputTokens = estimateMessageTokens(botPrompt({ title: "x".repeat(60), instructions: "x".repeat(4000) }, input)) + 10 * (input.turns.length + 3);
+  let r: { id: number; base_url: string; model: string; thinking: Thinking; instructions: string; title: string };
+  try {
+    r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });
+  } catch (e) {
+    const known = e instanceof DbError ? BOT_ERRORS[e.message] : undefined;
+    if (!known) return failed(e);
+    if (e instanceof DbError && e.message === "limit_reached") await ctx.db.rpc("game_ai_limit_note", { p_game: b.game_id }).catch(() => {});
+    return json({ error: known[0] }, known[1]);
+  }
+  const messages = botPrompt(r, input);
+  try {
+    const c = await complete(
+      { provider: "anthropic", baseUrl: r.base_url, model: r.model, apiKey: ctx.env.anthropicKey, thinking: r.thinking },
+      { messages, maxTokens: input.maxTokens, timeoutMs: 60_000, temperature: 0.7 },
+    );
+    await ctx.db.rpc("ai_settle", { p_id: r.id, p_input_tokens: c.inputTokens, p_output_tokens: c.outputTokens, p_ok: true }).catch(() => {});
+    return json({ text: c.text.trim(), truncated: !!c.truncated });
+  } catch (e) {
+    // As in budgetedCompletion: a request the service refused wasn't worked on; otherwise count it.
+    const refused = e instanceof AiError && (e.code === "not_configured" || e.status !== undefined);
+    const spent = e instanceof AiError ? Math.min(e.outputTokens ?? 0, input.maxTokens) : 0;
+    await ctx.db.rpc("ai_settle", { p_id: r.id, p_input_tokens: refused ? 0 : estimateMessageTokens(messages), p_output_tokens: spent, p_ok: false }).catch(() => {});
+    const why = e instanceof AiError ? (e.message === e.code ? e.code : `${e.code}: ${e.message}`) : "error";
+    await ctx.db.update("ai_usage", `id=eq.${r.id}`, { error: why.slice(0, 500) }).catch(() => {});
+    console.error("game AI error", errorDetail(e));
+    return json({ error: e instanceof AiError && (e.code === "busy" || e.code === "timeout") ? "busy" : "error" }, 502);
   }
 }

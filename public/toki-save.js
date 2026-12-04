@@ -1,4 +1,4 @@
-/* Toki save support v13. Put this in the game's HTML <head>, before the game's own scripts.
+/* Toki save support v14. Put this in the game's HTML <head>, before the game's own scripts.
    Inside Toki, it keeps a copy of everything the game stores in localStorage, so progress
    survives closing the app (iPhone deletes storage of games shown inside other sites) and
    follows logged-in players to other devices. Outside Toki it does nothing.
@@ -15,6 +15,15 @@
    toki.onName(fn): Toki calls fn with the name the player goes by (their Toki name, or one they
    chose in Toki), now if it knows it and again when it changes; use it in rooms instead of asking.
    toki.name has it too (null until Toki said).
+   AI: toki.ai(messages, { system, maxTokens }) asks the AI Toki lets the game use (once an admin
+   approved it for the game) and gives a Promise of its answer as text. messages is the player's
+   message as text, or the conversation as [{ role: "user" | "assistant", content }], ending with
+   the player's. system: what the AI should know for this message (where the player is, ...).
+   If it can't answer, the Promise fails with an Error whose code is "not_in_toki", "login" (the
+   player isn't logged in), "off", "rate_limited" (too many messages this hour), "limit_reached"
+   (the game's AI budget for the month is used up), "busy" or "error": show the game's own text then.
+   toki.onAi(fn): Toki calls fn with "ready", "login" or "off", now and when it changes;
+   toki.aiState has it too (null until Toki said).
    On phones inside Toki, swipes and quick taps in the game don't scroll or zoom the Toki page
    around it (only where the game itself has nothing to scroll). While the game fills the
    screen, Toki's page can't move anyway, so taps are left alone there.
@@ -68,6 +77,32 @@
     nameFns.push(fn);
     if (inToki) top.postMessage({ toki: 1, type: "names", data: true }, origin);
     if (window.toki.name) try { fn(window.toki.name); } catch (err) { /* the game's own error */ }
+  };
+  var aiFns = [], aiWait = {}, aiNext = 0;
+  window.toki.aiState = inToki ? null : "off";
+  window.toki.ai = function (messages, opts) {
+    return new Promise(function (resolve, reject) {
+      var fail = function (code) { var err = new Error("toki.ai: " + code); err.code = code; reject(err); };
+      if (!inToki) return fail("not_in_toki");
+      opts = opts || {};
+      var id = ++aiNext;
+      aiWait[id] = { resolve: resolve, fail: fail };
+      try {
+        top.postMessage({ toki: 1, type: "ai", id: id, data: {
+          messages: messages,
+          system: typeof opts.system === "string" ? opts.system : "",
+          maxTokens: typeof opts.maxTokens === "number" ? opts.maxTokens : 0
+        } }, origin);
+      } catch (err) { delete aiWait[id]; return fail("error"); }
+      // An older Toki doesn't answer.
+      setTimeout(function () { if (aiWait[id]) { delete aiWait[id]; fail("busy"); } }, 90000);
+    });
+  };
+  window.toki.onAi = function (fn) {
+    if (typeof fn !== "function") return;
+    aiFns.push(fn);
+    if (inToki) top.postMessage({ toki: 1, type: "ai-state" }, origin);
+    if (window.toki.aiState) try { fn(window.toki.aiState); } catch (err) { /* the game's own error */ }
   };
   if (!inToki) return;
   // Playtime only counts while someone plays: say that this game reports input, then that
@@ -137,6 +172,16 @@
       try { hostFn(); } catch (err) { /* the game's own error: the player can still open a room by hand */ }
     }
     if (m.type === "fill") filled = m.data === true;
+    if (m.type === "ai" && aiWait[m.id]) {
+      var w = aiWait[m.id];
+      delete aiWait[m.id];
+      if (typeof m.text === "string") w.resolve(m.text);
+      else w.fail(typeof m.error === "string" ? m.error : "error");
+    }
+    if (m.type === "ai-state" && /^(ready|login|off)$/.test(m.data) && m.data !== window.toki.aiState) {
+      window.toki.aiState = m.data;
+      for (var j = 0; j < aiFns.length; j++) try { aiFns[j](m.data); } catch (err) { /* the game's own error */ }
+    }
     if (m.type === "name" && typeof m.data === "string") {
       var n = m.data.replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 20);
       if (!n || n === window.toki.name) return;

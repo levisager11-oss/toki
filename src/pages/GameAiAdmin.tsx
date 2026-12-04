@@ -1,0 +1,272 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { useI18n, type Key } from "../lib/i18n";
+import { ago } from "../lib/feedback";
+import { usd, THINKING } from "../lib/ai";
+import { CLAUDE_PRICES } from "../lib/claudeModels";
+import {
+  addBotModel, adminGameAi, BOT_MAX, decideGameAi, removeBotModel, setGameAiDefault, setGameAiQuota,
+  type AdminBotGame, type AdminGameAi, type BotStatus,
+} from "../lib/gameAiAdmin";
+import { useTitle } from "../lib/useTitle";
+
+/**
+ * Admins: AI in developers' games (/admin/game-ai). Requests to approve or deny, games to stop,
+ * the models developers may pick, the monthly limit per developer, and this month's costs.
+ * Messages per player and hour are on /admin/limits ("ai_game").
+ */
+export function GameAiAdmin() {
+  const { t } = useI18n();
+  useTitle(t("bot.admin.title"));
+  const [data, setData] = useState<AdminGameAi | null>(null);
+  const [error, setError] = useState(false);
+  const load = () => adminGameAi().then((d) => { setData(d); setError(false); }).catch(() => setError(true));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  if (error && !data) return <section className="fb-board ai-admin"><h1 className="h">{t("bot.admin.title")}</h1><p className="error" role="alert">{t("error")}</p></section>;
+  if (!data) return <section className="fb-board ai-admin"><h1 className="h">{t("bot.admin.title")}</h1><p className="hint" aria-busy="true">{t("loading")}</p></section>;
+
+  const pending = data.games.filter((g) => g.status === "pending");
+  const others = data.games.filter((g) => g.status !== "pending");
+  const spent = data.games.reduce((n, g) => n + g.spent, 0);
+
+  return (
+    <section className="fb-board ai-admin">
+      <h1 className="h">{t("bot.admin.title")}</h1>
+      <p className="lead">{t("bot.admin.lead")}</p>
+      {!data.enabled && <p className="error" role="alert">{t("bot.admin.aiOff")} <Link to="/admin/ai">{t("nav.ai")}</Link></p>}
+
+      <section className="ai-card" aria-labelledby="bot-req-h">
+        <h2 id="bot-req-h">{t("bot.admin.requests")}</h2>
+        {pending.length === 0 ? <p className="hint">{t("bot.admin.noRequests")}</p> : (
+          <ul className="bot-games">{pending.map((g) => <BotGame key={g.game_id} game={g} onDone={load} />)}</ul>
+        )}
+      </section>
+
+      <section className="ai-card" aria-labelledby="bot-games-h">
+        <h2 id="bot-games-h">{t("bot.admin.games")}</h2>
+        <p className="sub">{t("bot.admin.monthSpent", { amount: usd(spent) })}</p>
+        {others.length === 0 ? <p className="hint">{t("bot.admin.noGames")}</p> : (
+          <ul className="bot-games">{others.map((g) => <BotGame key={g.game_id} game={g} onDone={load} />)}</ul>
+        )}
+      </section>
+
+      <Limits data={data} onDone={load} />
+      <Models data={data} onDone={load} />
+    </section>
+  );
+}
+
+/** One game: what the developer asked for, and the admin's answer. */
+function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }) {
+  const { t, lang } = useI18n();
+  const id = useId();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const decide = async (status: Exclude<BotStatus, "pending">) => {
+    setBusy(true);
+    setErr(false);
+    try {
+      await decideGameAi(g.game_id, status, note.trim());
+      setNote("");
+      onDone();
+    } catch {
+      setErr(true);
+    }
+    setBusy(false);
+  };
+  // Changed by the developer after the admin's decision (instructions or model).
+  const changed = g.status === "approved" && !!g.decided_at && new Date(g.updated_at).getTime() > new Date(g.decided_at).getTime() + 1000;
+  return (
+    <li className="bot-game">
+      <div className="bot-game-head">
+        <Link to={`/game/${g.slug}`}><b>{g.title}</b></Link>
+        <span className="sub">{g.username ? <Link to={`/u/${g.username}`}>@{g.username}</Link> : t("ai.deleted")}</span>
+        <span className={`bot-status bot-${g.status}`}>{t(`bot.status.${g.status}` as Key)}{g.status === "approved" && !g.enabled ? ` · ${t("bot.admin.devOff")}` : ""}</span>
+      </div>
+      <p className="sub">
+        {g.model ?? t("bot.admin.noModel")} · {t("bot.admin.asked", { when: ago(g.requested_at, lang) })}
+        {g.status !== "pending" && ` · ${t("bot.admin.month", { amount: usd(g.spent), n: g.calls })}`}
+      </p>
+      {changed && <p className="check" role="note">{t("bot.admin.changed", { when: ago(g.updated_at, lang) })}</p>}
+      <p><b>{t("bot.admin.why")}</b> {g.reason}</p>
+      <details>
+        <summary>{t("bot.admin.instructions")}</summary>
+        <pre className="helper-guide">{g.instructions || t("bot.admin.noInstructions")}</pre>
+      </details>
+      {g.admin_note && g.status !== "pending" && <p className="sub">{t("bot.admin.yourNote", { note: g.admin_note })}</p>}
+      <label htmlFor={`${id}-n`} className="sr-only">{t("bot.admin.note")}</label>
+      <input id={`${id}-n`} value={note} maxLength={BOT_MAX.note} onChange={(e) => setNote(e.target.value)} placeholder={t("bot.admin.note")} />
+      <div className="actions">
+        {g.status !== "approved" && <button type="button" className="btn primary" disabled={busy} onClick={() => decide("approved")}>{t("bot.admin.approve")}</button>}
+        {g.status === "pending" && <button type="button" className="btn" disabled={busy} onClick={() => decide("denied")}>{t("bot.admin.deny")}</button>}
+        {g.status === "approved" && <button type="button" className="btn danger" disabled={busy} onClick={() => decide("stopped")}>{t("bot.admin.stop")}</button>}
+      </div>
+      {err && <p className="error" role="alert">{t("error")}</p>}
+    </li>
+  );
+}
+
+/** The monthly limit per developer: the default, and the admin's own value for single developers. */
+function Limits({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
+  const { t } = useI18n();
+  const [def, setDef] = useState(String(data.default_quota));
+  const [state, setState] = useState<"" | "saved" | "error">("");
+  const saveDefault = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = Number(def);
+    if (!Number.isFinite(v) || v < 0 || v > 1000) return setState("error");
+    try {
+      await setGameAiDefault(v);
+      setState("saved");
+      onDone();
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <section className="ai-card" aria-labelledby="bot-limits-h">
+      <h2 id="bot-limits-h">{t("bot.admin.limits")}</h2>
+      <p className="hint">{t("bot.admin.limitsHelp")} <Link to="/admin/limits">{t("nav.limits")}</Link></p>
+      <form className="form" onSubmit={saveDefault}>
+        <label htmlFor="bot-default">{t("bot.admin.default")}</label>
+        <div className="bot-send">
+          <input id="bot-default" type="number" min="0" max="1000" step="0.01" inputMode="decimal" value={def} onChange={(e) => { setDef(e.target.value); setState(""); }} />
+          <button className="btn">{t("ai.save")}</button>
+        </div>
+        {state === "saved" && <p className="check good" role="status">{t("ai.saved")}</p>}
+        {state === "error" && <p className="error" role="alert">{t("ai.saveError")}</p>}
+      </form>
+      {data.devs.length > 0 && (
+        <div className="ai-table-wrap">
+          <table className="ai-table">
+            <thead><tr><th>{t("ai.col.who")}</th><th>{t("ai.col.spent")}</th><th>{t("bot.admin.col.limit")}</th></tr></thead>
+            <tbody>
+              {data.devs.map((d) => (
+                <tr key={d.user_id}>
+                  <td>@{d.username}</td>
+                  <td className="num">{usd(d.spent)}</td>
+                  <td>
+                    {d.role === "admin" ? <span className="sub">{t("ai.noQuota")}</span>
+                      : <DevLimit userId={d.user_id} quota={d.quota} placeholder={t("ai.quotaDefault", { amount: usd(data.default_quota) })} label={`${t("bot.admin.col.limit")}: @${d.username}`} />}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** A developer's own limit: empty means the default. Saved when leaving the field. */
+function DevLimit({ userId, quota, placeholder, label }: { userId: string; quota: number | null; placeholder: string; label: string }) {
+  const { t } = useI18n();
+  const [value, setValue] = useState(quota === null ? "" : String(quota));
+  const [state, setState] = useState<"" | "saved" | "error">("");
+  const stored = useRef(quota);
+  const commit = async () => {
+    const next = value.trim() === "" ? null : Math.min(1000, Math.max(0, Number(value)));
+    if (next === stored.current || (next !== null && Number.isNaN(next))) return;
+    try {
+      await setGameAiQuota(userId, next);
+      stored.current = next;
+      setState("saved");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <span className="quota-input">
+      <input type="number" min="0" max="1000" step="0.01" inputMode="decimal" value={value} placeholder={placeholder} aria-label={label}
+        onChange={(e) => { setValue(e.target.value); setState(""); }} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} />
+      {state === "saved" && <span className="ok" role="status"><span aria-hidden="true">✓</span><span className="sr-only">{t("ai.saved")}</span></span>}
+      {state === "error" && <span className="error" role="alert"><span aria-hidden="true">!</span><span className="sr-only">{t("error")}</span></span>}
+    </span>
+  );
+}
+
+/** The models developers may pick, with their prices. Taking one off stops the games that use it until they pick another. */
+function Models({ data, onDone }: { data: AdminGameAi; onDone: () => void }) {
+  const { t } = useI18n();
+  const known = Object.keys(CLAUDE_PRICES).filter((m) => !data.models.some((x) => x.model === m));
+  const [model, setModel] = useState("");
+  const [input, setInput] = useState("");
+  const [output, setOutput] = useState("");
+  const [thinking, setThinking] = useState("low");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const pick = (m: string) => {
+    setModel(m);
+    const p = CLAUDE_PRICES[m];
+    if (p) {
+      setInput(String(p.input));
+      setOutput(String(p.output));
+    }
+  };
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr(false);
+    try {
+      await addBotModel({ model: model.trim(), input_price: Number(input), output_price: Number(output), thinking });
+      setModel("");
+      setInput("");
+      setOutput("");
+      onDone();
+    } catch {
+      setErr(true);
+    }
+    setBusy(false);
+  };
+  const remove = async (m: string) => {
+    if (!confirm(t("bot.admin.removeConfirm", { model: m }))) return;
+    try {
+      await removeBotModel(m);
+      onDone();
+    } catch {
+      setErr(true);
+    }
+  };
+  return (
+    <section className="ai-card" aria-labelledby="bot-models-h">
+      <h2 id="bot-models-h">{t("bot.admin.models")}</h2>
+      <p className="hint">{t("bot.admin.modelsHelp")}</p>
+      {data.models.length === 0 ? <p className="error">{t("bot.admin.noModels")}</p> : (
+        <ul className="bot-models">
+          {data.models.map((m) => (
+            <li key={m.model}>
+              <span><b>{m.model}</b> <span className="sub">{t("bot.price", { input: usd(m.input_price), output: usd(m.output_price) })} · {t(`ai.free.thinking.${m.thinking}` as Key)}</span></span>
+              <button type="button" className="linkish" onClick={() => remove(m.model)}>{t("bot.admin.remove")}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="form" onSubmit={add}>
+        <label htmlFor="bot-model">{t("bot.admin.addModel")}</label>
+        <input id="bot-model" list="bot-known" value={model} maxLength={100} required onChange={(e) => pick(e.target.value)} placeholder="claude-haiku-5-5" />
+        <datalist id="bot-known">{known.map((m) => <option key={m} value={m} />)}</datalist>
+        <div className="pair">
+          <div>
+            <label htmlFor="bot-in">{t("bot.admin.inputPrice")}</label>
+            <input id="bot-in" type="number" min="0.0001" max="1000" step="0.0001" inputMode="decimal" required value={input} onChange={(e) => setInput(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="bot-out">{t("bot.admin.outputPrice")}</label>
+            <input id="bot-out" type="number" min="0.0001" max="1000" step="0.0001" inputMode="decimal" required value={output} onChange={(e) => setOutput(e.target.value)} />
+          </div>
+        </div>
+        <label htmlFor="bot-think">{t("bot.admin.thinking")}</label>
+        <select id="bot-think" value={thinking} onChange={(e) => setThinking(e.target.value)}>
+          {THINKING.map((v) => <option key={v} value={v}>{t(`ai.free.thinking.${v}` as Key)}</option>)}
+        </select>
+        {err && <p className="error" role="alert">{t("error")}</p>}
+        <div className="actions"><button className="btn" disabled={busy}>{t("bot.admin.add")}</button></div>
+      </form>
+    </section>
+  );
+}
