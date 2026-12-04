@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOT_LIMITS, BOT_RULES, botInput, botPrompt, botRules } from "../server/assist/gameBot";
-import { DEFAULT_GAME_RULES, SAFETY_RULE } from "../src/lib/aiRules";
+import { DEFAULT_GAME_RULES, SAFETY_RULE, gameRules } from "../src/lib/aiRules";
 import { aiLine, gameLine, task, type Job } from "../server/connect/agent";
 
 describe("what a game sends to its AI", () => {
@@ -59,14 +59,17 @@ describe("the prompt", () => {
     expect(BOT_RULES).toBe(DEFAULT_GAME_RULES);
     expect(BOT_RULES).toContain(SAFETY_RULE);
     expect(botPrompt({ title: "G", instructions: "", rules: null }, input)[0].content).toBe(BOT_RULES);
-    expect(botPrompt({ title: "G", instructions: "", rules: "Be a pirate." }, input)[0].content).toBe("Be a pirate.");
+    expect(botPrompt({ title: "G", instructions: "", rules: "Be a pirate." }, input)[0].content).toMatch(/Be a pirate\.$/);
     const both = botPrompt({ title: "G", instructions: "Bob", rules: "Be a pirate.", gameRules: "No war talk." }, input)[0].content;
     expect(both.indexOf("Be a pirate.")).toBeLessThan(both.indexOf("No war talk."));
     expect(botRules({ rules: null, gameRules: "No war talk." })).toContain(BOT_RULES);
-    // An admin may leave no rules at all: then the developer's instructions come first.
+    // The rule for players in danger is always there, even when an admin took it out.
+    expect(botPrompt({ title: "G", instructions: "", rules: "Be a pirate." }, input)[0].content).toContain(SAFETY_RULE);
     const none = botPrompt({ title: "G", instructions: "Bob", rules: "" }, input);
-    expect(none[0].content).toContain("Bob");
+    expect(none[0].content).toContain(SAFETY_RULE);
+    expect(none[1].content).toContain("Bob");
     expect(botRules({ rules: "", gameRules: "No war talk." })).toContain("No war talk.");
+    expect(gameRules(DEFAULT_GAME_RULES)).toBe(DEFAULT_GAME_RULES.trim());
   });
 
   it("works without instructions or a message from the game", () => {

@@ -1,6 +1,7 @@
 -- The rules games' AI follows, set by admins on /admin/game-ai:
 --  * ai_settings.game_rules: the rules for every game's AI. null: Toki's default (DEFAULT_GAME_RULES
---    in src/lib/aiRules.ts); an admin may rewrite them completely, or leave none ('').
+--    in src/lib/aiRules.ts); an admin may rewrite them completely, or leave none (''). The rule
+--    for players in danger is always added by the server (gameRules in src/lib/aiRules.ts).
 --  * game_ai.admin_rules: extra rules for one game, after the general ones.
 -- Both come before the developer's instructions and work from the next message on. Developers
 -- see them (read-only) in the game's settings, and are told when they change.

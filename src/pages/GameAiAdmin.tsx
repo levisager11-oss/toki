@@ -9,7 +9,7 @@ import {
   type AdminBotGame, type AdminGameAi, type BotStatus,
 } from "../lib/gameAiAdmin";
 import { useTitle } from "../lib/useTitle";
-import { DEFAULT_GAME_RULES } from "../lib/aiRules";
+import { DEFAULT_GAME_RULES, SAFETY_RULE } from "../lib/aiRules";
 
 /**
  * Admins: AI in developers' games (/admin/game-ai). Requests to approve or deny, games to stop,
@@ -150,11 +150,15 @@ function Rules({ rules, onDone }: { rules: string | null; onDone: () => void }) 
     <section className="ai-card" aria-labelledby="bot-rules-h">
       <h2 id="bot-rules-h">{t("bot.admin.rules")}</h2>
       <p className="hint">{t("bot.admin.rulesHelp")}</p>
+      <details>
+        <summary>{t("bot.admin.lockedRule")}</summary>
+        <pre className="helper-guide">{SAFETY_RULE}</pre>
+      </details>
       <p className="sub">{t(rules === null ? "bot.admin.rulesDefault" : "bot.admin.rulesOwn")}</p>
       <form className="form" onSubmit={(e) => { e.preventDefault(); void save(text); }}>
         <label htmlFor="bot-rules" className="sr-only">{t("bot.admin.rules")}</label>
         <textarea id="bot-rules" rows={14} maxLength={BOT_MAX.rules} value={text} onChange={(e) => { setText(e.target.value); setState(""); }} />
-        {text.trim() === "" && <p className="check" role="note">{t("bot.admin.rulesEmpty")}</p>}
+        {!text.includes(SAFETY_RULE) && <p className="check" role="note">{t("bot.admin.rulesLocked")}</p>}
         {state === "saved" && <p className="check good" role="status">{t("bot.admin.rulesSaved")}</p>}
         {state === "error" && <p className="error" role="alert">{t("ai.saveError")}</p>}
         <div className="actions">

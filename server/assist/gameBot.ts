@@ -2,7 +2,7 @@
 // prompt. Toki's own rules come first and the model is told they win over the developer's
 // instructions and whatever the game or the player sends. Nothing of the conversation is stored.
 import type { ChatMessage } from "../ai/provider.js";
-import { DEFAULT_GAME_RULES } from "../../src/lib/aiRules.js";
+import { DEFAULT_GAME_RULES, gameRules } from "../../src/lib/aiRules.js";
 
 /** Toki's default rules for every game's AI (an admin can change them). */
 export const BOT_RULES = DEFAULT_GAME_RULES;
@@ -73,7 +73,7 @@ export function botInput(b: Record<string, unknown>): BotInput | null {
 export interface BotGame {
   title: string;
   instructions: string;
-  /** the admin's rules for every game; null: Toki's default (BOT_RULES), "": none */
+  /** the admin's rules for every game; null: Toki's default (BOT_RULES), "": none but the locked rule for players in danger */
   rules?: string | null;
   /** the admin's extra rules for this game */
   gameRules?: string;
@@ -81,19 +81,18 @@ export interface BotGame {
 
 /** The rules a game's AI follows: the admin's (or Toki's default) for every game, then the extra ones for this game. */
 export function botRules(game: Pick<BotGame, "rules" | "gameRules">): string {
-  const all = (game.rules ?? BOT_RULES).trim();
+  const all = gameRules(game.rules);
   const extra = (game.gameRules ?? "").trim();
   if (!extra) return all;
   const head = "Extra rules from Toki for this game (they also come before the developer's instructions):";
-  return all ? `${all}\n\n${head}\n${extra}` : `${head}\n${extra}`;
+  return `${all}\n\n${head}\n${extra}`;
 }
 
 /** The prompt for one message: Toki's rules, the developer's saved instructions, the game's own for this message, then the conversation. */
 export function botPrompt(game: BotGame, input: BotInput): ChatMessage[] {
   const dev = game.instructions.trim();
-  const rules = botRules(game);
   return [
-    ...(rules ? [{ role: "system" as const, content: rules }] : []),
+    { role: "system", content: botRules(game) },
     {
       role: "system",
       // The same for every message of the game: kept in the cache, at a tenth of the price.
