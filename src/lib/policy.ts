@@ -2,7 +2,7 @@
 //  * which AI services get players' text right now (the AI page),
 //  * whether games are uploaded to Toki, which Cloudflare then stores and runs,
 //  * whether Toki asks for support on Ko-fi (the Ko-fi page set on /admin, src/lib/support.ts),
-//  * whether developers can buy AI credit through Lemon Squeezy (game_ai_pay_on()),
+//  * whether developers can buy AI credit through Stripe (game_ai_pay_on()),
 //  * every deletion time on /admin/limits ({keep.…} in the text, see limitValues.ts),
 //  * whether the bot check is set up (VITE_TURNSTILE_SITE_KEY) and how long old versions of
 //    uploaded games are kept (KEEP_PREVIOUS_DAYS),
@@ -17,7 +17,7 @@ export interface PolicyFacts {
   games_hosted: boolean;
   /** Whether a Ko-fi page is set, so Toki asks for support there. */
   support: boolean;
-  /** Whether developers can buy AI credit through Lemon Squeezy (set up, and AI in games open). */
+  /** Whether developers can buy AI credit through Stripe (set up with a live key, and AI in games open). */
   payments: boolean;
   /** When one of these, or a deletion time, last changed, if ever. */
   changed_at: string | null;

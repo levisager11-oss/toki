@@ -82,7 +82,7 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
     ai_line: services.map((s) => t("legal.privacy.ai.line", { service: s }) + "\n").join(""),
     // Ko-fi only while Toki asks for support there (a Ko-fi page is set and the terms apply).
     kofi_line: supporting ? t("legal.privacy.kofi.line") + "\n" : "",
-    // Selling AI credit (through Lemon Squeezy) means Toki earns money: the notice says so then.
+    // Selling AI credit (through Stripe) means Toki earns money: the notice says so then.
     money: paying
       ? `${t(supporting ? "legal.imprint.money.support" : "legal.imprint.money.ads")} ${t("legal.imprint.money.credit")}`
       : t(supporting ? "legal.imprint.money.support" : "legal.imprint.money.none"),
@@ -99,9 +99,9 @@ export function Legal({ page }: { page: (typeof PAGES)[number] }) {
     support: termsApply("support") ? t("legal.terms.support") : "",
     credit: termsApply("credit") ? t("legal.terms.credit", { email: CONTACT_EMAIL }) : "",
     credit_free: termsApply("credit") ? t("legal.terms.credit_free") : "",
-    // Lemon Squeezy only while developers can pay through it (set up and AI in games open).
+    // Stripe only while developers can pay through it (set up with a live key and AI in games open).
     credit_data: paying ? t("legal.privacy.credit.data") : "",
-    lemon_line: paying ? t("legal.privacy.lemon.line") : "",
+    stripe_line: paying ? t("legal.privacy.stripe.line") : "",
   };
   const fmt = (d: string) => new Intl.DateTimeFormat(lang === "de" ? "de-CH" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00"));
   // Asking for support moves the privacy policy's and the legal notice's date to when it started.

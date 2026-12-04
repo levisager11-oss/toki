@@ -8,8 +8,8 @@ import { useAuth } from "../lib/auth";
 
 /**
  * On "My games": the developer's AI credit. Their games' AI is free up to an amount each month;
- * beyond it, it costs what Toki pays plus Toki's share, from credit bought through Lemon Squeezy.
- * Shown once developers can pay (admins: once Lemon Squeezy is set up, to try it), or while there
+ * beyond it, it costs what Toki pays plus Toki's share, from credit bought through Stripe.
+ * Shown once developers can pay (admins: once Stripe is set up, to try it), or while there
  * is credit or a payment to show.
  */
 export function AiCredit() {
@@ -24,7 +24,7 @@ export function AiCredit() {
     let alive = true;
     const load = () => myCredit().then((d) => alive && setData(d)).catch(() => {});
     void load();
-    // Back from paying: Lemon Squeezy tells Toki within moments, so look again a few times.
+    // Back from paying: Stripe tells Toki within moments, so look again a few times.
     const timers = thanks ? [4000, 10_000, 25_000].map((ms) => setTimeout(load, ms)) : [];
     return () => {
       alive = false;
