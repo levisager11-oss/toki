@@ -5,8 +5,9 @@ import { useEffect, type RefObject } from "react";
 // shrunk to what it was with the keyboard open. This hook hides the bar while typing and,
 // once the keyboard is gone (and on every scroll), moves the bar back to the real bottom
 // edge if iOS drew it too high. While the page bounces past its top or bottom, the hook
-// leaves the bar alone: iOS keeps it in place, but what it reports then is off, and acting
-// on it moved the bar.
+// leaves the bar alone: iOS keeps it in place, but reports the visible area moved by the
+// pull (visualViewport.offsetTop -151 at the top, +210 at the bottom, measured on an
+// iPhone), and acting on that moved the bar off the screen.
 
 const isTyping = () => {
   const a = document.activeElement as HTMLElement | null;
@@ -20,13 +21,10 @@ const screenHeight = () => {
   return window.innerWidth > window.innerHeight ? Math.min(width, height) : Math.max(width, height);
 };
 
-/** debug: show a small readout of the numbers the fix works with (temporary, admins only). */
-export function useBottomBarFix(ref: RefObject<HTMLElement | null>, debug = false) {
+export function useBottomBarFix(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const readout = debug ? makeReadout() : null;
-    let step = "";
     const vv = window.visualViewport;
     const touch = window.matchMedia("(pointer: coarse)").matches;
     const standalone =
@@ -49,32 +47,23 @@ export function useBottomBarFix(ref: RefObject<HTMLElement | null>, debug = fals
 
     const update = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        fix();
-        if (readout) showReadout(readout, el, { step, applied, drawn, standalone });
-      });
+      raf = requestAnimationFrame(fix);
     };
     const fix = () => {
       const typing = touch && isTyping();
       el.classList.toggle("kb-open", typing);
       if (typing) {
-        step = "typing";
         applied = 0;
         draw(0);
         return;
       }
-      if (vv && vv.scale > 1.01) {
-        step = "zoomed";
-        return; // zoomed in: leave the bar alone
-      }
+      if (vv && vv.scale > 1.01) return; // zoomed in: leave the bar alone
       // Past the top (scrollY below 0) or the bottom: the page is bouncing. Keep the bar
       // exactly where it was until the bounce is over.
       if (bounceOf() !== 0) {
-        step = "bounce";
         draw(applied);
         return;
       }
-      step = "fix";
       const h = window.innerHeight;
       // Bottom of what is visible, in the same coordinates as the bar's position.
       let bottom = vv ? vv.offsetTop + vv.height : h;
@@ -115,8 +104,6 @@ export function useBottomBarFix(ref: RefObject<HTMLElement | null>, debug = fals
     };
 
     const onFocusIn = () => update();
-    // The readout also follows a finger that pulls the page.
-    if (readout) document.addEventListener("touchmove", update, { passive: true });
     const onVisible = () => document.visibilityState === "visible" && nudge();
     vv?.addEventListener("resize", update);
     vv?.addEventListener("scroll", update);
@@ -143,12 +130,8 @@ export function useBottomBarFix(ref: RefObject<HTMLElement | null>, debug = fals
       document.removeEventListener("visibilitychange", onVisible);
       el.style.transform = "";
       el.classList.remove("kb-open");
-      if (readout) {
-        document.removeEventListener("touchmove", update);
-        readout.remove();
-      }
     };
-  }, [ref, debug]);
+  }, [ref]);
 }
 
 /** How far the page is pulled past its top (below 0) or its bottom (above 0); 0 when not. */
@@ -158,26 +141,3 @@ function bounceOf() {
   return y < 0 ? y : y > maxY ? y - maxY : 0;
 }
 
-function makeReadout() {
-  const box = document.createElement("pre");
-  box.setAttribute("aria-hidden", "true");
-  box.style.cssText =
-    "position:fixed;z-index:1000;right:4px;top:calc(env(safe-area-inset-top, 0px) + 4px);margin:0;padding:4px 6px;" +
-    "font:10px/1.3 ui-monospace,monospace;background:rgba(0,0,0,.75);color:#7f7;pointer-events:none;white-space:pre";
-  document.body.appendChild(box);
-  return box;
-}
-
-function showReadout(box: HTMLElement, bar: HTMLElement, s: { step: string; applied: number; drawn: number; standalone: boolean }) {
-  const vv = window.visualViewport;
-  const r = bar.getBoundingClientRect();
-  const n = (v: number | undefined) => (v === undefined ? "-" : String(Math.round(v * 10) / 10));
-  const maxY = document.documentElement.scrollHeight - window.innerHeight;
-  box.textContent = [
-    `step ${s.step}  app ${s.standalone ? "yes" : "no"}`,
-    `scrollY ${n(window.scrollY)} / ${n(maxY)}  bounce ${n(bounceOf())}`,
-    `inner ${n(window.innerHeight)}  screen ${n(screenHeight())}`,
-    `vv h ${n(vv?.height)} top ${n(vv?.offsetTop)} page ${n(vv?.pageTop)} x${n(vv?.scale)}`,
-    `bar ${n(r.top)}-${n(r.bottom)}  moved ${s.drawn} (fix ${s.applied})`,
-  ].join("\n");
-}
