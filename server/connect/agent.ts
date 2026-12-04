@@ -15,7 +15,7 @@ import { integrationGuide } from "../../src/lib/integration.js";
 import { AiError, type ChatMessage, type Thinking } from "../ai/provider.js";
 import { DbError } from "../db.js";
 import { GitHubError, type TreeEntry } from "../github.js";
-import { applyEdits, MAX_FILE, parseAiJson, pickFiles, readable } from "./files.js";
+import { applyEdits, MAX_FILE, MAX_READ, parseAiJson, pickFiles, readable, readSize, tooBig } from "./files.js";
 import { readAchievements, type Achievement } from "../../src/lib/achievementRules.js";
 import { readBoards, type Board, type BoardInput } from "../../src/lib/boardRules.js";
 
@@ -53,6 +53,8 @@ export interface JobState {
   lang?: "en" | "de";
   branch?: string;
   paths?: string[];
+  /** code files too big to read (only their names are shown) */
+  big?: string[];
   files?: Record<string, string>;
   aiCalls?: number;
   readRounds?: number;
@@ -217,6 +219,7 @@ export async function step(job: Job, deps: Deps): Promise<StepResult> {
       state.branch ??= await repo.defaultBranch();
       const tree = await repo.tree(state.branch);
       state.paths = tree.filter(readable).map((e) => e.path).slice(0, 1500);
+      state.big = tooBig(tree);
       state.files = {};
       for (const p of pickFiles(tree)) state.files[p] = (await repo.read(p, state.branch)).slice(0, MAX_FILE);
       messages.push({ from: "toki", kind: "progress", step: "read", count: Object.keys(state.files).length, at });
@@ -258,8 +261,9 @@ export async function step(job: Job, deps: Deps): Promise<StepResult> {
         if (!want.length) return retry("Those files don't exist in the file list or were already read. Use paths from the list, or decide now.");
         if ((state.readRounds ?? 0) >= 2) return retry("You have read enough files. Decide now: ask the developer, or make the change.");
         state.readRounds = (state.readRounds ?? 0) + 1;
-        for (const p of want) files[p] = (await repo.read(p, state.branch!)).slice(0, MAX_FILE);
-        messages.push({ from: "toki", kind: "progress", step: "more", count: want.length, at });
+        const { count, left } = await readMore(repo, state, files, want);
+        if (count) messages.push({ from: "toki", kind: "progress", step: "more", count, at });
+        if (left.length) state.feedback = `Not read, because together with the files you have the code would be too long: ${left.join(", ")}. Work with the files you have.`;
         return working();
       }
       case "ask": {
@@ -311,6 +315,27 @@ export async function step(job: Job, deps: Deps): Promise<StepResult> {
 }
 
 /**
+ * Reads the files the AI asked for, as long as all files read stay within MAX_READ characters, so
+ * a run's request never gets too long for the AI. Returns how many were read and the ones left out.
+ */
+async function readMore(repo: RepoAccess, state: JobState, files: Record<string, string>, want: string[]): Promise<{ count: number; left: string[] }> {
+  let total = readSize(files);
+  let count = 0;
+  const left: string[] = [];
+  for (const p of want) {
+    const content = (await repo.read(p, state.branch!)).slice(0, MAX_FILE);
+    if (total + content.length > MAX_READ) {
+      left.push(p);
+      continue;
+    }
+    files[p] = content;
+    total += content.length;
+    count++;
+  }
+  return { count, left };
+}
+
+/**
  * One step of the free AI: read more files or ask the developer, until it says it's ready. Anything
  * else (an error, an answer that can't be used, a limit) hands the run to the strong AI.
  */
@@ -334,8 +359,9 @@ async function explore(job: Job, state: JobState, messages: Message[], script: s
       .slice(0, 8);
     if (!want.length || (state.exploreReads ?? 0) >= 2) return decide();
     state.exploreReads = (state.exploreReads ?? 0) + 1;
-    for (const p of want) files[p] = (await repo.read(p, state.branch!)).slice(0, MAX_FILE);
-    messages.push({ from: "toki", kind: "progress", step: "more", count: want.length, at });
+    const { count } = await readMore(repo, state, files, want);
+    if (!count) return decide();
+    messages.push({ from: "toki", kind: "progress", step: "more", count, at });
     return working();
   }
   if (a.action === "ask") {
@@ -481,6 +507,7 @@ ${shapes}`;
   }
   if (job.notes) parts.push(`The developer's notes:\n${job.notes}`);
   parts.push(`Files in the repository (code and config only):\n${(state.paths ?? []).join("\n")}`);
+  if (state.big?.length) parts.push(`Too big to read (over ${MAX_FILE.toLocaleString("en")} characters), so don't ask for them: change the code around them instead:\n${state.big.join("\n")}`);
   parts.push(
     `Files you have read:\n${Object.entries(state.files ?? {})
       .map(([p, c]) => `<file path="${p}">\n${c}\n</file>`)
