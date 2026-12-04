@@ -1475,8 +1475,6 @@ main.content:focus { outline: none; }
 
 /* shop, collection */
 .shop { display: flex; flex-direction: column; gap: 18px; }
-.shop-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 32px; flex-wrap: wrap; }
-.shop-head .lead { margin-bottom: 0; }
 .shop-me { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--fg); box-shadow: 4px 4px 0 var(--fg); min-width: 260px; }
 .shop-me:has(> .btn:only-child) { background: none; border: 0; box-shadow: none; padding: 0; min-width: 0; }
 .shop-level { display: flex; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap; }

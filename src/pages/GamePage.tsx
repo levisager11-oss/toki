@@ -379,7 +379,7 @@ export function GamePage() {
         )}
       </section>
 
-      <SectionNav />
+      <SectionNav key={game.id} />
 
       {game.screenshots.length > 0 && (
         <section id="shots">
