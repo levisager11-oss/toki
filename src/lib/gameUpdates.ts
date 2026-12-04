@@ -24,7 +24,7 @@ export interface GameUpdate {
    */
   since: string;
   /** The games it is for. */
-  applies: (game: Pick<Game, "multiplayer">) => boolean;
+  applies: (game: Pick<Game, "multiplayer" | "ai">) => boolean;
   /**
    * For the AI (Toki Connect's notes, and after the copied instructions): exactly what to add
    * for this update, as the end of "This time, add only …". Keep it short: the notes of a run
@@ -35,6 +35,14 @@ export interface GameUpdate {
 
 /** Newest first. */
 export const GAME_UPDATES: GameUpdate[] = [
+  {
+    topic: "ai",
+    feature: "ai",
+    since: "2026-12-04T10:00:00Z",
+    // Only games an admin approved AI for: the others have to ask for it first.
+    applies: (g) => g.ai === true,
+    add: 'step 8: `toki.ai` for what the developer asked AI for on Toki, with `toki.onAi`, and the game\'s own text when it fails.',
+  },
   {
     topic: "events",
     feature: "events",
@@ -49,7 +57,7 @@ export const GAME_UPDATES: GameUpdate[] = [
     since: "2026-11-11T17:00:00Z",
     // Any game with a score can have more lists (one per level, mode or difficulty).
     applies: () => true,
-    add: '"More lists" from step 4: send scores to the game\'s other lists with `toki.score(points, "id")` where the code knows which list a score belongs to, and keep sending the main score with `toki.score(points)`. If the game has no other lists on Toki yet, propose some as that part says.',
+    add: '"More lists" from step 4: `toki.score(points, "id")` where the code knows which list a score is for, and still `toki.score(points)` for the main one. Without other lists on Toki yet, propose some as it says.',
   },
   {
     topic: "achievements",
@@ -57,7 +65,7 @@ export const GAME_UPDATES: GameUpdate[] = [
     since: "2026-11-11T15:53:00Z",
     // Every game can have achievements.
     applies: () => true,
-    add: 'step 6 ("Achievements"): call `toki.achievement` with the ids of the game\'s achievements on Toki where the player earns them. If the game has none on Toki yet, propose some as step 6 says.',
+    add: 'step 6: `toki.achievement("id")` where the player earns the game\'s achievements on Toki; without any there yet, propose some as step 6 says.',
   },
   {
     topic: "name",

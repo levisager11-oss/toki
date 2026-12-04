@@ -18,6 +18,7 @@ import { DevUpdates } from "../components/DevUpdates";
 import { formatDuration } from "../lib/analytics";
 import { HiddenGame } from "../components/HiddenGame";
 import { useStanding } from "../lib/moderation";
+import { approvedBotGames } from "../lib/gameAiAdmin";
 
 export function MyGames() {
   const { t, lang } = useI18n();
@@ -28,6 +29,11 @@ export function MyGames() {
   const [daily, setDaily] = useState<Record<string, { plays: number[]; seconds: number[] }>>({});
   useTitle(profile?.role === "admin" ? t("my.allTitle") : t("my.title"));
   const standing = useStanding();
+  // Games with AI approved: the updates card offers toki.ai for those.
+  const [withAi, setWithAi] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (profile) approvedBotGames().then(setWithAi).catch(() => {});
+  }, [profile]);
 
   useEffect(() => {
     if (profile) myGameStats().then(setDaily).catch(() => {});
@@ -117,7 +123,7 @@ export function MyGames() {
         </ul>
       )}
       {/* Only the developer's own games, also for admins: the others are their developers' to update. */}
-      <DevUpdates games={list.filter((g) => g.created_by === profile.id)} />
+      <DevUpdates games={list.filter((g) => g.created_by === profile.id).map((g) => (withAi.has(g.id) ? { ...g, ai: true } : g))} />
       <DevBadges userId={profile.id} own />
       <TokiBadge games={list.filter((g) => g.created_by === profile.id)} />
       {list.length > 0 && <MultiplayerSetup id="toki-features" open={location.hash === "#toki-features"} />}

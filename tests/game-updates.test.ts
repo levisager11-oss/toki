@@ -47,7 +47,7 @@ describe("updates for developers' games", () => {
 
 describe("all the updates a game is missing, at once", () => {
   it("go into one run, each feature once", () => {
-    expect(updateFeatures(GAME_UPDATES).sort()).toEqual(["achievements", "boards", "events", "multiplayer"]);
+    expect(updateFeatures(GAME_UPDATES).sort()).toEqual(["achievements", "ai", "boards", "events", "multiplayer"]);
     expect(updateFeatures([host, gameUpdate("name")!])).toEqual(["multiplayer"]);
   });
 
@@ -82,7 +82,7 @@ describe("all the updates a game is missing, at once", () => {
   });
 
   it("all count as added by that one run", () => {
-    const run = [job({ features: ["multiplayer", "achievements", "boards", "events"], created_at: "2026-12-01T10:00:00Z", pr_url: "https://github.com/dev/game/pull/9", pr_state: "merged" })];
+    const run = [job({ features: ["multiplayer", "achievements", "boards", "events", "ai"], created_at: "2026-12-05T10:00:00Z", pr_url: "https://github.com/dev/game/pull/9", pr_state: "merged" })];
     for (const u of GAME_UPDATES) expect(isDone(updateState(u, { id: "g1" }, run))).toBe(true);
   });
 });
@@ -173,5 +173,24 @@ describe("the achievements update", () => {
     expect(text).toContain('window.toki?.achievement("id")');
     expect(text).toContain('"achievements": [');
     expect(ach.add).toContain("step 6");
+  });
+});
+
+describe("the AI update", () => {
+  const ai = gameUpdate("ai")!;
+  it("is only for games an admin approved AI for, and Toki Connect adds it", () => {
+    expect(ai.feature).toBe("ai");
+    expect(ai.applies({ ai: true })).toBe(true);
+    expect(ai.applies({ ai: false, multiplayer: true })).toBe(false);
+    expect(ai.applies({})).toBe(false);
+    expect(uploadFeatures(["ai"])).toEqual(["ai"]);
+  });
+
+  it("comes with instructions that explain toki.ai and what to do when it fails", () => {
+    const text = updateInstructions(ai, "/* script */");
+    expect(text).toContain("window.toki.ai(messages");
+    expect(text).toContain("window.toki?.onAi(fn)");
+    expect(text).toContain('"limit_reached"');
+    expect(ai.add).toContain("toki.ai");
   });
 });

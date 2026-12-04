@@ -45,6 +45,8 @@ export interface Game {
   needs_isolation?: boolean;
   /** The game has multiplayer rooms that friends can be invited into. */
   multiplayer?: boolean;
+  /** An admin approved AI for the game (toki.ai). Only filled in on "My games". */
+  ai?: boolean;
   /** How many can play together, if the developer said. */
   max_players?: number | null;
   /** The name of the room code in the game's own invite links: <game>?room=ABCD. */

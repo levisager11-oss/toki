@@ -186,7 +186,7 @@ export function Connect() {
 }
 
 export const featureKey = (f: Feature) =>
-  f === "fix" ? "connect.fix" : f === "saves" ? "connect.saves" : f === "multiplayer" ? "connect.multiplayer" : f === "achievements" ? "ach.connect" : f === "boards" ? "boards.connect" : f === "events" ? "ev.connect" : "connect.scores";
+  f === "fix" ? "connect.fix" : f === "saves" ? "connect.saves" : f === "multiplayer" ? "connect.multiplayer" : f === "achievements" ? "ach.connect" : f === "boards" ? "boards.connect" : f === "events" ? "ev.connect" : f === "ai" ? "bot.connect" : "connect.scores";
 
 /** pr: whether the run opened a pull request (a finished run without one found nothing to do). */
 export function JobBadge({ status, pr }: { status: ConnectJob["status"]; pr: boolean }) {
@@ -225,7 +225,7 @@ function NewRun({ repos, games, initialGame, fix, lang, onStarted }: {
   const [features, setFeatures] = useState<Feature[]>(() => {
     if (updates.length) return updateFeatures(updates);
     const add = new URLSearchParams(location.search).get("add");
-    return add === "multiplayer" || add === "scores" || add === "saves" || add === "achievements" || add === "boards" || add === "events" ? [add] : ["saves", "scores"];
+    return add === "multiplayer" || add === "scores" || add === "saves" || add === "achievements" || add === "boards" || add === "events" || add === "ai" ? [add] : ["saves", "scores"];
   });
   const [notes, setNotes] = useState(() => (updates.length ? updateNotes(updates) : ""));
   const [busy, setBusy] = useState(false);
@@ -294,6 +294,10 @@ function NewRun({ repos, games, initialGame, fix, lang, onStarted }: {
           <label className="fb-check">
             <input type="checkbox" checked={features.includes("events")} onChange={() => toggle("events")} />
             <span><b>{t("ev.connect")}</b> <span className="sub">{t("ev.connectHelp")}</span></span>
+          </label>
+          <label className="fb-check">
+            <input type="checkbox" checked={features.includes("ai")} onChange={() => toggle("ai")} />
+            <span><b>{t("bot.connect")}</b> <span className="sub">{t("bot.connectHelp")}</span></span>
           </label>
         </>
       )}
