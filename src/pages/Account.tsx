@@ -12,7 +12,7 @@ import { EditProfile } from "../components/EditProfile";
 import { useTitle } from "../lib/useTitle";
 import { PasswordForm } from "../components/PasswordForm";
 import { AccountData } from "../components/AccountData";
-import { ShareActivity } from "../components/ShareActivity";
+import { ShareActivity, SuggestMe } from "../components/ShareActivity";
 import { useCatalog, useLook, useMyProgress } from "../lib/cosmetics";
 import { levelProgress } from "../lib/progress";
 import { LevelBadge, Name, ThemeBand, Tokens } from "../components/Looks";
@@ -95,6 +95,7 @@ export function Account() {
             </SettingGroup>
             <SettingGroup title={t("account.privacy")}>
               <ShareActivity userId={profile.id} />
+              <SuggestMe userId={profile.id} />
             </SettingGroup>
             <SettingGroup title={t("account.looks")}>
               <LinkRow to={`/u/${profile.username}#collection`} title={t("account.wear")} help={t("account.wearHelp")} />
