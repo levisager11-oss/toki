@@ -1867,7 +1867,8 @@ main.content:focus { outline: none; }
 .page-head .h { font-size: 28px; }
 
 /* A page built from these parts: even spacing between them. */
-.panel:has(> .page-hero, > .page-head) { gap: 16px; }
+section:has(> .page-hero, > .page-head) { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+section:has(> .page-hero, > .page-head) > :is(.lead, .note, .hint, .msg, .check, .error) { margin: 0; }
 .panel > .tabs, .game-stats > .tabs { margin: 8px 0 0; }
 .tabs .count-pill { margin-left: 8px; }
 .tab-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -1876,6 +1877,11 @@ main.content:focus { outline: none; }
 .seg { background: var(--surface); }
 .seg label { transition: background .1s; }
 .seg label:not(.on):hover { color: var(--fg); background: var(--bg); }
+.seg label { white-space: nowrap; }
+/* Many choices (categories): one row that scrolls sideways instead of wrapping. */
+.seg.scroll { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg.scroll::-webkit-scrollbar { display: none; }
+.seg.scroll label { flex: none; }
 
 /* Lists of people and scores: rows in one box, like the account's settings. */
 .board { border: 1px solid var(--line); background: var(--surface); margin: 0; }
@@ -1942,3 +1948,29 @@ main.content:focus { outline: none; }
 .me-card .me-out { width: 30px; }
 .me-card .me-link { padding-right: 4px; }
 .section-nav ~ .about { border-top: 0; padding-top: 0; }
+
+/* Page parts that moved into a page header's card */
+.hero-acts .shop-me { padding: 0; border: 0; background: none; box-shadow: none; min-width: 240px; }
+/* An on/off filter next to a bar (Multiplayer on the home page): one part of a bar on its own. */
+.seg-toggle { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 14px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+.seg-toggle:hover { color: var(--fg); }
+.seg-toggle[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--surface); }
+.cat-filters { margin-bottom: 16px; flex-wrap: nowrap; }
+.cat-filters > .seg { min-width: 0; }
+@media (max-width: 560px) {
+  .cat-filters { flex-direction: row; align-items: stretch; }
+  .cat-filters .seg-toggle { padding: 10px 12px; }
+  .seg.scroll { align-self: auto; }
+  .seg.scroll label { padding: 10px 12px; }
+}
+
+/* ---------- lists of rows: one box, like the account's settings ---------- */
+:is(.people, .notif-list, .feed-list, .report-list, .table, .fb-list, .trade-list) { border: 1px solid var(--line); background: var(--surface); }
+:is(.people, .feed-list, .report-list, .table, .fb-list, .trade-list) > li { padding-left: 14px; padding-right: 14px; }
+:is(.people, .notif-list, .feed-list, .report-list, .table, .fb-list, .trade-list) > li:last-child { border-bottom: 0; }
+.notif-list a { padding-inline: 14px; }
+/* Headings over groups of rows: the account page's small pixel labels. */
+.friends > h2 { margin: 12px 0 -8px; font-family: var(--f-px); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.friends > h2 .sub { font-family: var(--f-ui); text-transform: none; letter-spacing: 0; }
+.friends > h2 .count-pill { font-family: var(--f-ui); letter-spacing: 0; }
+.report-list blockquote { background: var(--bg); }
