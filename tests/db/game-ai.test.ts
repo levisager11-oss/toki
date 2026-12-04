@@ -83,6 +83,17 @@ describe("using it", () => {
     expect((m.models as { model: string }[]).map((x) => x.model)).toEqual(["test-model", "big-model"]);
   });
 
+  it("picks the newer model when two cost the same", async () => {
+    const game = await t.game(dev);
+    await t.admin("delete from game_ai_models");
+    await t.admin("insert into game_ai_models (model, input_price, output_price) values ('claude-haiku-4-5', 1, 2), ('claude-haiku-5-5', 1, 2), ('claude-sonnet-5-5', 5, 9)");
+    expect((await reserve(player, game, 10, 10, "main", null)).model).toBe("claude-haiku-5-5");
+    expect((await reserve(player, game, 10, 10, "main", "claude-haiku-4-5")).model).toBe("claude-haiku-4-5");
+    const m = await mine(dev, game);
+    expect(m.default_model).toBe("claude-haiku-5-5");
+    expect((m.models as { model: string }[]).map((x) => x.model)).toEqual(["claude-haiku-5-5", "claude-haiku-4-5", "claude-sonnet-5-5"]);
+  });
+
   it("shows the cost per name and model the game used", async () => {
     const game = await t.game(dev);
     await reserve(player, game, 10, 10, "caller");
