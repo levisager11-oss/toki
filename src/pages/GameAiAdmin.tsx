@@ -39,6 +39,7 @@ export function GameAiAdmin() {
     <section className="fb-board ai-admin">
       <PageHead glyph="bubble" title={t("bot.admin.title")} lead={t("bot.admin.lead")} />
       {!data.enabled && <p className="error" role="alert">{t("bot.admin.aiOff")} <Link to="/admin/ai">{t("nav.ai")}</Link></p>}
+      {!data.open && <p className="check" role="note">{t("bot.admin.locked")}</p>}
 
       <section className="ai-card" aria-labelledby="bot-req-h">
         <h2 id="bot-req-h">{t("bot.admin.requests")}</h2>

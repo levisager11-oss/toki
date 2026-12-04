@@ -29,6 +29,8 @@ export interface BotModel {
 export interface MyGameAi {
   /** whether games can have AI at all (Toki's AI on, and at least one model to pick) */
   on: boolean;
+  /** whether this account's games can have AI now (false: locked until paying for it is set up; admins can always) */
+  open: boolean;
   bot: GameBot | null;
   /** the admin's rules for every game's AI; null: Toki's default (DEFAULT_GAME_RULES) */
   rules: string | null;
@@ -51,7 +53,7 @@ export async function myGameAi(gameId: string): Promise<MyGameAi> {
   const { data, error } = await supabase.rpc("my_game_ai", { p_game: gameId });
   if (error) throw error;
   const d = data as MyGameAi;
-  return { ...d, models: models(d.models), limit: d.limit === null ? null : num(d.limit), spent: num(d.spent), game_spent: num(d.game_spent), game_calls: num(d.game_calls) };
+  return { ...d, open: d.open !== false, models: models(d.models), limit: d.limit === null ? null : num(d.limit), spent: num(d.spent), game_spent: num(d.game_spent), game_calls: num(d.game_calls) };
 }
 
 export async function requestGameAi(gameId: string, reason: string, model: string, instructions: string): Promise<void> {
@@ -65,9 +67,9 @@ export async function saveGameAi(gameId: string, model: string, instructions: st
 }
 
 /** The database's reason a request or save was refused, for the texts (bot.err.<code>). */
-export function botError(e: unknown): "reason_missing" | "bad_model" | "too_soon" | "already_approved" | "error" {
+export function botError(e: unknown): "reason_missing" | "bad_model" | "too_soon" | "already_approved" | "locked" | "error" {
   const m = (e as { message?: string } | null)?.message ?? "";
-  const known = ["reason_missing", "bad_model", "too_soon", "already_approved"] as const;
+  const known = ["reason_missing", "bad_model", "too_soon", "already_approved", "locked"] as const;
   return known.find((k) => m.includes(k)) ?? "error";
 }
 
@@ -97,6 +99,8 @@ export interface AdminBotModel extends BotModel {
 
 export interface AdminGameAi {
   enabled: boolean;
+  /** false: locked for developers until paying for it is set up (admins' games work) */
+  open: boolean;
   default_quota: number;
   /** the rules for every game's AI; null: Toki's default (DEFAULT_GAME_RULES) */
   rules: string | null;
