@@ -5,7 +5,7 @@ import { ago } from "../lib/feedback";
 import { usd, THINKING } from "../lib/ai";
 import { CLAUDE_PRICES } from "../lib/claudeModels";
 import {
-  addBotModel, adminGameAi, BOT_MAX, decideGameAi, removeBotModel, setGameAiDefault, setGameAiQuota,
+  addBotModel, adminGameAi, BOT_MAX, changesWait, decideGameAi, removeBotModel, setGameAiDefault, setGameAiQuota,
   type AdminBotGame, type AdminGameAi, type BotStatus,
 } from "../lib/gameAiAdmin";
 import { useTitle } from "../lib/useTitle";
@@ -65,21 +65,24 @@ function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }
   const id = useId();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<"" | "error" | "changed">("");
   const decide = async (status: Exclude<BotStatus, "pending">) => {
     setBusy(true);
-    setErr(false);
+    setErr("");
     try {
-      await decideGameAi(g.game_id, status, note.trim());
+      await decideGameAi(g.game_id, status, note.trim(), g.updated_at);
       setNote("");
       onDone();
-    } catch {
-      setErr(true);
+    } catch (e) {
+      // The developer changed it while the admin was reading: show the new version first.
+      const changedMeanwhile = ((e as { message?: string } | null)?.message ?? "").includes("changed");
+      setErr(changedMeanwhile ? "changed" : "error");
+      if (changedMeanwhile) onDone();
     }
     setBusy(false);
   };
-  // Changed by the developer after the admin's decision (instructions or model).
-  const changed = g.status === "approved" && !!g.decided_at && new Date(g.updated_at).getTime() > new Date(g.decided_at).getTime() + 1000;
+  // The developer changed the instructions after approval: the game keeps the approved ones until an admin approves these.
+  const changed = changesWait(g);
   return (
     <li className="bot-game">
       <div className="bot-game-head">
@@ -93,19 +96,27 @@ function BotGame({ game: g, onDone }: { game: AdminBotGame; onDone: () => void }
       </p>
       {changed && <p className="check" role="note">{t("bot.admin.changed", { when: ago(g.updated_at, lang) })}</p>}
       <p><b>{t("bot.admin.why")}</b> {g.reason}</p>
-      <details>
-        <summary>{t("bot.admin.instructions")}</summary>
+      <details open={changed}>
+        <summary>{t(changed ? "bot.admin.newInstructions" : "bot.admin.instructions")}</summary>
         <pre className="helper-guide">{g.instructions || t("bot.admin.noInstructions")}</pre>
       </details>
+      {changed && (
+        <details>
+          <summary>{t("bot.admin.liveInstructions")}</summary>
+          <pre className="helper-guide">{g.live_instructions || t("bot.admin.noInstructions")}</pre>
+        </details>
+      )}
       {g.admin_note && g.status !== "pending" && <p className="sub">{t("bot.admin.yourNote", { note: g.admin_note })}</p>}
       <label htmlFor={`${id}-n`} className="sr-only">{t("bot.admin.note")}</label>
       <input id={`${id}-n`} value={note} maxLength={BOT_MAX.note} onChange={(e) => setNote(e.target.value)} placeholder={t("bot.admin.note")} />
       <div className="actions">
-        {g.status !== "approved" && <button type="button" className="btn primary" disabled={busy} onClick={() => decide("approved")}>{t("bot.admin.approve")}</button>}
+        {(g.status !== "approved" || changed) && (
+          <button type="button" className="btn primary" disabled={busy} onClick={() => decide("approved")}>{t(changed ? "bot.admin.approveChanges" : "bot.admin.approve")}</button>
+        )}
         {g.status === "pending" && <button type="button" className="btn" disabled={busy} onClick={() => decide("denied")}>{t("bot.admin.deny")}</button>}
         {g.status === "approved" && <button type="button" className="btn danger" disabled={busy} onClick={() => decide("stopped")}>{t("bot.admin.stop")}</button>}
       </div>
-      {err && <p className="error" role="alert">{t("error")}</p>}
+      {err && <p className="error" role="alert">{t(err === "changed" ? "bot.admin.changedMeanwhile" : "error")}</p>}
     </li>
   );
 }

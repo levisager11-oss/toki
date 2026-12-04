@@ -379,6 +379,7 @@ export const playerEn = {
   "notif.ideaReply": "{who} wrote about the game idea “{title}”",
   "notif.appQuestion": "An admin asked a question about your developer application",
   "notif.botRequest": "{who} asks for AI in “{title}”",
+  "notif.botChanged": "{who} changed the AI's instructions in “{title}”: they wait for an admin",
   "notif.bot.approved": "AI in “{title}” is approved: your game can use toki.ai now",
   "notif.bot.denied": "AI in “{title}” wasn't approved",
   "notif.bot.stopped": "An admin stopped the AI in “{title}”",

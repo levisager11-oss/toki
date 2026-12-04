@@ -16,6 +16,8 @@ export const BOT_LIMITS = {
   system: 2000,
   /** most tokens of an answer, thinking included */
   maxTokens: 4096,
+  /** characters of the game's title in the prompt (also what a reservation counts with) */
+  title: 100,
   /** when the game doesn't say */
   defaultTokens: 1024,
 } as const;
@@ -82,7 +84,7 @@ export function botPrompt(game: { title: string; instructions: string }, input: 
       role: "system",
       // The same for every message of the game: kept in the cache, at a tenth of the price.
       cache: true,
-      content: `The game: "${game.title}".
+      content: `The game: "${game.title.slice(0, BOT_LIMITS.title)}".
 The developer's instructions for you:
 <developer>
 ${dev || "(none: be a friendly helper in this game)"}

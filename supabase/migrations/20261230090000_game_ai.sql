@@ -56,6 +56,9 @@ create table public.game_ai (
   model text references public.game_ai_models(model) on update cascade on delete set null,
   -- what the AI is in this game (a character, a helper, ...); Toki's own rules come first
   instructions text not null default '' check (char_length(instructions) <= 4000),
+  -- the instructions an admin approved: the AI uses these. Changes the developer makes after that
+  -- wait for an admin (instructions <> live_instructions) while the game keeps the approved ones.
+  live_instructions text check (char_length(live_instructions) <= 4000),
   -- why the developer wants it, for the admin
   reason text not null default '' check (char_length(reason) <= 1000),
   -- the admin's answer, for the developer
@@ -99,7 +102,7 @@ alter table public.ai_free_limits drop constraint if exists ai_free_limits_featu
 alter table public.ai_free_limits add constraint ai_free_limits_feature_check check (char_length(feature) <= 50);
 
 insert into public.limits (key, who, player, creator, min_value, max_value, sort)
-  values ('ai_game', 'both', 30, 30, 0, 10000, 63)
+  values ('ai_game', 'both', 30, 30, 0, 10000, 63), ('ai_game_all', 'both', 100, 100, 0, 10000, 64)
   on conflict (key) do nothing;
 
 -- The games' AI is a pot of its own: it doesn't count against a developer's other AI quota.
@@ -190,6 +193,7 @@ language sql stable security definer set search_path = '' as $$
   select coalesce((
     select s.enabled and a.status = 'approved' and a.enabled and a.model is not null
            and g.mod_state is distinct from 'hidden' and p.role in ('creator', 'admin')
+           and (p.suspended_until is null or p.suspended_until <= now())
     from public.game_ai a
     join public.games g on g.id = a.game_id
     join public.profiles p on p.id = g.created_by
@@ -214,6 +218,7 @@ declare
   m public.game_ai_models;
   v_owner uuid;
   v_owner_role public.user_role;
+  v_owner_suspended timestamptz;
   v_hidden boolean;
   v_title text;
   v_role public.user_role;
@@ -232,11 +237,11 @@ begin
     raise exception 'ai_disabled' using errcode = 'P0001';
   end if;
   select * into a from public.game_ai where game_id = p_game;
-  select g.created_by, g.mod_state is not distinct from 'hidden', g.title, p.role
-    into v_owner, v_hidden, v_title, v_owner_role
+  select g.created_by, g.mod_state is not distinct from 'hidden', g.title, p.role, p.suspended_until
+    into v_owner, v_hidden, v_title, v_owner_role, v_owner_suspended
     from public.games g left join public.profiles p on p.id = g.created_by where g.id = p_game;
   if a.game_id is null or a.status <> 'approved' or not a.enabled or a.model is null
-     or v_owner is null or v_hidden or v_owner_role not in ('creator', 'admin') then
+     or v_owner is null or v_hidden or v_owner_role not in ('creator', 'admin') or v_owner_suspended > now() then
     raise exception 'bot_off' using errcode = 'P0001';
   end if;
   select * into m from public.game_ai_models where model = a.model;
@@ -249,10 +254,20 @@ begin
     raise exception 'not_allowed' using errcode = 'P0001';
   end if;
 
-  -- Messages per hour, per player and game.
+  -- Messages per hour, per player and game ("game:<id>"), and per player in all games ("game").
   v_limit := public.limit_of(p_player, 'ai_game');
   insert into public.ai_free_limits as l (user_id, feature, window_start, calls)
     values (p_player, 'game:' || p_game, now(), 1)
+    on conflict (user_id, feature) do update
+      set calls = case when l.window_start < now() - interval '1 hour' then 1 else l.calls + 1 end,
+          window_start = case when l.window_start < now() - interval '1 hour' then now() else l.window_start end
+    returning calls into v_calls;
+  if v_limit is not null and v_calls > v_limit then
+    raise exception 'rate_limited' using errcode = 'P0001';
+  end if;
+  v_limit := public.limit_of(p_player, 'ai_game_all');
+  insert into public.ai_free_limits as l (user_id, feature, window_start, calls)
+    values (p_player, 'game', now(), 1)
     on conflict (user_id, feature) do update
       set calls = case when l.window_start < now() - interval '1 hour' then 1 else l.calls + 1 end,
           window_start = case when l.window_start < now() - interval '1 hour' then now() else l.window_start end
@@ -274,7 +289,7 @@ begin
     values (v_owner, 'game', p_game, m.model, m.input_price, m.output_price, v_cost)
     returning id into v_id;
   return jsonb_build_object('id', v_id, 'provider', 'anthropic', 'base_url', s.base_url, 'model', m.model,
-                            'thinking', m.thinking, 'max_cost', v_cost, 'instructions', a.instructions, 'title', v_title);
+                            'thinking', m.thinking, 'max_cost', v_cost, 'instructions', coalesce(a.live_instructions, ''), 'title', v_title);
 end $$;
 revoke execute on function public.game_ai_reserve(uuid, uuid, integer, integer) from public, anon, authenticated;
 grant execute on function public.game_ai_reserve(uuid, uuid, integer, integer) to service_role;
@@ -382,9 +397,16 @@ end $$;
 revoke execute on function public.game_ai_request(uuid, text, text, text) from public, anon;
 grant execute on function public.game_ai_request(uuid, text, text, text) to authenticated;
 
--- Changes the model, the instructions and the developer's own switch (in any state).
+-- Changes the model (any on the admin's list), the instructions and the developer's own switch.
+-- Once approved, changed instructions wait for an admin, who is told; until then the game's AI
+-- keeps the approved ones (live_instructions).
 create function public.game_ai_save(p_game uuid, p_model text, p_instructions text, p_enabled boolean) returns void
 language plpgsql security definer set search_path = '' as $$
+declare
+  a public.game_ai;
+  v_text text := btrim(coalesce(p_instructions, ''));
+  v_title text;
+  v_slug text;
 begin
   if not public.game_ai_mine(p_game) then
     raise exception 'not_allowed' using errcode = 'P0001';
@@ -392,11 +414,19 @@ begin
   if p_model is null or not exists (select 1 from public.game_ai_models where model = p_model) then
     raise exception 'bad_model' using errcode = 'P0001';
   end if;
-  update public.game_ai set model = p_model, instructions = btrim(coalesce(p_instructions, '')),
+  select * into a from public.game_ai where game_id = p_game for update;
+  if a.game_id is null then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  update public.game_ai set model = p_model, instructions = v_text,
       enabled = coalesce(p_enabled, enabled), updated_at = now()
     where game_id = p_game;
-  if not found then
-    raise exception 'not_found' using errcode = 'P0001';
+  -- Admins hear about changes to approved instructions once, when they start to wait.
+  if a.status = 'approved' and v_text is distinct from a.live_instructions
+     and a.instructions is not distinct from a.live_instructions then
+    select title, slug into v_title, v_slug from public.games where id = p_game;
+    perform public.notify(p.id, 'game_ai', auth.uid(), jsonb_build_object('event', 'changed', 'title', v_title, 'slug', v_slug, 'game', p_game))
+      from public.profiles p where p.role = 'admin' and p.id is distinct from auth.uid();
   end if;
 end $$;
 revoke execute on function public.game_ai_save(uuid, text, text, boolean) from public, anon;
@@ -419,10 +449,10 @@ begin
     'games', coalesce((
       select jsonb_agg(jsonb_build_object(
           'game_id', a.game_id, 'title', g.title, 'slug', g.slug, 'owner_id', g.created_by, 'username', p.username,
-          'status', a.status, 'enabled', a.enabled, 'model', a.model, 'instructions', a.instructions, 'reason', a.reason,
+          'status', a.status, 'enabled', a.enabled, 'model', a.model, 'instructions', a.instructions, 'live_instructions', a.live_instructions, 'reason', a.reason,
           'admin_note', a.admin_note, 'requested_at', a.requested_at, 'decided_at', a.decided_at, 'updated_at', a.updated_at,
           'spent', coalesce(u.spent, 0), 'calls', coalesce(u.calls, 0))
-        order by (a.status = 'pending') desc, a.requested_at desc)
+        order by (a.status = 'pending' or (a.status = 'approved' and a.instructions is distinct from a.live_instructions)) desc, a.requested_at desc)
       from public.game_ai a
       join public.games g on g.id = a.game_id
       left join public.profiles p on p.id = g.created_by
@@ -443,14 +473,17 @@ end $$;
 revoke execute on function public.admin_game_ai() from public, anon;
 grant execute on function public.admin_game_ai() to authenticated;
 
--- Approves, denies or stops a game's AI; the developer is told, with the note.
-create function public.admin_game_ai_decide(p_game uuid, p_status text, p_note text) returns void
+-- Approves (also changed instructions of an approved game), denies or stops a game's AI; the
+-- developer is told, with the note. p_seen: the updated_at the admin saw; if the developer changed
+-- the request since, it raises 'changed' so nobody approves what they didn't read.
+create function public.admin_game_ai_decide(p_game uuid, p_status text, p_note text, p_seen timestamptz default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_owner uuid;
   v_title text;
   v_slug text;
   v_note text := left(btrim(coalesce(p_note, '')), 500);
+  a public.game_ai;
 begin
   if public.my_role() is distinct from 'admin' then
     raise exception 'not_allowed' using errcode = 'P0001';
@@ -458,17 +491,26 @@ begin
   if p_status not in ('approved', 'denied', 'stopped') then
     raise exception 'bad_request' using errcode = 'P0001';
   end if;
-  update public.game_ai set status = p_status, admin_note = v_note, decided_at = now(), decided_by = auth.uid(), updated_at = now()
-    where game_id = p_game and status is distinct from p_status;
-  if not found then
+  select * into a from public.game_ai where game_id = p_game for update;
+  if a.game_id is null then
     return;
   end if;
+  if p_seen is not null and a.updated_at is distinct from p_seen then
+    raise exception 'changed' using errcode = 'P0001';
+  end if;
+  -- Nothing to do: the same decision again (approving an approved game only applies waiting changes).
+  if a.status = p_status and (p_status <> 'approved' or a.instructions is not distinct from a.live_instructions) then
+    return;
+  end if;
+  update public.game_ai set status = p_status, admin_note = v_note, decided_at = now(), decided_by = auth.uid(), updated_at = now(),
+      live_instructions = case when p_status = 'approved' then instructions else live_instructions end
+    where game_id = p_game;
   select created_by, title, slug into v_owner, v_title, v_slug from public.games where id = p_game;
   perform public.notify(v_owner, 'game_ai', auth.uid(),
     jsonb_build_object('event', p_status, 'title', v_title, 'slug', v_slug, 'game', p_game, 'note', nullif(v_note, '')));
 end $$;
-revoke execute on function public.admin_game_ai_decide(uuid, text, text) from public, anon;
-grant execute on function public.admin_game_ai_decide(uuid, text, text) to authenticated;
+revoke execute on function public.admin_game_ai_decide(uuid, text, text, timestamptz) from public, anon;
+grant execute on function public.admin_game_ai_decide(uuid, text, text, timestamptz) to authenticated;
 
 -- A developer's own monthly limit (null: the default).
 create function public.admin_set_game_ai_quota(p_user uuid, p_usd numeric) returns void

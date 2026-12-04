@@ -28,7 +28,8 @@ beforeEach(async () => {
   await t.admin("delete from game_ai_models");
   await t.admin("insert into game_ai_models (model, input_price, output_price, thinking) values ('test-model', 1, 2, 'low')");
   await t.admin("update ai_settings set enabled = true, monthly_cap = 20, game_default_quota = 1, default_quota = 5");
-  await t.admin("update limits set player = 30, creator = 30 where key = 'ai_game'");
+  await t.admin("update limits set player = 30, creator = 30 where key in ('ai_game', 'ai_game_all')");
+  await t.admin("update profiles set suspended_until = null");
 });
 
 const M = 1_000_000;
@@ -184,6 +185,50 @@ describe("working", () => {
     await reserve(player2, game, 10, 10);
     await t.admin("update ai_free_limits set window_start = now() - interval '2 hours'");
     await reserve(player, game, 10, 10);
+  });
+
+  it("counts each player's messages per hour in all games together too", async () => {
+    const game = await approvedGame();
+    const other = await approvedGame(dev2);
+    await t.admin("update limits set player = 3 where key = 'ai_game_all'");
+    await reserve(player, game, 10, 10);
+    await reserve(player, game, 10, 10);
+    await reserve(player, other, 10, 10);
+    await expect(reserve(player, other, 10, 10)).rejects.toThrow(/rate_limited/);
+    await reserve(player2, other, 10, 10);
+  });
+
+  it("stops while the game's developer is suspended", async () => {
+    const game = await approvedGame();
+    await t.admin("update profiles set suspended_until = now() + interval '1 day' where id = $1", [dev.id]);
+    expect(await on(game)).toBe(false);
+    await expect(reserve(player, game)).rejects.toThrow(/bot_off/);
+    await t.admin("update profiles set suspended_until = null where id = $1", [dev.id]);
+    expect(await on(game)).toBe(true);
+  });
+
+  it("keeps the approved instructions until an admin approves changed ones", async () => {
+    const game = await approvedGame();
+    await t.admin("delete from notifications");
+    await t.as(dev, "select game_ai_save($1, 'test-model', 'You are Bob, and you swear a lot.', true)", [game.id]);
+    await t.as(dev, "select game_ai_save($1, 'test-model', 'You are Bob, and you swear all the time.', true)", [game.id]);
+    // Still on, with what the admin approved.
+    expect(await on(game)).toBe(true);
+    expect((await reserve(player, game)).instructions).toBe("You are Bob the shopkeeper.");
+    expect((await mine(dev, game)).bot).toMatchObject({ status: "approved", instructions: "You are Bob, and you swear all the time.", live_instructions: "You are Bob the shopkeeper." });
+    // Admins are told once.
+    expect(await t.admin("select user_id from notifications where kind = 'game_ai' and data->>'event' = 'changed'")).toEqual([{ user_id: admin.id }]);
+    // Approving what the admin saw before a later change fails, so they look again.
+    const [{ seen }] = await t.admin<{ seen: string }>("select updated_at::text as seen from game_ai where game_id = $1", [game.id]);
+    await t.as(dev, "select game_ai_save($1, 'test-model', 'You are Bob.', true)", [game.id]);
+    await expect(t.as(admin, "select admin_game_ai_decide($1, 'approved', '', $2::timestamptz)", [game.id, seen])).rejects.toThrow(/changed/);
+    expect((await reserve(player, game)).instructions).toBe("You are Bob the shopkeeper.");
+    const [{ now }] = await t.admin<{ now: string }>("select updated_at::text as now from game_ai where game_id = $1", [game.id]);
+    await t.as(admin, "select admin_game_ai_decide($1, 'approved', '', $2::timestamptz)", [game.id, now]);
+    expect((await reserve(player, game)).instructions).toBe("You are Bob.");
+    // Changing the model or the switch alone needs nobody.
+    await t.as(dev, "select game_ai_save($1, 'test-model', 'You are Bob.', false)", [game.id]);
+    expect((await mine(dev, game)).bot).toMatchObject({ instructions: "You are Bob.", live_instructions: "You are Bob." });
   });
 
   it("isn't for suspended players, only for the server", async () => {

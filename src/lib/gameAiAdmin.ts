@@ -10,6 +10,8 @@ export interface GameBot {
   /** null when the admin took the model off the list: the developer picks another */
   model: string | null;
   instructions: string;
+  /** the instructions an admin approved, which the AI uses; different from instructions while changes wait */
+  live_instructions: string | null;
   reason: string;
   admin_note: string;
   requested_at: string;
@@ -110,8 +112,13 @@ export async function adminGameAi(): Promise<AdminGameAi> {
   };
 }
 
-export async function decideGameAi(gameId: string, status: Exclude<BotStatus, "pending">, note: string): Promise<void> {
-  const { error } = await supabase.rpc("admin_game_ai_decide", { p_game: gameId, p_status: status, p_note: note });
+/** Changed instructions of an approved game wait for an admin (the game keeps the approved ones). */
+export const changesWait = (b: Pick<GameBot, "status" | "instructions" | "live_instructions">) =>
+  b.status === "approved" && b.instructions !== (b.live_instructions ?? "");
+
+/** seen: the request's updated_at as the admin saw it; fails with "changed" if the developer changed it since. */
+export async function decideGameAi(gameId: string, status: Exclude<BotStatus, "pending">, note: string, seen: string): Promise<void> {
+  const { error } = await supabase.rpc("admin_game_ai_decide", { p_game: gameId, p_status: status, p_note: note, p_seen: seen });
   if (error) throw error;
 }
 

@@ -4,7 +4,7 @@ import { useI18n, type Key } from "../lib/i18n";
 import { ago } from "../lib/feedback";
 import { api, usd } from "../lib/ai";
 import { aiFail } from "../lib/gameAi";
-import { BOT_MAX, botError, myGameAi, requestGameAi, saveGameAi, type MyGameAi } from "../lib/gameAiAdmin";
+import { BOT_MAX, botError, changesWait, myGameAi, requestGameAi, saveGameAi, type MyGameAi } from "../lib/gameAiAdmin";
 
 /**
  * For the game's developer: AI in their game (toki.ai). They ask an admin for it with a reason,
@@ -78,6 +78,7 @@ export function GameAiSetup({ gameId }: { gameId: string }) {
         )}
         {bot?.admin_note && bot.status !== "pending" && <p className="sub">{t("bot.adminNote", { note: bot.admin_note })}</p>}
         {approved && !bot.model && <p className="error" role="alert">{t("bot.modelGone")}</p>}
+        {bot && changesWait(bot) && <p className="check" role="note">{t("bot.changesWait")}</p>}
 
         {asking && (
           <>

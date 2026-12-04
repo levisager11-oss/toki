@@ -31,7 +31,7 @@ import { mayUseRepo } from "../server/githubAccess.js";
 import { body, context, isModerator, isUuid, json, type Ctx } from "../server/http.js";
 import type { ChatMessage } from "../server/ai/provider.js";
 import { SCHEMAS } from "../server/assist/schemas.js";
-import { botInput, botPrompt } from "../server/assist/gameBot.js";
+import { BOT_LIMITS, botInput, botPrompt } from "../server/assist/gameBot.js";
 import { basics, gameFolder, readScan, readTokiJson, scanPrompt, withToki, type ScanFile } from "../server/assist/scan.js";
 
 // Vercel gives this function 5 minutes (vercel.json). Players and developers wait for most
@@ -918,7 +918,7 @@ async function gameAi(ctx: Ctx, b: Record<string, unknown>) {
   if (!input) return json({ error: "bad_request" }, 400);
   if (!ctx.env.anthropicKey) return json({ error: "off" }, 403);
   // The instructions are only known after the reservation: count them at their longest (4000).
-  const inputTokens = estimateMessageTokens(botPrompt({ title: "x".repeat(60), instructions: "x".repeat(4000) }, input)) + 10 * (input.turns.length + 3);
+  const inputTokens = estimateMessageTokens(botPrompt({ title: "x".repeat(BOT_LIMITS.title), instructions: "x".repeat(4000) }, input)) + 10 * (input.turns.length + 3);
   let r: { id: number; base_url: string; model: string; thinking: Thinking; instructions: string; title: string };
   try {
     r = await ctx.db.rpc("game_ai_reserve", { p_player: ctx.user.id, p_game: b.game_id, p_input_tokens: inputTokens, p_max_output_tokens: input.maxTokens });
