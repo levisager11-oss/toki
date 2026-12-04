@@ -2,9 +2,13 @@
 // answers are read. No network here, so all of it is easy to test.
 import type { TreeEntry } from "../github.js";
 
-/** A file the AI may read at most (characters), and all files together. */
-export const MAX_FILE = 60_000;
+/**
+ * A file the AI may read at most (characters, as large as a file it may write), the files read at
+ * the start, and all files a run reads together.
+ */
+export const MAX_FILE = 200_000;
 export const MAX_TOTAL = 150_000;
+export const MAX_READ = 500_000;
 /** Most files one pull request may change, and the largest file it may write. */
 export const MAX_CHANGED = 20;
 export const MAX_WRITE = 200_000;
@@ -12,9 +16,17 @@ export const MAX_WRITE = 200_000;
 const TEXT = /\.(html?|js|mjs|cjs|jsx|ts|tsx|gd|cs|json|cfg|godot|tscn|lua|hx|vue|svelte|css|md|txt)$/i;
 const SKIP = /(^|\/)(node_modules|\.git|\.godot|\.import|dist|build|out|vendor|Library|Temp|obj|bin|coverage|\.next|\.cache)(\/|$)|\.min\.(js|css)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
 
-/** Files worth showing the AI: code and config, not built output, dependencies or lock files. */
-export const readable = (e: Pick<TreeEntry, "path" | "type" | "size">) =>
-  e.type === "blob" && TEXT.test(e.path) && !SKIP.test(e.path) && (e.size ?? 0) <= MAX_FILE;
+/** Code and config, not built output, dependencies or lock files. */
+const code = (e: Pick<TreeEntry, "path" | "type">) => e.type === "blob" && TEXT.test(e.path) && !SKIP.test(e.path);
+
+/** Files worth showing the AI: code and config it can read whole. */
+export const readable = (e: Pick<TreeEntry, "path" | "type" | "size">) => code(e) && (e.size ?? 0) <= MAX_FILE;
+
+/** Code files too big to read: listed by name, so the AI knows they exist and doesn't ask for them. */
+export const tooBig = (tree: TreeEntry[]) => tree.filter((e) => code(e) && (e.size ?? 0) > MAX_FILE).map((e) => e.path).slice(0, 50);
+
+/** Characters of all files read so far. */
+export const readSize = (files: Record<string, string>) => Object.values(files).reduce((n, c) => n + c.length, 0);
 
 /** How likely a file matters for adding saves or scores (higher first). */
 function score(path: string): number {

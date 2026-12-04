@@ -4,7 +4,7 @@ import { AiError, complete, estimateTokens } from "../server/ai/provider";
 import { budgetedCompletion } from "../server/ai/budget";
 import { DbError, type Db } from "../server/db";
 import { appJwt, GitHubError, type TreeEntry } from "../server/github";
-import { applyEdits, parseAiJson, pickFiles, readable, safePath } from "../server/connect/files";
+import { applyEdits, MAX_FILE, MAX_READ, parseAiJson, pickFiles, readable, safePath, tooBig } from "../server/connect/files";
 import { errorCode, step, type Deps, type Job, type RepoAccess } from "../server/connect/agent";
 
 const CFG = { provider: "openai_compatible" as const, baseUrl: "https://ai.example/v1/", model: "m1", apiKey: "secret-key" };
@@ -244,12 +244,14 @@ describe("which files the AI reads", () => {
     { path: "assets/hero.png", type: "blob", size: 100 },
     { path: "package-lock.json", type: "blob", size: 100 },
     { path: "huge.js", type: "blob", size: 900_000 },
+    { path: "src/ui/play.ts", type: "blob", size: 62_095 },
     { path: "src", type: "tree" },
   ];
   it("skips dependencies, builds, images, lock files and huge files", () => {
-    expect(tree.filter(readable).map((e) => e.path)).toEqual(["index.html", "src/game.js", "src/save.js"]);
+    expect(tree.filter(readable).map((e) => e.path)).toEqual(["index.html", "src/game.js", "src/save.js", "src/ui/play.ts"]);
   });
-  it("reads the page and save code first", () => expect(pickFiles(tree)).toEqual(["index.html", "src/save.js", "src/game.js"]));
+  it("names the code files too big to read", () => expect(tooBig(tree)).toEqual(["huge.js"]));
+  it("reads the page and save code first", () => expect(pickFiles(tree).slice(0, 3)).toEqual(["index.html", "src/save.js", "src/game.js"]));
 });
 
 describe("paths the AI may write", () => {
@@ -384,6 +386,25 @@ describe("Toki Connect run", () => {
     const r = await step(newJob(), f.deps);
     expect(r.status).toBe("working");
     expect(r.state.feedback).toMatch(/don't exist|already read/);
+  });
+
+  it("lists big files whole, names files too big to read, and keeps all files read within a limit", async () => {
+    const big = (c: string) => `// ${c}\n`.padEnd(MAX_FILE - 10, c);
+    const files = { "index.html": "x", "src/ui/play.ts": "const a = 1;\n".padEnd(62_095, " "), "a.ts": big("a"), "b.ts": big("b"), "c.ts": big("c"), "huge.js": "z".repeat(MAX_FILE + 1) };
+    const f = fixture([JSON.stringify({ action: "read", paths: ["src/ui/play.ts", "a.ts", "b.ts", "c.ts", "huge.js"] }), JSON.stringify({ action: "impossible", reason: "x" })], files);
+    let job = newJob();
+    const r = await step(job, f.deps);
+    expect(r.state.paths).toContain("src/ui/play.ts");
+    expect(r.state.big).toEqual(["huge.js"]);
+    expect(f.prompts[0]).toMatch(/Too big to read[^\n]*\n[\s\S]*huge\.js/);
+    expect(r.state.files!["src/ui/play.ts"]).toBe(files["src/ui/play.ts"]);
+    const read = Object.values(r.state.files!).reduce((n, c) => n + c.length, 0);
+    expect(read).toBeLessThanOrEqual(MAX_READ);
+    expect(Object.keys(r.state.files!)).not.toContain("c.ts");
+    expect(r.state.feedback).toMatch(/Not read[^\n]*c\.ts/);
+    job = { ...job, ...r };
+    await step(job, f.deps);
+    expect(f.prompts[1]).toContain("c.ts. Work with the files you have");
   });
 
   it("tells the AI when its edits don't apply, and gives up after a few tries", async () => {
