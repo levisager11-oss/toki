@@ -93,7 +93,8 @@ export function Layout() {
   const searchRef = useRef<HTMLInputElement>(null);
   const tabbarRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
-  useBottomBarFix(tabbarRef);
+  // Admins see a readout of what the bar fix measures, while the iPhone bounce bug is looked into.
+  useBottomBarFix(tabbarRef, profile?.role === "admin");
   useBarHeights(topRef, tabbarRef);
   // A device with invite notifications on keeps getting them, for whoever is logged in.
   const myId = profile?.id;
