@@ -1,11 +1,11 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { CREDIT_AMOUNTS, creditPriceCents, isCreditAmount } from "../src/lib/credit";
-import { createCheckout, creditPrice, creditSig, form, readHook, setupStripe, signatureOk, stripeKey, type StripeConfig } from "../server/stripePay";
+import { createCheckout, creditPrice, creditSig, form, readHook, removeOtherHooks, setupStripe, signatureOk, stripeKey, type StripeConfig } from "../server/stripePay";
 import { adult } from "../api/ai";
 
 const key = "sk_test_" + "a".repeat(30);
-const config: StripeConfig = { secretKey: key, productId: "prod_1", webhookId: "we_1", webhookSecret: "whsec_abc", test: true, account: "Toki" };
+const config: StripeConfig = { secretKey: key, productId: "prod_1", webhookId: "we_1", webhookSecret: "whsec_abc", test: true, account: "Toki", sigKey: "c".repeat(64) };
 
 /** A fake Stripe: answers by method and path, and records each call. */
 function fakeStripe(routes: Record<string, (body: URLSearchParams, url: URL) => unknown>) {
@@ -36,7 +36,7 @@ describe("Stripe", () => {
       .toBe("metadata%5Buser_id%5D=u+1&line_items%5B0%5D%5Bquantity%5D=1&on=true");
   });
 
-  it("sets Stripe up: checks the key, makes the product once, replaces Toki's webhook", async () => {
+  it("sets Stripe up: checks the key, makes the product once, makes a webhook, then removes Toki's old one", async () => {
     const hook = "https://www.playtoki.app/api/ai?hook=stripe";
     const { impl, calls } = fakeStripe({
       "GET /v1/account": () => ({ id: "acct_1", settings: { dashboard: { display_name: "Toki" } } }),
@@ -46,18 +46,25 @@ describe("Stripe", () => {
       "DELETE /v1/webhook_endpoints/we_old": () => ({ deleted: true }),
       "POST /v1/webhook_endpoints": () => ({ id: "we_new", secret: "whsec_new" }),
     });
-    const c = await setupStripe(key, hook, impl);
-    expect(c).toEqual({ secretKey: key, productId: "prod_new", webhookId: "we_new", webhookSecret: "whsec_new", test: true, account: "Toki" });
+    const c = await setupStripe(key, hook, undefined, impl);
+    expect(c).toEqual({ secretKey: key, productId: "prod_new", webhookId: "we_new", webhookSecret: "whsec_new", test: true, account: "Toki", sigKey: expect.stringMatching(/^[0-9a-f]{64}$/) });
     const product = calls.find((x) => x.method === "POST" && x.path === "/v1/products")!;
     expect(product.body.get("tax_code")).toBe("txcd_10105001");
     expect(product.body.get("metadata[toki]")).toBe("ai_credit");
-    // Only Toki's own webhook goes; another one in the account stays.
-    expect(calls.filter((x) => x.method === "DELETE").map((x) => x.path)).toEqual(["/v1/webhook_endpoints/we_old"]);
+    // Nothing is removed until the new settings are saved.
+    expect(calls.some((x) => x.method === "DELETE")).toBe(false);
     const made = calls.find((x) => x.method === "POST" && x.path === "/v1/webhook_endpoints")!;
     expect(made.body.get("url")).toBe(hook);
     expect(made.body.getAll("enabled_events[0]")).toEqual(["checkout.session.completed"]);
     expect([...made.body.keys()].filter((k) => k.startsWith("enabled_events")).length).toBe(3);
     expect(calls.every((x) => x.headers["stripe-version"] === "2025-03-31.basil")).toBe(true);
+    // Then only Toki's old webhook goes; the new one and another one in the account stay.
+    const after = fakeStripe({
+      "GET /v1/webhook_endpoints": () => ({ data: [{ id: "we_old", url: hook }, { id: "we_new", url: hook }, { id: "we_other", url: "https://elsewhere.example/hook" }] }),
+      "DELETE /v1/webhook_endpoints/we_old": () => ({ deleted: true }),
+    });
+    await removeOtherHooks(c, hook, after.impl);
+    expect(after.calls.filter((x) => x.method === "DELETE").map((x) => x.path)).toEqual(["/v1/webhook_endpoints/we_old"]);
 
     // Saved again: the product is found, not made twice.
     const again = fakeStripe({
@@ -66,13 +73,16 @@ describe("Stripe", () => {
       "GET /v1/webhook_endpoints": () => ({ data: [] }),
       "POST /v1/webhook_endpoints": () => ({ id: "we_2", secret: "whsec_2" }),
     });
-    expect((await setupStripe(key, hook, again.impl)).productId).toBe("prod_new");
+    const second = await setupStripe(key, hook, c.sigKey, again.impl);
+    expect(second.productId).toBe("prod_new");
+    // The key that signs checkouts stays, so one opened before still credits.
+    expect(second.sigKey).toBe(c.sigKey);
     expect(again.calls.some((x) => x.method === "POST" && x.path === "/v1/products")).toBe(false);
   });
 
   it("tells a rejected key apart and never shows the key", async () => {
     const impl = vi.fn(async () => new Response(JSON.stringify({ error: { message: `Invalid API Key provided: ${key}` } }), { status: 401 }));
-    await expect(setupStripe(key, "https://x.example/h", impl as unknown as typeof fetch)).rejects.toMatchObject({ status: 401, message: expect.not.stringContaining(key) });
+    await expect(setupStripe(key, "https://x.example/h", undefined, impl as unknown as typeof fetch)).rejects.toMatchObject({ status: 401, message: expect.not.stringContaining(key) });
   });
 
   it("makes a price once per amount and price, then finds it", async () => {
@@ -140,18 +150,18 @@ describe("Stripe", () => {
     expect(readHook(session({ metadata: { ...meta(), user_id: "0b6a0f3e-1111-4222-8333-444455550000" } }), config)).toMatchObject({ kind: "ignore" });
     expect(readHook(session({ amount_subtotal: 700, metadata: meta(7, 700) }), config)).toMatchObject({ kind: "ignore" });
     expect(readHook(session({ amount_subtotal: 1000, metadata: { ...meta(), price: "1000" } }), config)).toMatchObject({ kind: "ignore" });
+    // Signed with another key (another Toki, or the Stripe key itself): not Toki's.
+    expect(readHook(session(), { sigKey: "d".repeat(64) })).toMatchObject({ kind: "ignore" });
     expect(readHook({ type: "customer.created", data: { object: {} } }, config)).toMatchObject({ kind: "ignore" });
   });
 
   it("turns refunds into the share of the credit to take back", () => {
-    const refund = (o: Record<string, unknown>) => ({ type: "charge.refunded", livemode: true, data: { object: { payment_intent: "pi_3Abc123", amount: 1200, ...o } } });
-    expect(readHook(refund({ amount_refunded: 1200, refunded: true }), config)).toEqual({ kind: "refunded", orderId: "pi_3Abc123", share: 1, test: false });
+    const refund = (o: Record<string, unknown>) => ({ type: "charge.refunded", livemode: true, data: { object: { payment_intent: "pi_3Abc123", amount: 1200, created: 1_800_000_000, ...o } } });
+    expect(readHook(refund({ amount_refunded: 1200, refunded: true }), config)).toEqual({ kind: "refunded", orderId: "pi_3Abc123", share: 1, test: false, created: 1_800_000_000 });
     expect(readHook(refund({ amount_refunded: 600, refunded: false }), config)).toMatchObject({ share: 0.5 });
     expect(readHook(refund({ payment_intent: "nope" }), config)).toMatchObject({ kind: "ignore" });
   });
 });
-
-
 
 describe("the price of credit", () => {
   it("adds Stripe's fee so the full credit is left", () => {

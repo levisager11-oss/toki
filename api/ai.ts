@@ -8,7 +8,7 @@ import { errorCode } from "../server/connect/agent.js";
 import { body, context, json, type Ctx } from "../server/http.js";
 import { serviceDb } from "../server/db.js";
 import { serverEnv } from "../server/env.js";
-import { createCheckout, loadStripe, readHook, removeStripeHook, setupStripe, signatureOk, StripeError, stripeKey } from "../server/stripePay.js";
+import { createCheckout, loadStripe, readHook, removeOtherHooks, removeStripeHook, setupStripe, signatureOk, StripeError, stripeKey } from "../server/stripePay.js";
 import { creditPriceCents, isCreditAmount } from "../src/lib/credit.js";
 import { termsApply } from "../src/lib/terms.js";
 import { github } from "../server/github.js";
@@ -52,10 +52,21 @@ export async function POST(request: Request) {
       // in games for them).
       try {
         const old = await loadStripe(ctx.db, ctx.env.serviceKey);
-        const c = await setupStripe(key, `${new URL(request.url).origin}/api/ai?hook=stripe`);
-        await saveSecret(ctx.db, ctx.env, "stripe", JSON.stringify(c), ctx.user.id);
-        await ctx.db.update("ai_settings", "id=eq.1", { pay_test: c.test });
-        // The webhook in the Stripe account of a key that was replaced goes.
+        const hookUrl = `${new URL(request.url).origin}/api/ai?hook=stripe`;
+        const c = await setupStripe(key, hookUrl, old?.sigKey);
+        try {
+          // A test key locks AI in games for developers before it's saved; a live key unlocks only
+          // once it is.
+          if (c.test) await ctx.db.update("ai_settings", "id=eq.1", { pay_test: true });
+          await saveSecret(ctx.db, ctx.env, "stripe", JSON.stringify(c), ctx.user.id);
+          if (!c.test) await ctx.db.update("ai_settings", "id=eq.1", { pay_test: false });
+        } catch (e) {
+          // Not saved: the webhook Toki uses stays, the new one goes.
+          await removeStripeHook(c);
+          throw e;
+        }
+        // Only now the webhook used before goes (in this account, and in the old key's if it's another).
+        await removeOtherHooks(c, hookUrl).catch(() => {});
         if (old && old.secretKey !== key) await removeStripeHook(old);
         return json({ ok: true, account: c.account, test: c.test });
       } catch (e) {
@@ -210,8 +221,13 @@ async function stripeHook(request: Request) {
   } else {
     // A refund of a payment Toki hasn't heard of yet (the payment's webhook still to come):
     // Stripe tries again later, so the refund isn't lost.
+    // Refunds of other payments in the same Stripe account (older than an hour) are let go, so
+    // Stripe doesn't keep trying and turn the webhook off.
     const known = await db.select<{ id: number }>("game_ai_payments", `order_id=eq.${hook.orderId}&select=id`);
-    if (!known.length) return json({ error: "unknown_order" }, 409);
+    if (!known.length) {
+      const fresh = Number.isFinite(hook.created) && Date.now() / 1000 - hook.created < 3600;
+      return fresh ? json({ error: "unknown_order" }, 409) : json({ ok: true, ignored: "not Toki credit" });
+    }
     await db.rpc("game_ai_credit_refunded", { p_order: hook.orderId, p_share: hook.share });
   }
   return json({ ok: true });

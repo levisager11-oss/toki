@@ -4,7 +4,7 @@
 // /admin/game-ai: the server checks it, makes the product "AI credit" and the webhook in Stripe,
 // and stores all of it like the other secrets. A test key (sk_test_, rk_test_) is for trying it
 // out with Stripe's test cards. Plain HTTPS calls, no SDK.
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Db } from "./db.js";
 import { decrypt } from "./secrets.js";
 import { isCreditAmount } from "../src/lib/credit.js";
@@ -24,6 +24,11 @@ export interface StripeConfig {
   test: boolean;
   /** the Stripe account's name, to show the admin */
   account: string;
+  /**
+   * Toki's own key for signing a checkout's credit. Kept when the Stripe key is replaced, so a
+   * checkout opened before still credits when it's paid after.
+   */
+  sigKey: string;
 }
 
 const KEY = /^(sk|rk)_(test|live)_[A-Za-z0-9]{10,240}$/;
@@ -80,13 +85,17 @@ const HOOK_EVENTS = ["checkout.session.completed", "checkout.session.async_payme
 
 /**
  * Checks the key and sets Stripe up for Toki: the product "AI credit" (found again when the key is
- * saved a second time) and a webhook to hookUrl, replacing one Toki made before (Stripe shows a
- * webhook's signing secret only when it's made).
+ * saved a second time) and a new webhook to hookUrl (Stripe shows a webhook's signing secret only
+ * when it's made). Once the new settings are saved, removeOtherHooks takes away the one Toki made
+ * before. sigKey: the one already in use, if any.
  */
-export async function setupStripe(secretKey: string, hookUrl: string, fetchImpl: typeof fetch = fetch): Promise<StripeConfig> {
-  const acct = await call<{ settings?: { dashboard?: { display_name?: string } }; business_profile?: { name?: string }; email?: string; id?: string }>(
-    secretKey, "GET", "/account", null, fetchImpl,
-  );
+export async function setupStripe(secretKey: string, hookUrl: string, sigKey?: string, fetchImpl: typeof fetch = fetch): Promise<StripeConfig> {
+  // A restricted key may not read the account: then it's shown without its name.
+  type Account = { settings?: { dashboard?: { display_name?: string } }; business_profile?: { name?: string }; id?: string };
+  const acct = await call<Account>(secretKey, "GET", "/account", null, fetchImpl).catch((e): Account => {
+    if (e instanceof StripeError && e.status === 403) return {};
+    throw e;
+  });
   const account = acct.settings?.dashboard?.display_name || acct.business_profile?.name || acct.id || "Stripe";
 
   const products = await call<{ data: { id: string; metadata?: Record<string, string> }[] }>(secretKey, "GET", "/products", { limit: 100, active: true }, fetchImpl);
@@ -102,14 +111,23 @@ export async function setupStripe(secretKey: string, hookUrl: string, fetchImpl:
     productId = p.id;
   }
 
-  const hooks = await call<{ data: { id: string; url: string }[] }>(secretKey, "GET", "/webhook_endpoints", { limit: 100 }, fetchImpl);
-  for (const h of hooks.data.filter((x) => x.url === hookUrl)) await call(secretKey, "DELETE", `/webhook_endpoints/${h.id}`, null, fetchImpl);
   const hookParams: Params = { url: hookUrl, description: "Toki: AI credit payments and refunds", api_version: STRIPE_VERSION };
   HOOK_EVENTS.forEach((e, i) => (hookParams[`enabled_events[${i}]`] = e));
   const hook = await call<{ id: string; secret?: string }>(secretKey, "POST", "/webhook_endpoints", hookParams, fetchImpl);
   if (!hook.secret) throw new StripeError(502, "Stripe made the webhook without a signing secret.");
 
-  return { secretKey, productId, webhookId: hook.id, webhookSecret: hook.secret, test: isTestKey(secretKey), account };
+  return {
+    secretKey, productId, webhookId: hook.id, webhookSecret: hook.secret, test: isTestKey(secretKey), account,
+    sigKey: sigKey && /^[0-9a-f]{64}$/.test(sigKey) ? sigKey : randomBytes(32).toString("hex"),
+  };
+}
+
+/** Removes the webhooks to hookUrl other than this one (made by Toki before, in this account). */
+export async function removeOtherHooks(c: StripeConfig, hookUrl: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  const hooks = await call<{ data: { id: string; url: string }[] }>(c.secretKey, "GET", "/webhook_endpoints", { limit: 100 }, fetchImpl);
+  for (const h of hooks.data.filter((x) => x.url === hookUrl && x.id !== c.webhookId)) {
+    await call(c.secretKey, "DELETE", `/webhook_endpoints/${h.id}`, null, fetchImpl);
+  }
 }
 
 /** Removes the webhook Toki made (when the admin removes Stripe). Errors are ignored. */
@@ -164,8 +182,8 @@ export async function createCheckout(
 }
 
 /** Toki's signature over a checkout's credit: whose, how much, at what price (cents). */
-export function creditSig(c: Pick<StripeConfig, "secretKey">, userId: string, credit: number, priceCents: number): string {
-  return createHmac("sha256", `toki.credit:${c.secretKey}`).update(`${userId}:${credit}:${priceCents}`).digest("hex").slice(0, 40);
+export function creditSig(c: Pick<StripeConfig, "sigKey">, userId: string, credit: number, priceCents: number): string {
+  return createHmac("sha256", `toki.credit:${c.sigKey}`).update(`${userId}:${credit}:${priceCents}`).digest("hex").slice(0, 40);
 }
 
 /**
@@ -186,11 +204,11 @@ const PI = /^pi_[A-Za-z0-9]{6,36}$/;
 
 export type Hook =
   | { kind: "paid"; orderId: string; userId: string; credit: number; paid: number; test: boolean }
-  | { kind: "refunded"; orderId: string; share: number; test: boolean }
+  | { kind: "refunded"; orderId: string; share: number; test: boolean; /** when the charge was made (seconds) */ created: number }
   | { kind: "ignore"; why: string };
 
 /** What a webhook means for Toki. Only payments of credit bought through Toki's own checkout. */
-export function readHook(body: unknown, c: Pick<StripeConfig, "secretKey">): Hook {
+export function readHook(body: unknown, c: Pick<StripeConfig, "sigKey">): Hook {
   const b = body as { type?: string; livemode?: boolean; data?: { object?: Record<string, unknown> } };
   const o = b?.data?.object ?? {};
   const test = b?.livemode === false;
@@ -223,7 +241,7 @@ export function readHook(body: unknown, c: Pick<StripeConfig, "secretKey">): Hoo
     const amount = num(o.amount);
     const refunded = num(o.amount_refunded);
     const share = o.refunded === true ? 1 : amount > 0 && Number.isFinite(refunded) ? Math.min(Math.max(refunded / amount, 0), 1) : 1;
-    return { kind: "refunded", orderId, share, test };
+    return { kind: "refunded", orderId, share, test, created: num(o.created) };
   }
 
   return { kind: "ignore", why: `event ${str(b?.type)}` };
