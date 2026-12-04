@@ -107,6 +107,8 @@ export function Notifications() {
       }
       case "dev_news":
         // An update for their games (src/lib/gameUpdates.ts) leads to its card, with the one-click update.
+        // AI first has to be asked for in a game's settings: the docs say how.
+        if (d.topic === "ai") return { line: t(updateKeys("ai").notif as Key), to: "/docs#game-ai" };
         if (gameUpdate(d.topic)) return { line: t(updateKeys(d.topic!).notif as Key), to: `/my-games#update-${d.topic}` };
         return { line: t(d.topic === "multiplayer" ? "notif.devMultiplayer" : "notif.devNews"), to: "/my-games#toki-features" };
       case "moderation": {
@@ -165,6 +167,15 @@ export function Notifications() {
           line: `${t(`mod.report.${d.what ?? "message"}` as Key, { title: d.title ?? "" })} ${t(d.outcome === "dismissed" ? "mod.reportKept" : "mod.reportRemoved")}`,
           to: "/terms",
         };
+      case "game_ai": {
+        // A request (to admins), the answer, or the month's limit reached (to the developer).
+        const title = d.title ?? "";
+        if (d.event === "request") return { line: t("notif.botRequest", { who, title }), to: "/admin/game-ai" };
+        if (d.event === "changed") return { line: t("notif.botChanged", { who, title }), to: "/admin/game-ai" };
+        const event = d.event === "approved" || d.event === "denied" || d.event === "stopped" ? d.event : "limit";
+        const why = d.note ? ` ${t("mod.why", { note: d.note })}` : "";
+        return { line: `${t(`notif.bot.${event}` as Key, { title })}${why}`, to: d.slug ? `/edit/${d.slug}#game-ai` : "/my-games" };
+      }
       case "application":
         return d.event === "answer"
           ? { line: t("notif.appAnswer", { who }), to: "/applications" }

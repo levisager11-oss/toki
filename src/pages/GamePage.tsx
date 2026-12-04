@@ -25,6 +25,7 @@ import { Leaderboard, useScoreBridge } from "../components/Leaderboard";
 import { useBoards } from "../lib/boards";
 import { AchievementList, AchievementToast } from "../components/Achievements";
 import { useAchievements } from "../lib/achievements";
+import { useAiBridge } from "../lib/gameAi";
 import { setPlaying } from "../lib/useBadges";
 import { TranslateToggle, useTranslate } from "../components/AiBits";
 import { GameHelper } from "../components/GameHelper";
@@ -108,6 +109,7 @@ export function GamePage() {
   }, [filled, src]);
   useEffect(tellFilled, [tellFilled, frameKey]);
   const bridge = useRoomBridge(gameFrame, game, frameKey);
+  useAiBridge(gameFrame, game, userId, frameKey);
   const inviteFirst = game?.multiplayer && userId && /^[0-9a-f-]{36}$/i.test(params.get("invite") ?? "") ? params.get("invite") : null;
   const invites = useGameInvites(game, bridge, inviteFirst);
   usePartyOnGame({

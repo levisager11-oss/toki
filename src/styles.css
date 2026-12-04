@@ -935,6 +935,28 @@ a.author:hover { text-decoration: underline; color: var(--fg); }
 .helper-setup > summary { cursor: pointer; padding: 6px 0; }
 .helper-setup > .ai-panel { margin-top: 8px; }
 
+/* AI in developers' games: the game's form and /admin/game-ai */
+.helper-setup > .bot-try { margin-top: 8px; }
+.bot-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; }
+.bot-status b, span.bot-status { font-size: 13px; }
+.bot-pending b, span.bot-pending { color: var(--muted); }
+.bot-approved b, span.bot-approved { color: #2f9e5b; }
+.bot-denied b, .bot-stopped b, span.bot-denied, span.bot-stopped { color: var(--danger); }
+.bot-turns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
+.bot-turns li { padding: 6px 10px; border: 1px solid var(--line); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 85%; font-size: 14px; }
+.bot-turns li.me { align-self: flex-end; background: var(--bg); }
+.bot-send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bot-send input { flex: 1 1 160px; min-width: 0; }
+.bot-games { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bot-game { border: 1px solid var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
+.bot-game p { overflow-wrap: anywhere; }
+.bot-game-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.bot-game-head .bot-status { margin-left: auto; }
+.bot-game details > summary { cursor: pointer; font-size: 14px; }
+.bot-game .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bot-models { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bot-models li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow-wrap: anywhere; }
+
 /* account: change password */
 .pw-change { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 16px; }
 .pw-change summary { cursor: pointer; font-weight: 700; }

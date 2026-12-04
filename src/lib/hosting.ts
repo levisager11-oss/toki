@@ -366,5 +366,5 @@ export const scanRepo = (installation_id: number, repo: string, branch: string) 
  * Starts Toki Connect adding what the developer ticked when adding the game: saves, a
  * leaderboard, friend invites, all in one run (one new live version, or one pull request).
  */
-export const startAdditions = (p: { game_id: string; lang: string; features: ("saves" | "scores" | "multiplayer" | "achievements" | "boards" | "events")[] } & ({ source: "upload" } | { source: "github"; installation_id: number; repo: string; branch: string })) =>
+export const startAdditions = (p: { game_id: string; lang: string; features: ("saves" | "scores" | "multiplayer" | "achievements" | "boards" | "events" | "ai")[] } & ({ source: "upload" } | { source: "github"; installation_id: number; repo: string; branch: string })) =>
   api<{ job: { id: string } }>("/api/connect", { method: "POST", body: JSON.stringify({ action: "start", quick: true, ...p }) });

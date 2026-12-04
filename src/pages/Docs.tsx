@@ -67,6 +67,33 @@ window.toki?.room(null);
 const invited = new URLSearchParams(location.search).get("room");
 if (invited) joinRoom(invited);`,
   },
+  gameAi: {
+    lang: "js",
+    code: `// One message from the player (once AI is approved for the game on Toki):
+const answer = await window.toki.ai("Hi! What do you sell?");
+
+// Or the conversation so far, plus what the AI should know right now:
+try {
+  const reply = await window.toki.ai(
+    [
+      { role: "user", content: "Hi!" },
+      { role: "assistant", content: "Welcome to my shop, traveller." },
+      { role: "user", content: playerText },
+    ],
+    { system: "The player has 30 gold and stands in the forest shop.", maxTokens: 300 },
+  );
+  showBubble(reply);
+} catch (e) {
+  // e.code: "not_in_toki", "login", "off", "rate_limited", "limit_reached", "busy" or "error"
+  showBubble("The shopkeeper is busy right now.");
+}
+
+// Show the chat button only when the AI can answer:
+window.toki?.onAi((state) => {
+  chatButton.hidden = state !== "ready"; // "ready", "login" or "off"
+});
+// window.toki?.aiState has the same (null until Toki said).`,
+  },
   host: {
     lang: "js",
     code: `// Let Toki open a room when the player invites friends before there is one:

@@ -14,6 +14,7 @@ import { LinkCheck } from "../components/LinkCheck";
 import { MultiplayerSetup, SaveSupport } from "../components/SaveSupport";
 import { AiBox } from "../components/AiBits";
 import { HelperSetup } from "../components/HelperSetup";
+import { GameAiSetup } from "../components/GameAiSetup";
 import { AchievementsSetup } from "../components/AchievementsSetup";
 import { BoardsSetup } from "../components/BoardsSetup";
 import { CosmeticsSetup } from "../components/CosmeticsSetup";
@@ -603,6 +604,7 @@ export function GameForm() {
         </div>
 
         {orig && <HelperSetup gameId={orig.id} />}
+        {orig && <GameAiSetup gameId={orig.id} />}
         {orig && <AchievementsSetup gameId={orig.id} />}
         {orig && <BoardsSetup gameId={orig.id} mainName={orig.board_name} mainNameDe={orig.board_name_de} />}
         {orig && <CosmeticsSetup gameId={orig.id} />}
