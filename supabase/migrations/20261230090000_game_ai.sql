@@ -9,7 +9,8 @@
 --    the admin sets (ai_settings.game_default_quota) and the admin's own value per developer
 --    (game_ai_devs). It is a pot of its own: it doesn't use the developer's other AI quota.
 --  * Only logged-in players can talk to a game's AI, each with a number of messages per hour
---    and game (limit "ai_game" on /admin/limits). Toki's monthly cap applies to everything.
+--    and game and in all games together (limits "ai_game" and "ai_game_all" on /admin/limits).
+--    Toki's monthly cap applies to everything.
 -- Every call is a row in ai_usage (feature "game", user_id = the game's developer, game_id), so
 -- the cost per developer and game is known, e.g. for billing the use later on.
 -- What players write and what the AI answers is never stored.
@@ -97,7 +98,7 @@ alter table public.ai_usage add constraint ai_usage_feature_check check (feature
   'translate', 'similar', 'suggest', 'help', 'learn', 'release', 'describe', 'summary',
   'connect', 'connect_steps', 'connect_quick', 'moderate', 'game', 'test'));
 
--- Messages per hour count per player and game ("game:<id>").
+-- Messages per hour count per player and game ("game:<id>"), and per player in all games ("game").
 alter table public.ai_free_limits drop constraint if exists ai_free_limits_feature_check;
 alter table public.ai_free_limits add constraint ai_free_limits_feature_check check (char_length(feature) <= 50);
 
