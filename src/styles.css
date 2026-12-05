@@ -255,7 +255,7 @@ h1, h2 { text-wrap: balance; }
   .sechead .chips::-webkit-scrollbar { display: none; }
   .chips button { flex: none; padding: 7px 12px; }
 
-  .frame { aspect-ratio: 4 / 3; max-height: 70vh; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); width: auto; border-left: 0; border-right: 0; }
+  .frame { aspect-ratio: 4 / 3; max-height: 70vh; margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); width: auto; border-left: 0; border-right: 0; }
   .player-bar .actions { width: 100%; }
   .player-bar .actions .btn { flex: 1; padding-block: 11px; }
   .player-bar h1 { font-size: 24px; }
@@ -1965,7 +1965,12 @@ section:has(> .page-hero, > .page-head) > :is(.lead, .note, .hint, .msg, .check,
   .content section[id] { scroll-margin-top: 72px; }
 }
 @media (max-width: 860px) {
-  .player-bar.game-card { padding: 12px 14px; }
+  /* Phones: the game runs from edge to edge, so its card does too and sits flush under it as one
+     block (no inset box with a shadow), and the game starts right under the top bar. */
+  .player-bar.game-card { padding: 12px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px));
+    margin: -15px calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+    border-left: 0; border-right: 0; box-shadow: none; }
+  .content > .player:first-child > .frame:first-child:not(.pseudo-full):not(.is-full) { margin-top: -20px; border-top: 0; }
   .section-nav { margin: -12px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) -4px; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
   .section-nav a { padding: 10px 12px; }
 }
