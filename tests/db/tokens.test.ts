@@ -267,6 +267,8 @@ describe("trades", () => {
   });
 
   it("wait until trading opens", async () => {
+    // Pretend trading is still closed, whatever today's date is.
+    await t.admin("create or replace function public.trading_opens() returns timestamptz language sql stable as $$ select now() + interval '1 day' $$");
     await expect(offer(a, b.id, 10, [], 0, ["title.rookie"])).rejects.toThrow(/not_yet/);
     await t.admin("create or replace function public.trading_opens() returns timestamptz language sql stable as $$ select now() - interval '1 day' $$");
   });
