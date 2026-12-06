@@ -598,6 +598,29 @@ describe("a player's data", () => {
     ]);
   });
 
+  it("counts the days from before by what happened on them", async () => {
+    const sql = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "migrations", "20270108090000_wrapped_days.sql"), "utf8");
+    await played(a, game, "2026-11", 9000, 2);
+    await played(a, game2, "2026-11", 600, 1);
+    await played(b, game, "2026-11", 600, 4);
+    await t.admin("insert into game_achievements (game_id, id, name) values ($1, 'one', 'One'), ($1, 'two', 'Two'), ($1, 'three', 'Three')", [game.id]);
+    await t.admin(`insert into achievement_unlocks (user_id, game_id, achievement, unlocked_at) values
+      ($1, $2, 'one', '2026-11-03 10:00'), ($1, $2, 'two', '2026-11-03 18:00'), ($1, $2, 'three', '2026-11-09 12:00')`, [a.id, game.id]);
+    await t.admin("insert into game_scores (game_id, user_id, score, achieved_at) values ($1, $3, 10, '2026-11-20'), ($2, $3, 10, '2026-11-21'), ($1, $4, 5, '2026-11-20')", [game.id, game2.id, a.id, b.id]);
+    await t.admin("update playtime set first_day = '2026-11-02', last_day = '2026-11-25' where user_id = $1 and game_id = $2", [a.id, game.id]);
+    // (two statements, one at a time)
+    const start = sql.indexOf("with seen as (");
+    const second = sql.indexOf("with seen as (", start + 1);
+    await t.admin(sql.slice(start, sql.indexOf(";", start) + 1));
+    await t.admin(sql.slice(second, sql.indexOf(";", second) + 1));
+    // a: the 2nd, 3rd, 9th, 20th and 25th in one game, the 1st and the 21st in the other.
+    expect(await t.admin("select days from player_months where user_id = $1 and month = '2026-11-01'", [a.id])).toEqual([{ days: 7 }]);
+    expect(await t.admin("select days from play_months where user_id = $1 order by seconds desc", [a.id])).toEqual([{ days: 5 }, { days: 2 }]);
+    // Never fewer than were counted.
+    expect(await t.admin("select days from player_months where user_id = $1 and month = '2026-11-01'", [b.id])).toEqual([{ days: 4 }]);
+    expect(await t.admin("select days from play_months where user_id = $1", [b.id])).toEqual([{ days: 4 }]);
+  });
+
   it("counts the tokens from before, also what fell out of the history", async () => {
     const sql = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "migrations", "20270107090000_wrapped.sql"), "utf8");
     const backfill = sql.slice(sql.indexOf("with logged as ("), sql.indexOf(";", sql.indexOf("with logged as (")) + 1);
