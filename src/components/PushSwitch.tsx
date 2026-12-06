@@ -4,7 +4,8 @@ import { useI18n } from "../lib/i18n";
 import { disablePush, enablePush, pushState, type PushState } from "../lib/push";
 
 /**
- * "Get invites on this device": turns push notifications for game invites on or off here.
+ * "Notifications on this device": turns push notifications on or off here (what is sent is set
+ * for the account: PushSettings).
  * Nothing where the browser can't do it at all.
  */
 export function PushSwitch() {

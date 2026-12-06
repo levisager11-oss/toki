@@ -11,6 +11,7 @@ import { PageHead } from "../components/PageHead";
 import { useTitle } from "../lib/useTitle";
 import { INVITE_MS, joinPath } from "../lib/invites";
 import { PushSwitch } from "../components/PushSwitch";
+import { PushSettings } from "../components/PushSettings";
 import { reloadStanding } from "../lib/moderation";
 import { periodKind, periodName, validPeriod } from "../lib/wrapped";
 
@@ -250,6 +251,7 @@ export function Notifications() {
       )}
       <p className="note">{t("notif.kept")}</p>
       <PushSwitch />
+      <PushSettings />
     </section>
   );
 }

@@ -1,7 +1,8 @@
-// Push notifications for game invites: a friend who isn't on Toki right now gets the invite on
-// this device, if they turned it on here. Only invites are pushed. The service worker
-// (public/sw.js) shows them; the server (api/push.ts) sends them.
-// Rules: supabase/migrations/20261122100000_push.sql.
+// Push notifications: a player who isn't on Toki right now gets their notifications and private
+// messages on this device, if they turned push on here. Which kinds, and quiet hours, are set
+// once for the account (push_settings). The service worker (public/sw.js) shows them; the
+// server (api/push.ts) sends them.
+// Rules: supabase/migrations/20261122100000_push.sql and 20270111090000_push_settings.sql.
 import { api } from "./api";
 import { supabase } from "./supabase";
 
@@ -52,7 +53,7 @@ async function save(sub: PushSubscription, lang: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** Asks the player (the browser's own question) and turns invites on for this device. */
+/** Asks the player (the browser's own question) and turns push on for this device. */
 export async function enablePush(userId: string, lang: string): Promise<PushState> {
   const s = support();
   if (s !== "ok") return s;
@@ -96,7 +97,7 @@ function remember(userId: string, lang: string) {
 
 /**
  * Once a week, and when another account logs in on this device or the language changes: tells
- * the server this device still wants invites, for whoever is logged in now.
+ * the server this device still wants push notifications, for whoever is logged in now.
  */
 export async function keepPush(userId: string, lang: string): Promise<void> {
   if (support() !== "ok" || Notification.permission !== "granted") return;
@@ -114,7 +115,7 @@ export async function keepPush(userId: string, lang: string): Promise<void> {
 }
 
 /**
- * Logging out: this device stops getting the account's invites. The browser's permission
+ * Logging out: this device stops getting the account's push notifications. The browser's permission
  * stays, so whoever logs in here next gets theirs (keepPush).
  */
 export async function forgetPush(): Promise<void> {
@@ -128,7 +129,46 @@ export async function forgetPush(): Promise<void> {
   if (sub) await supabase.rpc("remove_push_subscription", { p_endpoint: sub.endpoint });
 }
 
-/** After inviting a friend: the server pushes the invite to their devices, if they aren't on Toki. */
-export function pushInvite(friendId: string): void {
-  api("/api/push", { method: "POST", body: JSON.stringify({ to: friendId }) }).catch(() => {});
+/** The kinds of push notifications a player can turn off (push_settings.off). */
+export const PUSH_KINDS = ["invites", "friends", "chat", "posts", "news", "account"] as const;
+export type PushKind = (typeof PUSH_KINDS)[number];
+
+/** Which kinds are off, and quiet hours in minutes after midnight on the player's clock. */
+export interface PushSettings {
+  off: PushKind[];
+  quiet: { from: number; to: number } | null;
+}
+
+/** Quiet hours when a player first turns them on: 22:00 to 07:00. */
+export const QUIET_DEFAULT = { from: 22 * 60, to: 7 * 60 };
+
+export async function loadPushSettings(): Promise<PushSettings> {
+  const { data, error } = await supabase.from("push_settings").select("off, quiet_from, quiet_to").maybeSingle();
+  if (error) throw new Error(error.message);
+  const row = data as { off: string[]; quiet_from: number | null; quiet_to: number | null } | null;
+  return {
+    off: (row?.off ?? []).filter((k): k is PushKind => (PUSH_KINDS as readonly string[]).includes(k)),
+    quiet: row && row.quiet_from !== null && row.quiet_to !== null ? { from: row.quiet_from, to: row.quiet_to } : null,
+  };
+}
+
+/** Saved for the whole account, with this device's time zone for the quiet hours. */
+export async function savePushSettings(s: PushSettings): Promise<void> {
+  let tz: string | null = null;
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
+  } catch {
+    /* no time zone: quiet hours go by UTC */
+  }
+  const { error } = await supabase.rpc("save_push_settings", {
+    p_off: s.off, p_quiet_from: s.quiet?.from ?? null, p_quiet_to: s.quiet?.to ?? null, p_tz: tz,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** "22:00" for 1320, and back (null for something that isn't a time). */
+export const minutesToTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+export function timeToMinutes(s: string): number | null {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(s);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }

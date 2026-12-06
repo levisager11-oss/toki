@@ -1,5 +1,5 @@
-/* Toki's service worker. It shows game invites that arrive while Toki is closed (push
-   notifications) and opens the game when one is tapped. It caches nothing and leaves every
+/* Toki's service worker. It shows notifications that arrive while Toki is closed (push
+   notifications: invites, messages and the rest) and opens their page when one is tapped. It caches nothing and leaves every
    request alone. */
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });

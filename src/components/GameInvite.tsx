@@ -9,7 +9,6 @@ import { useGames } from "../lib/useGames";
 import { HOST_MESSAGE, hostFromMessage, invitePath, joinPath, maxPlayers, NAME_MAX, nameMessage, namesFromMessage, roomCode, roomFromMessage } from "../lib/invites";
 import { usePlayerName } from "../lib/playerName";
 import { openParty } from "../lib/party";
-import { pushInvite } from "../lib/push";
 import { inviteToGame, isOnline, markNotificationsRead, myFriends, SocialError, type FriendRow, type Person } from "../lib/social";
 import { clearInvite, nudge, refreshBadges, setParty, useBadges } from "../lib/useBadges";
 import type { Game } from "../lib/types";
@@ -207,8 +206,8 @@ export function useGameInvites(game: Game | undefined, bridge: RoomBridge, start
       try {
         await inviteToGame(friendId, gameId, withCode);
         nudge(friendId);
-        // A friend who isn't on Toki gets it on their phone or computer, if they turned that on.
-        pushInvite(friendId);
+        // A friend who isn't on Toki gets it on their phone or computer, if they turned that on
+        // (the database sends it: 20270111090000_push_settings.sql).
         // Whoever invites has a party now: the friend who accepts is in it.
         refreshBadges();
         setSent((s) => ({ ...s, [friendId]: Date.now() }));

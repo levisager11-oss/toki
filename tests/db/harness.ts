@@ -42,6 +42,12 @@ create publication supabase_realtime;
 create schema cron;
 create function cron.schedule(job text, sched text, command text) returns bigint language sql as $$ select 1::bigint $$;
 create function cron.unschedule(job text) returns boolean language sql as $$ select true $$;
+
+-- pg_net: the calls the database makes are written down here instead of sent.
+create schema net;
+create table net.calls (id bigint generated always as identity primary key, url text, body jsonb);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+  returns bigint language sql as $$ insert into net.calls (url, body) values (url, body) returning id $$;
 `;
 
 /** Every database change, in the order they were applied. */
@@ -50,7 +56,8 @@ function migrations(): string[] {
   const schema = readFileSync(join(ROOT, "supabase", "schema.sql"), "utf8").replace(/create extension if not exists pg_cron;/g, "");
   const dir = join(ROOT, "supabase", "migrations");
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
-  return [schema, ...files.map((f) => readFileSync(join(dir, f), "utf8"))];
+  // Nor is pg_net: net.http_post above stands in for it.
+  return [schema, ...files.map((f) => readFileSync(join(dir, f), "utf8").replace(/create extension if not exists pg_net;/g, ""))];
 }
 
 export type Who = { id: string } | null;

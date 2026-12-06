@@ -1,7 +1,8 @@
 import { createDecipheriv, createECDH, createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { Db } from "../server/db";
-import { inviteMessage, knownService, pushInvite, pushKeys, sendPush, type Device, type InvitePush, type PushKeys } from "../server/push";
+import { flushPushes, knownService, pushKeys, sendPush, type Device, type PushKeys, type TakenPushes } from "../server/push";
+import { PUSH_TEXTS, pushMessage, pushTtl, type QueuedPush } from "../server/pushText";
 import { decrypt } from "../server/secrets";
 
 const b64url = (b: Buffer) => b.toString("base64url");
@@ -37,10 +38,11 @@ const keys: PushKeys = { publicKey: "", privateKey: "" };
   keys.publicKey = b64url(e.generateKeys());
   keys.privateKey = b64url(e.getPrivateKey());
 }
-const invite: InvitePush = { from: "mia", title: "Apex", slug: "apex", code: "ABCD", party: "11111111-1111-4111-8111-111111111111", devices: null };
+const invite: QueuedPush = { kind: "game_invite", who: "mia", data: { title: "Apex", game: "g1", slug: "apex", code: "ABCD", party: "11111111-1111-4111-8111-111111111111" } };
+const inviteMessage = (p: QueuedPush, lang: string) => pushMessage(p, lang);
 
 /** The few database calls the push code makes. */
-function db(start: { secret?: string; push?: InvitePush | null } = {}) {
+function db(start: { secret?: string; push?: TakenPushes[] } = {}) {
   const state = { secret: start.secret, removed: [] as string[], inserts: 0 };
   const api = {
     select: async () => (state.secret === undefined ? [] : [{ value: state.secret }]),
@@ -49,7 +51,7 @@ function db(start: { secret?: string; push?: InvitePush | null } = {}) {
       if (state.secret === undefined || prefer.includes("merge-duplicates")) state.secret = row.value;
       return [];
     },
-    rpc: async () => start.push ?? null,
+    rpc: async () => start.push?.shift() ?? { items: [], more: false },
     remove: async (_table: string, query: string) => {
       state.removed.push(decodeURIComponent(query.replace("endpoint=eq.", "")));
       return null;
@@ -64,8 +66,9 @@ describe("a pushed invite", () => {
       title: "Toki", body: "@mia invites you to play Apex", url: "/game/apex?room=ABCD&party=11111111-1111-4111-8111-111111111111", tag: "invite:mia",
     });
     expect(inviteMessage(invite, "de").body).toBe("@mia lädt dich zu Apex ein");
-    expect(inviteMessage({ ...invite, party: null }, "en").url).toBe("/game/apex?room=ABCD");
-    expect(inviteMessage({ ...invite, slug: null }, "en").url).toBe("/notifications"); // the game is gone
+    expect(inviteMessage({ ...invite, data: { ...invite.data, party: null } }, "en").url).toBe("/game/apex?room=ABCD");
+    expect(inviteMessage({ ...invite, data: { ...invite.data, slug: undefined } }, "en").url).toBe("/notifications"); // the game is gone
+    expect(pushTtl("game_invite")).toBe(20 * 60);
   });
 
   it("reaches the device signed and readable only by it", async () => {
@@ -114,21 +117,83 @@ describe("a pushed invite", () => {
     expect(called).toBe(false);
   });
 
-  it("goes to each of the friend's devices in its language, and forgets the ones that are gone", async () => {
+  it("goes to each of the player's devices in its language, and forgets the ones that are gone", async () => {
     const phone = device("https://web.push.apple.com/phone");
     const old = device("https://fcm.googleapis.com/fcm/send/old");
+    const laptop = device("https://fcm.googleapis.com/fcm/send/laptop");
     phone.sub.lang = "de";
-    const { db: d, state } = db({ push: { ...invite, devices: [phone.sub, old.sub] } });
+    const chat: QueuedPush = { kind: "chat", who: "leo", data: { chat: "c1", group: false, title: null, body: "gg" } };
+    const { db: d, state } = db({ push: [
+      { items: [{ ...invite, devices: [phone.sub, old.sub] }], more: true },
+      { items: [{ ...chat, devices: [laptop.sub] }, { ...chat, devices: null }], more: false },
+    ] });
     const got: Record<string, Buffer> = {};
+    const ttl: Record<string, string> = {};
     const fetchImpl = (async (url: string, init: RequestInit) => {
       got[url] = Buffer.from(init.body as unknown as Buffer);
+      ttl[url] = (init.headers as Record<string, string>).TTL;
       return new Response(null, { status: url.includes("old") ? 410 : 201 });
     }) as unknown as typeof fetch;
-    expect(await pushInvite(d, { serviceKey: "sk", push: keys }, "a", "b", fetchImpl)).toBe(1);
+    expect(await flushPushes(d, { serviceKey: "sk", push: keys }, fetchImpl)).toBe(2);
     expect(JSON.parse(phone.read(got[phone.sub.endpoint])).body).toBe("@mia lädt dich zu Apex ein");
+    expect(JSON.parse(laptop.read(got[laptop.sub.endpoint]))).toEqual({ title: "@leo", body: "gg", url: "/chat/c1", tag: "chat:c1" });
+    expect(Number(ttl[laptop.sub.endpoint])).toBe(3600);
     expect(state.removed).toEqual([old.sub.endpoint]);
-    // Nothing to push (no fresh invite, the friend is on Toki, or has no device).
-    expect(await pushInvite(db().db, { serviceKey: "sk", push: keys }, "a", "b", fetchImpl)).toBe(0);
+    // Nothing waiting.
+    expect(await flushPushes(db().db, { serviceKey: "sk", push: keys }, fetchImpl)).toBe(0);
+  });
+});
+
+describe("what a push says", () => {
+  const say = (kind: string, data: Record<string, unknown> = {}, who: string | null = "mia", lang = "en") => pushMessage({ kind, who, data }, lang);
+
+  it("has a line and a page for every kind of notification, in both languages", () => {
+    const kinds = ["fb_reply", "fb_status", "friend_request", "friend_accept", "group_add", "score_beaten", "game_invite", "dev_news",
+      "game_idea", "moderation", "report_done", "application", "level_up", "trade", "review", "review_reply", "follow_news",
+      "appeal_answer", "game_ai", "wrapped", "chat"];
+    for (const lang of ["en", "de"]) {
+      for (const kind of kinds) {
+        const m = say(kind, { title: "Apex", chat: "c1", post: "p1", idea: "i1", slug: "apex", period: "2026-11", body: "hi" }, "mia", lang);
+        expect(m.body, kind).not.toMatch(/\{\w+\}|undefined|null/);
+        expect(m.body.length, kind).toBeGreaterThan(1);
+        expect(m.url, kind).toMatch(/^\/[^/\\]/);
+      }
+    }
+    expect(say("something_new").body).toBe("Something new on Toki");
+  });
+
+  it("reads like the notifications page", () => {
+    expect(say("friend_request")).toEqual({ title: "Toki", body: "@mia wants to be your friend", url: "/friends", tag: "friend:mia" });
+    expect(say("friend_accept", {}, "mia", "de").body).toBe("@mia hat deine Freundschaftsanfrage angenommen");
+    expect(say("fb_status", { post: "p1", title: "Lag", status: "done", version: "1.2" }).body).toBe("“Lag” was fixed in 1.2");
+    expect(say("fb_status", { post: "p1", title: "Lag", status: "planned" }, null, "de").body).toBe("„Lag“ ist jetzt: Geplant");
+    expect(say("review", { slug: "apex", title: "Apex", stars: 1 })).toMatchObject({ body: "@mia reviewed your game “Apex”: 1 star", url: "/game/apex#reviews" });
+    expect(say("score_beaten", { slug: "apex", game_title: "Apex Now", title: "Apex" }).body).toBe("@mia pushed you out of the top 3 in Apex Now");
+    expect(say("wrapped", { period: "2026-11" }, null)).toMatchObject({ body: "Your stats for November 2026 are ready", url: "/stats?p=2026-11" });
+    expect(say("wrapped", { period: "2026" }, null, "de")).toMatchObject({ body: "Dein Toki Wrapped 2026 ist da", url: "/wrapped/2026" });
+    expect(say("follow_news", { slug: "apex", title: "Apex", version: "2.0" }).url).toBe("/game/apex/updates");
+    expect(say("level_up", { level: 5, tokens: 50 }, null).body).toBe("You reached level 5 and got 50 Toki Tokens");
+    expect(say("moderation", { action: "warn" }, null).url).toBe("/notifications");
+  });
+
+  it("shows a group message with the group's name and who wrote it", () => {
+    expect(say("chat", { chat: "c9", group: true, title: "Squad", body: "game tonight?" })).toEqual({
+      title: "Squad", body: "@mia: game tonight?", url: "/chat/c9", tag: "chat:c9",
+    });
+  });
+
+  it("only ever opens a page on Toki", () => {
+    expect(say("fb_reply", { post: "../../evil" }).url).toBe("/feedback");
+    expect(say("score_beaten", { slug: "//evil.example" }).url).toBe("/notifications");
+    expect(say("chat", { chat: "x/../../y", body: "hi" }).url).toBe("/chat");
+    expect(say("friend_accept", {}, "a/b").url).toBe("/friends");
+  });
+
+  it("writes German the way Toki does", () => {
+    for (const text of Object.values(PUSH_TEXTS.de)) {
+      expect(text).not.toMatch(/ß|“[^„]*”|"/);
+    }
+    expect(Object.keys(PUSH_TEXTS.de).sort()).toEqual(Object.keys(PUSH_TEXTS.en).sort());
   });
 });
 

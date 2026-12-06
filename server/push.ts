@@ -1,14 +1,19 @@
-// Push notifications for game invites (Web Push): a friend who isn't on Toki gets the invite on
-// the devices where they turned that on. Rules: supabase/migrations/20261122100000_push.sql.
+// Push notifications (Web Push): a player who isn't on Toki gets their notifications and private
+// messages on the devices where they turned push on, as their settings say. The database queues
+// them and calls /api/push, which sends what waits (flushPushes). What a push says:
+// server/pushText.ts. Rules: supabase/migrations/20261122100000_push.sql and
+// 20270111090000_push_settings.sql.
 //
 // Push services only take messages signed with the sender's key pair. Toki makes its pair the
 // first time it is needed and keeps it with the other server secrets (encrypted); a pair set
 // in Vercel (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY) wins.
 import webpush from "web-push";
-import { joinPath } from "../src/lib/invites.js";
 import type { Db } from "./db.js";
 import type { ServerEnv } from "./env.js";
+import { pushMessage, pushTtl, type PushMessage, type QueuedPush } from "./pushText.js";
 import { decrypt, encrypt } from "./secrets.js";
+
+export type { PushMessage } from "./pushText.js";
 
 export interface PushKeys {
   publicKey: string;
@@ -22,14 +27,10 @@ export interface Device {
   lang: string;
 }
 
-/** What take_invite_push hands over: the invite, and the friend's devices. */
-export interface InvitePush {
-  from: string;
-  title: string;
-  slug: string | null;
-  code: string;
-  party: string | null;
-  devices: Device[] | null;
+/** What take_pushes hands over: what waits, with the player's devices. */
+export interface TakenPushes {
+  items: (QueuedPush & { devices: Device[] | null })[];
+  more: boolean;
 }
 
 const validKeys = (k: Partial<PushKeys> | null | undefined): k is PushKeys => !!k && typeof k.publicKey === "string" && typeof k.privateKey === "string" && k.publicKey.length > 60 && k.privateKey.length > 30;
@@ -70,36 +71,17 @@ export function knownService(endpoint: string): boolean {
   }
 }
 
-export interface PushMessage {
-  title: string;
-  body: string;
-  /** The page on Toki a tap opens. */
-  url: string;
-  /** A newer invite from the same friend replaces the earlier notification. */
-  tag: string;
-}
-
-export function inviteMessage(p: Pick<InvitePush, "from" | "title" | "slug" | "code" | "party">, lang: string): PushMessage {
-  const who = `@${p.from}`;
-  return {
-    title: "Toki",
-    body: lang === "de" ? `${who} lädt dich zu ${p.title} ein` : `${who} invites you to play ${p.title}`,
-    url: p.slug ? joinPath(p.slug, p.code, p.party) : "/notifications",
-    tag: `invite:${p.from}`,
-  };
-}
-
-// An invite is good for half an hour; a phone that was offline longer doesn't need it any more.
-const TTL_SECONDS = 20 * 60;
-
-/** "gone": the device doesn't take messages any more (or was never a real one), so it can be deleted. */
-export async function sendPush(device: Device, message: PushMessage, keys: PushKeys, fetchImpl: typeof fetch = fetch): Promise<"sent" | "gone" | "failed"> {
+/**
+ * "gone": the device doesn't take messages any more (or was never a real one), so it can be deleted.
+ * ttl: how long the push service keeps trying while the device is offline, in seconds.
+ */
+export async function sendPush(device: Device, message: PushMessage, keys: PushKeys, fetchImpl: typeof fetch = fetch, ttl = 20 * 60): Promise<"sent" | "gone" | "failed"> {
   if (!knownService(device.endpoint)) return "gone";
   try {
     const req = webpush.generateRequestDetails(
       { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
       JSON.stringify(message),
-      { vapidDetails: { subject: "https://www.playtoki.app", ...keys }, TTL: TTL_SECONDS, urgency: "high", contentEncoding: "aes128gcm" },
+      { vapidDetails: { subject: "https://www.playtoki.app", ...keys }, TTL: ttl, urgency: "high", contentEncoding: "aes128gcm" },
     );
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(req.headers)) if (k.toLowerCase() !== "content-length") headers[k] = String(v);
@@ -113,13 +95,28 @@ export async function sendPush(device: Device, message: PushMessage, keys: PushK
   }
 }
 
-/** Pushes the invite p_from just sent to p_to, if there is one to push. Returns how many devices got it. */
-export async function pushInvite(db: Db, env: Pick<ServerEnv, "serviceKey" | "push">, from: string, to: string, fetchImpl: typeof fetch = fetch): Promise<number> {
-  const push = await db.rpc<InvitePush | null>("take_invite_push", { p_from: from, p_to: to });
-  if (!push?.devices?.length) return 0;
+/**
+ * Sends what waits in the queue, in rounds of 100, until it's empty or time is nearly up (the
+ * database calls again for the rest). Returns how many pushes reached a device.
+ */
+export async function flushPushes(db: Db, env: Pick<ServerEnv, "serviceKey" | "push">, fetchImpl: typeof fetch = fetch, budgetMs = 20_000): Promise<number> {
+  const until = Date.now() + budgetMs;
+  // First the key pair: taken pushes are gone from the queue, so nothing is taken without it.
   const keys = await pushKeys(db, env);
-  const results = await Promise.all(push.devices.map((d) => sendPush(d, inviteMessage(push, d.lang), keys, fetchImpl)));
-  await Promise.all(push.devices.map((d, i) =>
-    results[i] === "gone" ? db.remove("push_subscriptions", `endpoint=eq.${encodeURIComponent(d.endpoint)}`).catch(() => {}) : null));
-  return results.filter((r) => r === "sent").length;
+  let sent = 0;
+  for (let round = 0; round < 50 && Date.now() < until; round++) {
+    const taken = await db.rpc<TakenPushes | null>("take_pushes", { p_limit: 100 });
+    // Nothing taken: empty, or another call is sending the rest right now.
+    if (!taken?.items?.length) break;
+    const items = taken.items.filter((i) => i.devices?.length);
+    if (items.length) {
+      const jobs = items.flatMap((i) => i.devices!.map((d) => ({ d, i })));
+      const results = await Promise.all(jobs.map(({ d, i }) => sendPush(d, pushMessage(i, d.lang), keys, fetchImpl, pushTtl(i.kind))));
+      sent += results.filter((r) => r === "sent").length;
+      const gone = [...new Set(jobs.filter((_, n) => results[n] === "gone").map(({ d }) => d.endpoint))];
+      await Promise.all(gone.map((e) => db.remove("push_subscriptions", `endpoint=eq.${encodeURIComponent(e)}`).catch(() => {})));
+    }
+    if (!taken.more) break;
+  }
+  return sent;
 }
