@@ -1163,6 +1163,7 @@ export const devDe: Record<GroupKey["dev"], string> = {
   "bot.admin.g.payOn": "Stripe ist eingerichtet",
   "bot.admin.steps": "So öffnest du die KI in Spielen für alle Entwickler:",
   "bot.admin.step.terms": "Warten, bis die neuen Nutzungsbedingungen für KI-Guthaben gelten ({date}).",
+  "bot.admin.step.termsAgain": "Die Nutzungsbedingungen für KI-Guthaben in einem Toki-Update neu ankündigen, mindestens 14 Tage bevor sie gelten (sie sind vorerst auf Eis gelegt).",
   "bot.admin.step.open": "Unten auf „Für alle Entwickler öffnen“ drücken.",
   "bot.admin.stepDone": "erledigt",
   "bot.admin.tab.games": "Spiele",

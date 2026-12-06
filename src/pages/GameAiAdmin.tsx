@@ -136,7 +136,7 @@ function Glance({ data, onDone, go }: { data: AdminGameAi; onDone: () => void; g
           <p className="sub">{t("bot.admin.steps")}</p>
           <ol className="ai-steps">
             {step(b.connected && !b.test, <>{t("bot.admin.step.pay")} <button type="button" className="linkish" onClick={() => go("money")}>{t("bot.admin.step.payGo")}</button></>)}
-            {step(termsOk, t("bot.admin.step.terms", { date: termsDate }))}
+            {step(termsOk, credit?.withdrawn ? t("bot.admin.step.termsAgain") : t("bot.admin.step.terms", { date: termsDate }))}
             {step(false, t("bot.admin.step.open"))}
           </ol>
         </>
