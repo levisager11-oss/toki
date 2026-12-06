@@ -171,9 +171,14 @@ end $$;
 create function public.push_notification() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if public.push_wanted(new.user_id, public.push_category(new.kind)) then
-    perform public.push_enqueue(new.user_id, new.kind, new.actor_id, new.data);
-  end if;
+  -- A push that can't be queued never stops the notification itself.
+  begin
+    if public.push_wanted(new.user_id, public.push_category(new.kind)) then
+      perform public.push_enqueue(new.user_id, new.kind, new.actor_id, new.data);
+    end if;
+  exception when others then
+    null;
+  end;
   return null;
 end $$;
 create trigger push_notification after insert on public.notifications
@@ -195,6 +200,8 @@ begin
   if c.kind not in ('dm', 'group') then
     return null;
   end if;
+  -- A push that can't be queued never stops the message itself.
+  begin
   for m in
     select cm.user_id from public.chat_members cm
     where cm.chat_id = new.chat_id and cm.user_id <> new.author_id
@@ -209,6 +216,9 @@ begin
         'chat', c.id, 'group', c.kind = 'group', 'title', c.title, 'body', left(new.body, 140)));
     end if;
   end loop;
+  exception when others then
+    null;
+  end;
   return null;
 end $$;
 create trigger push_message after insert on public.messages
@@ -261,8 +271,8 @@ end $$;
 revoke execute on function public.push_retry() from public, anon, authenticated;
 select cron.schedule('push-retry', '* * * * *', $$select public.push_retry()$$);
 
--- Invites now go the same way as everything else.
-drop function public.take_invite_push(uuid, uuid);
+-- Invites now go the same way as everything else. take_invite_push stays until the server that
+-- still calls it is replaced (it does no harm; a later change removes it).
 
 -- ---------- the copy of your data ----------
 do $$

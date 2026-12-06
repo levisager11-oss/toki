@@ -101,20 +101,22 @@ export async function sendPush(device: Device, message: PushMessage, keys: PushK
  */
 export async function flushPushes(db: Db, env: Pick<ServerEnv, "serviceKey" | "push">, fetchImpl: typeof fetch = fetch, budgetMs = 20_000): Promise<number> {
   const until = Date.now() + budgetMs;
-  let keys: PushKeys | null = null;
+  // First the key pair: taken pushes are gone from the queue, so nothing is taken without it.
+  const keys = await pushKeys(db, env);
   let sent = 0;
   for (let round = 0; round < 50 && Date.now() < until; round++) {
     const taken = await db.rpc<TakenPushes | null>("take_pushes", { p_limit: 100 });
-    const items = (taken?.items ?? []).filter((i) => i.devices?.length);
+    // Nothing taken: empty, or another call is sending the rest right now.
+    if (!taken?.items?.length) break;
+    const items = taken.items.filter((i) => i.devices?.length);
     if (items.length) {
-      keys ??= await pushKeys(db, env);
       const jobs = items.flatMap((i) => i.devices!.map((d) => ({ d, i })));
-      const results = await Promise.all(jobs.map(({ d, i }) => sendPush(d, pushMessage(i, d.lang), keys!, fetchImpl, pushTtl(i.kind))));
+      const results = await Promise.all(jobs.map(({ d, i }) => sendPush(d, pushMessage(i, d.lang), keys, fetchImpl, pushTtl(i.kind))));
       sent += results.filter((r) => r === "sent").length;
       const gone = [...new Set(jobs.filter((_, n) => results[n] === "gone").map(({ d }) => d.endpoint))];
       await Promise.all(gone.map((e) => db.remove("push_subscriptions", `endpoint=eq.${encodeURIComponent(e)}`).catch(() => {})));
     }
-    if (!taken?.more) break;
+    if (!taken.more) break;
   }
   return sent;
 }
