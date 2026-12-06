@@ -64,6 +64,22 @@ export const LockIcon = () => (
 export const LogoutIcon = () => (
   <svg viewBox="0 0 16 16" aria-hidden="true" width="16" height="16"><path d="M6 2H2.5v12H6M10.5 4.5 14 8l-3.5 3.5M14 8H6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
 );
+/** A face: the emoji picker. */
+export const EmojiIcon = () => (
+  <svg viewBox="0 0 20 20" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6">
+    <circle cx="10" cy="10" r="7.25" />
+    <path d="M6.8 11.6c.8 1.4 1.9 2.1 3.2 2.1s2.4-.7 3.2-2.1" strokeLinecap="round" />
+    <path d="M7.5 7.6v1.2M12.5 7.6v1.2" strokeLinecap="round" strokeWidth="1.9" />
+  </svg>
+);
+/** A framed landscape: sending a picture. */
+export const PictureIcon = () => (
+  <svg viewBox="0 0 20 20" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+    <path d="M2.75 4.25h14.5v11.5H2.75z" />
+    <path d="m3 14.5 4.5-4.75 3.25 3.25 2-2 4.25 3.5" />
+    <circle cx="13.25" cy="7.75" r="1.25" />
+  </svg>
+);
 export const ClockIcon = () => (
   <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
     <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5ZM8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />

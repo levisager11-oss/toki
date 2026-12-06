@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useBadges, type ChatPreview } from "../lib/useBadges";
 import { Avatar } from "./Avatar";
+import { messagePreview } from "../lib/chatPictures";
 
 const SHOWN = "toki.msgpop.shown";
 const SHOW_MS = 8000;
@@ -73,7 +74,7 @@ export function MessagePopup() {
         <Avatar person={shown.from} size={36} />
         <span>
           <b>{shown.group && shown.title ? t("msgpop.inGroup", { who, title: shown.title }) : who}</b>
-          <span className="msgpop-text">{shown.body}</span>
+          <span className="msgpop-text">{messagePreview(shown.body, { picture: t("chat.preview.picture"), sticker: t("chat.preview.sticker") })}</span>
         </span>
       </Link>
       <button type="button" className="linkish" aria-label={t("msgpop.close")} onClick={() => setShown(null)}>×</button>

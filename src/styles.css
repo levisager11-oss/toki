@@ -1643,8 +1643,55 @@ main.content:focus { outline: none; }
 .switch-row input { margin-top: 3px; }
 .switch-row > span { display: flex; flex-direction: column; gap: 2px; }
 .switch-row small { color: var(--muted); }
-.sticker-btn { padding: 6px 8px; }
-.sticker-btn.on { background: var(--bg); }
+/* the message box's tools: emoji, stickers, pictures */
+.composer-tools { display: flex; gap: 4px; align-self: flex-end; }
+.tool-btn { width: 38px; height: 38px; padding: 0; border-color: var(--line); color: var(--muted); }
+.tool-btn:hover:not(:disabled), .tool-btn.on { color: var(--fg); border-color: var(--fg); }
+.tool-btn.on { background: var(--bg); }
+@media (max-width: 480px) {
+  .composer { gap: 6px; padding: 8px 10px; }
+  .composer-tools { gap: 2px; }
+  .tool-btn { width: 34px; }
+  .composer > .btn.primary { padding: 8px 10px; }
+}
+
+/* emoji: suggestions while typing ":jo", the picker, and messages of only emoji */
+.composer-wrap { position: relative; }
+.emoji-suggest { position: absolute; left: 16px; right: 16px; bottom: calc(100% - 4px); z-index: 5; list-style: none; margin: 0; padding: 4px; max-width: 360px; background: var(--surface); border: 1px solid var(--fg); box-shadow: 3px 3px 0 var(--fg); max-height: 260px; overflow-y: auto; }
+.emoji-suggest li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; cursor: pointer; }
+.emoji-suggest li.on { background: var(--accent); color: var(--accent-ink); }
+.emoji-suggest .e { font-size: 20px; line-height: 1; width: 24px; text-align: center; }
+.emoji-suggest .code { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emoji-pick { display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--surface); }
+.emoji-top { display: flex; gap: 6px; padding: 8px 8px 4px; }
+.emoji-top input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--bg); padding: 7px 10px; }
+.emoji-top input:focus { border-color: var(--fg); outline: none; }
+.emoji-top .icon-btn { width: 36px; height: 36px; padding: 0; flex: none; }
+.emoji-tabs { display: flex; gap: 2px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+.emoji-tabs button { flex: 1 0 34px; height: 34px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 18px; cursor: pointer; filter: grayscale(.7); opacity: .75; }
+.emoji-tabs button:hover, .emoji-tabs button.on { filter: none; opacity: 1; }
+.emoji-tabs button.on { border-bottom-color: var(--fg); }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 2px; padding: 6px 8px 8px; height: 216px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.emoji-grid > button { height: 38px; border: 1px solid transparent; background: none; font-size: 24px; line-height: 1; cursor: pointer; padding: 0; }
+.emoji-grid > button:hover, .emoji-grid > button:focus-visible { border-color: var(--fg); background: var(--bg); }
+.emoji-grid > p { grid-column: 1 / -1; margin: 8px 2px; }
+.chat-view.compact .emoji-grid { height: 168px; }
+.msg-row .body.jumbo { font-size: 38px; line-height: 1.2; }
+
+/* pictures in chats */
+.msg-picture { margin: 4px 0 2px 32px; }
+.chat-picture { display: block; max-height: 280px; max-width: 100%; padding: 0; border: 1px solid var(--line); background: var(--bg); cursor: zoom-in; overflow: hidden; }
+.chat-picture:disabled { cursor: default; }
+.chat-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.chat-picture.gone { display: flex; align-items: center; justify-content: center; padding: 10px; color: var(--muted); font-size: 13px; text-align: center; cursor: default; min-height: 60px; max-height: 140px; }
+.picture-view { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 48px 12px 12px; background: rgba(0, 0, 0, .86); }
+.picture-view img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); }
+.picture-view .picture-close { padding: 0; position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px; }
+.report-picture { margin: 2px 0; }
+.picture-draft { display: flex; gap: 12px; align-items: flex-start; padding: 10px 16px; border-top: 1px solid var(--line); }
+.picture-draft img { width: 96px; height: 96px; object-fit: cover; border: 1px solid var(--line); flex: none; }
+.picture-draft .sub { margin: 0 0 8px; font-size: 13px; }
+.picture-draft .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .cos-setup .cos-edit-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cos-setup .cos-edit-style { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cos-setup .cos-edit-style label { display: inline-flex; align-items: center; gap: 6px; }

@@ -4,6 +4,7 @@
 // developers), the push says it in general and opens the notifications page, which has the
 // whole line.
 import { joinPath } from "../src/lib/invites.js";
+import { messagePreview } from "../src/lib/chatPictures.js";
 
 /** One waiting push, as take_pushes() hands it over. */
 export interface QueuedPush {
@@ -27,6 +28,8 @@ type Lang = "en" | "de";
 
 const en = {
   invite: "{who} invites you to play {title}",
+  picture: "📷 Picture",
+  sticker: "Sticker",
   friendRequest: "{who} wants to be your friend",
   friendAccept: "{who} accepted your friend request",
   groupAdd: "{who} added you to “{title}”",
@@ -73,6 +76,8 @@ const en = {
 
 const de: Record<keyof typeof en, string> = {
   invite: "{who} lädt dich zu {title} ein",
+  picture: "📷 Bild",
+  sticker: "Sticker",
   friendRequest: "{who} möchte dein Freund sein",
   friendAccept: "{who} hat deine Freundschaftsanfrage angenommen",
   groupAdd: "{who} hat dich zu „{title}“ hinzugefügt",
@@ -158,7 +163,7 @@ export function pushMessage(p: QueuedPush, lang: string): PushMessage {
     }
     case "chat": {
       const chat = part(d.chat);
-      const body = str(d.body);
+      const body = messagePreview(str(d.body), { picture: T.picture, sticker: T.sticker });
       return d.group
         ? { title: str(d.title) || "Toki", body: `${who}: ${body}`, url: chat ? `/chat/${chat}` : "/chat", tag: `chat:${chat}` }
         : { title: who, body, url: chat ? `/chat/${chat}` : "/chat", tag: `chat:${chat}` };

@@ -101,7 +101,7 @@ export async function GET(request: Request) {
     if (!env.serviceKey) return json({ error: "not_configured" }, 503);
     const db = serviceDb(env.serviceKey);
     // Unused pictures go too (server/pictures.ts); that must not stop the games' clean-up.
-    const pics = await sweepPictures(db, env.serviceKey).catch(() => ({ pictures: 0 }));
+    const pics = await sweepPictures(db, env.serviceKey, 1000).catch(() => ({ pictures: 0 }));
     const { config } = await r2Config(db, env.serviceKey);
     if (!config) return json({ deleted: 0, ...pics });
     try {
