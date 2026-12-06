@@ -45,11 +45,10 @@ describe("pictures in chats", () => {
 
     await t.as(a, "delete from messages where id = $1", [id]);
     expect(await sees(b, name)).toBe(false); // gone with its message
-    // The uploader may delete the file; nobody else.
+    // Nobody deletes files from the browser (so a reported one stays): only the nightly cleanup.
+    await t.as(a, "delete from storage.objects where name = $1", [name]);
     await t.as(b, "delete from storage.objects where name = $1", [name]);
     expect(await t.admin("select 1 from storage.objects where name = $1", [name])).toHaveLength(1);
-    await t.as(a, "delete from storage.objects where name = $1", [name]);
-    expect(await t.admin("select 1 from storage.objects where name = $1", [name])).toHaveLength(0);
   });
 
   it("can't be uploaded to someone else's folder, a chat one isn't in, or an open room", async () => {
@@ -83,16 +82,27 @@ describe("pictures in chats", () => {
     await expect(upload(a, file(dm, a))).rejects.toThrow(/row-level security/);
   });
 
-  it("count towards the pictures a day", async () => {
+  it("count towards the pictures a day, also once deleted", async () => {
     const { a, dm } = await friendsChat();
-    await t.admin("insert into limit_overrides (user_id, key, value) values ($1, 'pictures_day', 1)", [a.id]);
+    await t.admin("insert into limit_overrides (user_id, key, value) values ($1, 'pictures_day', 2)", [a.id]);
     const first = file(dm, a);
     await upload(a, first);
-    await say(a, dm, message(first));
+    const id = await say(a, dm, message(first));
+    await t.as(a, "delete from messages where id = $1", [id]); // doesn't give it back
     const second = file(dm, a);
-    await upload(a, second); // twice the limit may be uploaded
-    await expect(say(a, dm, message(second))).rejects.toThrow("rate_limited:pictures_day");
-    await expect(upload(a, file(dm, a))).rejects.toThrow(/row-level security/);
+    await upload(a, second);
+    const third = file(dm, a);
+    await upload(a, third); // uploaded while one was left
+    await say(a, dm, message(second));
+    await expect(say(a, dm, message(third))).rejects.toThrow("rate_limited:pictures_day");
+    await expect(upload(a, file(dm, a))).rejects.toThrow(/row-level security/); // none left today
+    // A new day starts again.
+    await t.admin("update picture_counts set day = current_date - 1 where user_id = $1", [a.id]);
+    await say(a, dm, message(third));
+    expect(await t.admin("select n from picture_counts where user_id = $1", [a.id])).toEqual([{ n: 1 }]);
+    const data = await rpc<Record<string, unknown[]>>(a, "export_my_data");
+    expect(data.pictures_sent_today).toHaveLength(1);
+    await expect(t.as(a, "select * from picture_counts")).rejects.toThrow(/permission denied/);
   });
 
   it("stay visible to moderators while a report names them", async () => {

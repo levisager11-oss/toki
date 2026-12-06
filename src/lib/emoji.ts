@@ -93,7 +93,8 @@ export function searchEmoji(set: EmojiSet, query: string, limit = 8): Emoji[] {
 
 // What may follow ":" in a shortcode being typed: letters (also German ones for searching German
 // names), digits, "_", "+" and "-".
-const TYPING = /(?:^|[\s([{"'„“])(:([a-z0-9_+\-äöüß]{2,40}))$/i;
+// A code starts anywhere but right after a letter, digit, ":" or "/" (so not in "12:30" or links).
+const TYPING = /(?:^|[^a-z0-9:/])(:([a-z0-9_+\-äöüß]{2,40}))$/i;
 
 /** A shortcode being typed right before the cursor (":jo"): where it starts and what's typed after ":". */
 export function shortcodeAt(text: string, caret: number): { start: number; query: string } | null {
@@ -102,9 +103,16 @@ export function shortcodeAt(text: string, caret: number): { start: number; query
   return { start: caret - m[1].length, query: m[2] };
 }
 
-/** Every complete ":code:" that names an emoji, swapped for the emoji ("gg :fire:" → "gg 🔥"). */
+/**
+ * Every complete ":code:" that names an emoji, swapped for the emoji ("gg :fire:" → "gg 🔥"):
+ * only where a code can start (not right after a letter, digit, ":" or "/"; several codes in a
+ * row are fine), so "std::a::b", "3:x:5" or a link stays as it is.
+ */
 export function replaceShortcodes(text: string, set: EmojiSet): string {
-  return text.replace(/:([a-z0-9_+\-]{1,40}):/gi, (whole, code: string) => set.byCode.get(code.toLowerCase())?.e ?? whole);
+  return text.replace(/(^|[^a-z0-9:/])((?::[a-z0-9_+\-]{1,40}:)+)/gi, (whole, before: string, run: string) => {
+    const emoji = run.slice(1, -1).split("::").map((c) => set.byCode.get(c.toLowerCase())?.e);
+    return emoji.every(Boolean) ? before + emoji.join("") : whole;
+  });
 }
 
 /** Whether the text has something that looks like a complete ":code:" (then the list is needed before sending). */

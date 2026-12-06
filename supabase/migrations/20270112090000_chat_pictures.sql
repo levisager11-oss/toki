@@ -6,7 +6,11 @@
 --   "chat-pictures" as <chat>/<player>/<random>.webp. Then it sends the message
 --   "[picture:<that name>:<width>x<height>]".
 -- * Only members of the chat see a picture, and only while its message exists; moderators also
---   see pictures that were reported. A deleted message hides its picture right away.
+--   see pictures that were reported. A deleted message hides its picture right away. Nobody
+--   deletes a file from the browser, so a reported picture stays for the moderators even if its
+--   sender deletes the message; the nightly cleanup deletes the files.
+-- * Pictures a day are counted in one row per player (picture_counts), so deleting a picture
+--   doesn't give it back.
 -- * Pictures go after keep_times 'chat_pictures' (7 days), with their messages. Files nothing
 --   uses any more (a deleted or old message, an upload that was never sent) are deleted by the
 --   nightly cleanup (unused_pictures, server/pictures.ts), unless an open report still names them.
@@ -20,6 +24,26 @@ insert into public.limits (key, who, player, creator, min_value, max_value, sort
 insert into public.keep_times (key, value, unit, min_value, max_value, sort) values
   ('chat_pictures', 7, 'days', 1, 30, 12);
 
+-- How many pictures a player sent today: one row per player, overwritten each day.
+create table public.picture_counts (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  day date not null default current_date,
+  n integer not null default 0
+);
+alter table public.picture_counts enable row level security;
+-- Only the functions below use it.
+revoke all on public.picture_counts from anon, authenticated;
+
+-- Pictures sent today by this player.
+create function public.pictures_today(p_user uuid) returns integer
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select n from public.picture_counts where user_id = p_user and day = current_date), 0)
+$$;
+revoke execute on function public.pictures_today(uuid) from public, anon, authenticated;
+
+-- Finding a chat's pictures quickly (there are few: they go after 7 days).
+create index messages_pictures_idx on public.messages(chat_id) where body like '[picture:%';
+
 -- The file name in a picture message, or null for any other message.
 create function public.picture_name(p_body text) returns text
 language sql immutable set search_path = '' as $$
@@ -27,7 +51,8 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- Whether the signed-in player may upload this file: into their own folder of a chat with friends
--- they're in, at most twice their daily pictures (a picture that wasn't sent can be tried again).
+-- they're in, while they still have pictures left today, and at most twice their daily pictures
+-- (a picture that wasn't sent can be tried again).
 create function public.can_upload_chat_picture(p_name text) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -57,7 +82,7 @@ begin
     end if;
   end if;
   v_limit := public.limit_of(v_me, 'pictures_day');
-  return v_limit is null or (
+  return v_limit is null or public.pictures_today(v_me) < v_limit and (
     select count(*) from storage.objects o
     where o.bucket_id = 'chat-pictures' and o.name like '%/' || v_me::text || '/%' and o.created_at > now() - interval '1 day'
   ) < 2 * v_limit;
@@ -79,10 +104,10 @@ begin
     return false;
   end;
   if public.is_chat_member(v_chat) and exists (
-    select 1 from public.messages m where m.chat_id = v_chat and public.picture_name(m.body) = p_name) then
+    select 1 from public.messages m where m.chat_id = v_chat and m.body like '[picture:' || p_name || ':%') then
     return true;
   end if;
-  return public.is_mod() and exists (select 1 from public.message_reports r where public.picture_name(r.body) = p_name);
+  return public.is_mod() and exists (select 1 from public.message_reports r where r.body like '[picture:' || p_name || ':%');
 end $$;
 
 revoke execute on function public.can_upload_chat_picture(text), public.can_see_chat_picture(text) from public, anon;
@@ -93,9 +118,7 @@ create policy "players upload chat pictures" on storage.objects for insert to au
 -- The uploader always sees their own (so they can delete them, which needs seeing them).
 create policy "chat members see chat pictures" on storage.objects for select to authenticated
   using (bucket_id = 'chat-pictures' and (split_part(name, '/', 2) = (select auth.uid())::text or public.can_see_chat_picture(name)));
--- The uploader may delete their own pictures (a picture they didn't send, or their deleted message's).
-create policy "players delete own chat pictures" on storage.objects for delete to authenticated
-  using (bucket_id = 'chat-pictures' and split_part(name, '/', 2) = (select auth.uid())::text);
+-- No delete policy: files are only deleted by the nightly cleanup (see above).
 
 -- A picture message must name a picture its author uploaded to this chat, in a chat with friends,
 -- and counts towards the pictures a day. Anything else that looks like one is refused.
@@ -118,8 +141,11 @@ begin
     or not exists (select 1 from storage.objects o where o.bucket_id = 'chat-pictures' and o.name = v_name) then
     raise exception 'bad_picture' using errcode = 'P0001';
   end if;
-  perform public.check_limit(v_me, 'pictures_day',
-    (select count(*) from public.messages where author_id = v_me and body like '[picture:%' and created_at > now() - interval '1 day'));
+  perform public.limit_lock(v_me);
+  perform public.check_limit(v_me, 'pictures_day', public.pictures_today(v_me));
+  insert into public.picture_counts (user_id, day, n) values (v_me, current_date, 1)
+    on conflict (user_id) do update
+      set n = case when picture_counts.day = current_date then picture_counts.n + 1 else 1 end, day = current_date;
   return new;
 end $$;
 revoke execute on function public.messages_pictures() from public, anon, authenticated;
@@ -173,3 +199,15 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.unused_pictures(integer) from public, anon, authenticated;
 grant execute on function public.unused_pictures(integer) to service_role;
+
+-- ---------- the copy of your data ----------
+do $$
+declare
+  v_def text := pg_get_functiondef('public.export_my_data()'::regprocedure);
+  v_old text := E'    [''messages'', ''messages'', ''author_id''],';
+begin
+  if position(v_old in v_def) = 0 then
+    raise exception 'export_my_data changed';
+  end if;
+  execute replace(v_def, v_old, v_old || E'\n    [''pictures_sent_today'', ''picture_counts'', ''user_id''],');
+end $$;

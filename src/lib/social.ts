@@ -9,7 +9,7 @@ import { PICTURE_BUCKET, pictureMessage } from "./chatPictures";
 /** An i18n key for what went wrong, from the server's error. */
 export type SocialErrorKey =
   | "soc.err.banned" | "mod.err.posting" | "mod.err.suspended" | "soc.err.blocked" | "soc.err.notFriends" | "soc.err.rateLimited"
-  | "soc.err.groupFull" | "soc.err.noPictures" | "soc.err.login" | "soc.err.badCode" | "soc.err.partyFull" | LimitErrorKey | "error";
+  | "soc.err.groupFull" | "soc.err.noPictures" | "soc.err.pictureUpload" | "soc.err.login" | "soc.err.badCode" | "soc.err.partyFull" | LimitErrorKey | "error";
 
 export class SocialError extends Error {
   constructor(readonly key: SocialErrorKey) {
@@ -281,18 +281,11 @@ export async function deleteMessage(id: number) {
 export async function sendPicture(chatId: string, me: string, pic: { blob: Blob; w: number; h: number; ext: string }): Promise<Message> {
   const name = `${chatId}/${me}/${crypto.randomUUID()}.${pic.ext}`;
   const { error } = await supabase.storage.from(PICTURE_BUCKET).upload(name, pic.blob, { contentType: pic.blob.type, upsert: false });
-  if (error) throw fail(error);
-  try {
-    return await sendMessage(chatId, pictureMessage({ name, w: pic.w, h: pic.h }));
-  } catch (e) {
-    await removePicture(name);
-    throw e;
-  }
-}
-
-/** Deletes a picture of one's own (after deleting its message). Anything else is left to the nightly cleanup. */
-export async function removePicture(name: string) {
-  await supabase.storage.from(PICTURE_BUCKET).remove([name]).then(() => {}, () => {});
+  // Storage only says no (no pictures left today, not friends any more, banned, ...): the
+  // message itself would name the reason, so say it in general. A file that wasn't sent is
+  // deleted by the nightly cleanup.
+  if (error) throw new SocialError("soc.err.pictureUpload");
+  return sendMessage(chatId, pictureMessage({ name, w: pic.w, h: pic.h }));
 }
 
 // Links to pictures last an hour; the ones asked for at about the same time are made in one request.

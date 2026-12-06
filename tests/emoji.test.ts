@@ -19,6 +19,9 @@ describe("emoji shortcodes", () => {
   it("swaps complete codes for their emoji and leaves the rest", () => {
     expect(replaceShortcodes("gg :fire: :FIRE: :nope: 12:30:45", set)).toBe("gg 🔥 🔥 :nope: 12:30:45");
     expect(replaceShortcodes(":skull::skull:", set)).toBe("💀💀");
+    expect(replaceShortcodes("(:fire:) ok", set)).toBe("(🔥) ok");
+    expect(replaceShortcodes("😂:joy: hi:fire:", set)).toBe("😂😂 hi:fire:");
+    expect(replaceShortcodes("std::a::b ratio 3:x:5 https://h/p:ok:", set)).toBe("std::a::b ratio 3:x:5 https://h/p:ok:");
     expect(hasShortcode("hi :joy:")).toBe(true);
     expect(hasShortcode("at 12:30")).toBe(false);
   });
@@ -27,6 +30,8 @@ describe("emoji shortcodes", () => {
     expect(shortcodeAt("lol :jo", 7)).toEqual({ start: 4, query: "jo" });
     expect(shortcodeAt(":sk", 3)).toEqual({ start: 0, query: "sk" });
     expect(shortcodeAt("(:he", 4)).toEqual({ start: 1, query: "he" });
+    expect(shortcodeAt("😂:jo", 5)).toEqual({ start: 2, query: "jo" });
+    expect(shortcodeAt("word:jo", 7)).toBeNull();
     expect(shortcodeAt("lol :j", 6)).toBeNull(); // two letters at least
     expect(shortcodeAt("at 12:30", 8)).toBeNull();
     expect(shortcodeAt("https://x", 9)).toBeNull();

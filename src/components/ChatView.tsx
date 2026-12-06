@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 import { ago } from "../lib/feedback";
 import { refreshBadges } from "../lib/useBadges";
 import {
-  deleteMessage, LIMITS, listMessages, markChatRead, MESSAGE_PAGE, removePicture, reportMessage, sendMessage, sendPicture, SocialError,
+  deleteMessage, LIMITS, listMessages, markChatRead, MESSAGE_PAGE, reportMessage, sendMessage, sendPicture, SocialError,
   type ChatKind, type Message, type Person,
 } from "../lib/social";
 import { TranslateToggle, useTranslate } from "./AiBits";
@@ -26,7 +26,7 @@ import { EmojiIcon, PictureIcon } from "./icons";
 // ":jo" the emoji that fit show above the box (arrow keys and Enter or Tab, or a tap, pick one).
 // The emoji button opens all emoji. In chats with friends, the picture button (or pasting or
 // dropping a picture) shows it small first, with "Send picture".
-const DONE_CODE = /(?:^|[\s([{"'„“]):([a-z0-9_+\-]{1,40}):$/i;
+const DONE_CODE = /(?:^|[^a-z0-9:/]):([a-z0-9_+\-]{1,40}):$/i;
 
 /**
  * The messages of one chat with a box to write. New messages arrive live (Supabase Realtime),
@@ -265,7 +265,8 @@ export function ChatView({ chatId, kind, compact, unread }: {
     if (!typing || !el) return;
     const caret = el.selectionStart ?? text.length;
     const next = insertAt(text, typing.start, caret, emoji.e + (/^\s/.test(text.slice(caret)) ? "" : " "));
-    if (next.text.length > LIMITS.message) return;
+    // Too long with it: the suggestions close, so Enter sends again.
+    if (next.text.length > LIMITS.message) return setTyping(null);
     rememberEmoji(emoji.e);
     caretTo.current = next.caret;
     setText(next.text);
@@ -284,7 +285,7 @@ export function ChatView({ chatId, kind, compact, unread }: {
   };
 
   const choosePicture = async (file: File | null | undefined) => {
-    if (!file || !pics) return;
+    if (!file || !pics || sending) return;
     setErr("");
     try {
       const small = await shrinkPicture(file);
@@ -311,7 +312,8 @@ export function ChatView({ chatId, kind, compact, unread }: {
     }
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+    // Copying from Word or a spreadsheet brings a picture of the text along: then it's the text.
+    const file = e.clipboardData.types.includes("text/plain") ? undefined : [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
     if (file && pics) {
       e.preventDefault();
       choosePicture(file);
@@ -349,13 +351,10 @@ export function ChatView({ chatId, kind, compact, unread }: {
   };
 
   const remove = async (id: number) => {
-    const m = messages?.find((x) => x.id === id);
     try {
+      // A picture's file is deleted by the nightly cleanup (a reported one once the report is handled).
       await deleteMessage(id);
       setMessages((list) => list?.filter((x) => x.id !== id) ?? list);
-      // One's own picture goes with its message (others' pictures: the nightly cleanup).
-      const pic = m && m.author_id === me ? parsePicture(m.body) : null;
-      if (pic) removePicture(pic.name);
     } catch {
       setErr(t("error"));
     }
