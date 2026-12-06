@@ -97,6 +97,7 @@ export function Account() {
               <LinkRow to="/top" title={t("nav.top")} help={t("account.topHelp")} extra={lv && <LevelBadge level={lv.level} />} />
               <LinkRow to="/trades" title={t("nav.trades")} help={t("account.tradesHelp")} />
               <LinkRow to="/feed" title={t("nav.feed")} help={t("account.feedHelp")} />
+              <LinkRow to="/wrapped" title={t("wr.name")} help={t("account.wrappedHelp")} />
             </SettingGroup>
             <div className="set-group"><SaveHistory /></div>
             <div className="set-group"><MyFeedback /></div>

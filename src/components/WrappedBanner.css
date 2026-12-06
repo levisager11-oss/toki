@@ -1,0 +1,16 @@
+/* The "your Wrapped is here" banner on the home page (WrappedBanner.tsx). */
+.wr-art { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.wr-banner { position: relative; display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; overflow: hidden; border: 1px solid #101317; background: #1a0d33; color: #f4f6f8; padding: 20px 60px 20px 22px; min-height: 132px; }
+.wr-banner .wr-art { position: absolute; inset: 0; }
+.wr-banner > :not(.wr-art) { position: relative; }
+.wr-banner-txt { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.wr-banner-kicker { font-family: var(--f-px); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; text-shadow: -1px 0 0 #0b0d10, 1px 0 0 #0b0d10, 0 -1px 0 #0b0d10, 0 1px 0 #0b0d10, 2px 2px 0 #0b0d10; }
+.wr-banner h2 { margin: 0; font-family: var(--f-px); font-weight: 400; font-size: clamp(20px, 5.4vw, 30px); line-height: 1.08; color: #ffd23f; text-transform: uppercase; text-shadow: -2px 0 0 #0b0d10, 2px 0 0 #0b0d10, 0 -2px 0 #0b0d10, 0 2px 0 #0b0d10, 3px 3px 0 #0b0d10; }
+.wr-banner p { margin: 2px 0 0; background: #101317; padding: 4px 8px; font-size: 14px; font-weight: 600; }
+.wr-banner .btn.primary { border-color: #101317; box-shadow: 3px 3px 0 #0b0d10; min-height: 44px; padding-inline: 20px; }
+.wr-banner-x { position: absolute !important; top: 8px; right: 8px; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; background: rgba(16, 19, 23, .72); color: #fff; cursor: pointer; }
+.wr-banner-x:focus-visible, .wr-banner .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 560px) {
+  .wr-banner { padding: 16px 52px 16px 16px; }
+  .wr-banner .btn.primary { flex: 1 1 100%; }
+}

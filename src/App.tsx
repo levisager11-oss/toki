@@ -55,6 +55,8 @@ const TopPlayers = page(() => import("./pages/TopPlayers").then((m) => ({ defaul
 const Feed = page(() => import("./pages/Feed").then((m) => ({ default: m.Feed })), "player");
 const Trades = page(() => import("./pages/Trades").then((m) => ({ default: m.Trades })), "player");
 const NewTrade = page(() => import("./pages/Trades").then((m) => ({ default: m.NewTrade })), "player");
+const WrappedHub = page(() => import("./pages/Wrapped").then((m) => ({ default: m.WrappedHub })), "player");
+const WrappedPlay = page(() => import("./pages/Wrapped").then((m) => ({ default: m.WrappedPlay })), "player");
 const Legal = page(() => import("./pages/Legal").then((m) => ({ default: m.Legal })), "legal");
 const Docs = page(() => import("./pages/Docs").then((m) => ({ default: m.Docs })), "player", "dev");
 
@@ -120,6 +122,8 @@ export function App() {
           <Route path="feed" element={<RequireMember player><Later><Feed /></Later></RequireMember>} />
           <Route path="trades" element={<RequireMember player><Later><Trades /></Later></RequireMember>} />
           <Route path="trades/new" element={<RequireMember player><Later><NewTrade /></Later></RequireMember>} />
+          <Route path="wrapped" element={<RequireMember player><Later><WrappedHub /></Later></RequireMember>} />
+          <Route path="wrapped/:period" element={<RequireMember player><Later><WrappedPlay /></Later></RequireMember>} />
           <Route path="notifications" element={<RequireMember player><Later><Notifications /></Later></RequireMember>} />
           <Route path="ideas" element={<RequireMember player><Later><Ideas /></Later></RequireMember>} />
           <Route path="ideas/:id" element={<RequireMember player><Later><Idea /></Later></RequireMember>} />

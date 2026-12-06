@@ -1,0 +1,22 @@
+/* The collector card of a Toki Wrapped (WrappedCard.tsx): always dark, whatever the theme. */
+.wcard { --wc: #ffd23f; width: 100%; max-width: 320px; background: var(--wc); padding: 5px; color: #f4f6f8; box-shadow: 6px 6px 0 rgba(0, 0, 0, .55); font-family: var(--f-ui); text-align: left; container-type: inline-size; }
+.wcard.float { transform: rotate(-2deg); animation: wcard-float 5s steps(10, end) infinite alternate; }
+@keyframes wcard-float { from { transform: rotate(-2deg) translateY(0); } to { transform: rotate(-1.2deg) translateY(-6px); } }
+.wcard-in { background: #16191d; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.wcard-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-family: var(--f-px); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.wcard-head b { color: var(--wc); font-weight: 400; text-align: right; }
+.wcard-art { position: relative; border: 2px solid #f4f6f8; background: #0b1030; line-height: 0; }
+.wcard-art .cover { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+.wcard-art .cover.pixel { image-rendering: pixelated; }
+.wcard-no1 { position: absolute; left: 0; bottom: 0; max-width: 100%; background: #16191d; color: #f4f6f8; padding: 3px 8px 3px 6px; font-weight: 800; font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcard-no1 i, .wcard-top i { font-family: var(--f-px); font-style: normal; font-size: 10px; color: var(--wc); margin-right: 3px; }
+.wcard-who { font-size: 13px; color: #a9b3be; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcard-title { font-family: var(--f-px); font-size: clamp(17px, 8.4cqw, 26px); line-height: 1.05; color: #b8ffe8; text-transform: uppercase; margin-top: -6px; overflow-wrap: anywhere; }
+.wcard-stats { margin: 0; display: flex; flex-direction: column; border-top: 2px solid #2c323a; }
+.wcard-stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid #2c323a; }
+.wcard-stats dt { font-size: 12px; color: #a9b3be; }
+.wcard-stats dd { margin: 0; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.wcard-top { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 13px; font-weight: 600; }
+.wcard-top li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcard-foot { display: flex; justify-content: space-between; gap: 8px; font-family: var(--f-px); font-size: 9px; color: #7d8793; letter-spacing: .04em; text-transform: uppercase; }
+@media (prefers-reduced-motion: reduce) { .wcard.float { animation: none; } }

@@ -97,7 +97,7 @@ export const followDeveloper = (devId: string, on: boolean) => rpc<void>("follow
 // ---------- the feed ----------
 
 export interface FeedItem {
-  kind: "level" | "achievement" | "best" | "cosmetic" | "review" | "new_game" | "release";
+  kind: "level" | "achievement" | "best" | "cosmetic" | "review" | "new_game" | "release" | "wrapped";
   at: string;
   user_id: string;
   username: string;
@@ -116,6 +116,10 @@ export interface FeedItem {
     version?: string;
     title?: string;
     small?: boolean;
+    /** wrapped: the recap a friend put on their profile, and its numbers */
+    period?: string;
+    seconds?: number;
+    game?: string;
   };
 }
 

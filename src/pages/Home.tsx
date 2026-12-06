@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { Seg } from "../components/PageHead";
@@ -17,6 +17,10 @@ import { isOnline, myFriends, type FriendRow } from "../lib/social";
 import { IdeaBanner } from "../components/IdeaBits";
 import { DailyCard, DailySkeleton } from "../components/DailyCard";
 import type { Category, Game } from "../lib/types";
+import { useNewWrapped } from "../lib/wrapped";
+
+// Only loaded while a recap is new for the player.
+const WrappedBanner = lazy(() => import("../components/WrappedBanner"));
 
 const ROTATE_MS = 8000;
 const MAX_SLIDES = 4;
@@ -34,6 +38,8 @@ export function Home() {
   const { t } = useI18n();
   useTitle(t("home.tabTitle"), { full: true });
   const { games, error } = useGames();
+  const { profile } = useAuth();
+  const newWrapped = useNewWrapped(profile?.id);
   const recentSlugs = useRecent();
   const [params, setParams] = useSearchParams();
   const q = (params.get("q") ?? "").trim();
@@ -113,6 +119,9 @@ export function Home() {
     <>
       {/* One game a day for everyone, with today's high scores and the player's streak. */}
       {!q && <DailyCard games={games} />}
+
+      {/* The year in review (December and January) or last month's recap, until it was watched. */}
+      {!q && newWrapped && <Suspense fallback={null}><WrappedBanner period={newWrapped} /></Suspense>}
 
       {!q && slides.length > 0 && <Featured slides={slides} />}
 

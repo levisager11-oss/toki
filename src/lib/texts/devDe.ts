@@ -927,6 +927,7 @@ export const devDe: Record<GroupKey["dev"], string> = {
   "lim.k.reviews_day": "Bewertungen pro Tag",
   "lim.keep.trades": "Abgeschlossene Tausche",
   "lim.keep.activity": "Aktivitäten, die Freunde sehen",
+  "lim.keep.wrapped": "Spielzeit pro Monat und Rückblicke von Toki Wrapped",
   "lim.keep.mod_log": "Entscheidungen der Moderatoren und Einsprüche (länger, solange eine Sperre dauert oder ein Einspruch offen ist)",
   "admin.mod": "Meldungen, ausgeblendete und wartende Spiele, Einsprüche, Sperren, das Protokoll und verbotene Wörter.",
   "mod.only": "Nur die Moderatoren von Toki können diese Seite öffnen.",

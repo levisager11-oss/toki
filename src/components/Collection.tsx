@@ -31,6 +31,7 @@ export function CosmeticTile({ c, person, games, children, on }: { c: Cosmetic; 
       <span className="sub">
         {t(`shop.kind.${c.kind}` as Key)}
         {game && <> · <Link to={`/game/${game.slug}`}>{game.title}</Link></>}
+        {c.reward && <> · {t("wr.name")}</>}
       </span>
       {children}
     </li>

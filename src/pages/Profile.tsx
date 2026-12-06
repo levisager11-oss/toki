@@ -16,6 +16,7 @@ import type { Game } from "../lib/types";
 import { NotFound } from "./NotFound";
 import { useTitle } from "../lib/useTitle";
 import { ShareButton } from "../components/ShareButton";
+import { ProfileWrapped } from "../components/WrappedCard";
 import { ReportButton } from "../components/ReportButton";
 import { formatDuration } from "../lib/analytics";
 import { currentStreak, playerStreak, utcDay, type Streak } from "../lib/daily";
@@ -254,6 +255,8 @@ export function Profile() {
         <Collection ids={collection.ids} person={p} self={p.relation === "self"} games={byId} />
       )}
       {me?.role === "admin" && p.relation !== "self" && <AdminTokens userId={p.id} owned={collection.ids} onChange={collection.reload} />}
+
+      {(p.relation === "self" || p.relation === "friend") && <ProfileWrapped userId={p.id} name={p.username} self={p.relation === "self"} />}
 
       {most.length > 0 && (
         <section>

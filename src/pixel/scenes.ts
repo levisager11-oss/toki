@@ -6,7 +6,7 @@ const BAYER = [
   [15, 7, 13, 5],
 ];
 
-function rng(seed: number) {
+export function rng(seed: number) {
   return () => {
     seed |= 0;
     seed = (seed + 0x6d2b79f5) | 0;
@@ -16,7 +16,7 @@ function rng(seed: number) {
   };
 }
 
-interface G {
+export interface G {
   w: number;
   h: number;
   px: (x: number, y: number, c: string) => void;
@@ -29,7 +29,7 @@ interface G {
 /** Where a scene's pixels go: a canvas in the browser, an image buffer on the server. */
 export type Fill = (x: number, y: number, w: number, h: number, color: string) => void;
 
-function make(fill: Fill, w: number, h: number): G {
+export function make(fill: Fill, w: number, h: number): G {
   const rect = (x: number, y: number, rw: number, rh: number, c: string) => fill(Math.floor(x), Math.floor(y), rw, rh, c);
   const px = (x: number, y: number, c: string) => rect(x, y, 1, 1, c);
   const dither = (x: number, y: number, t: number, a: string, b: string) =>

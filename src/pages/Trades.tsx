@@ -161,7 +161,7 @@ export function NewTrade() {
 
   // Only Toki's own cosmetics can be traded, and only ones the other side doesn't have.
   const tradable = (ids: Set<string> | null, other: Set<string> | null) =>
-    [...(ids ?? [])].map((id) => catalog?.get(id)).filter((c): c is Cosmetic => !!c && !c.game_id && !c.supporter && !other?.has(c.id));
+    [...(ids ?? [])].map((id) => catalog?.get(id)).filter((c): c is Cosmetic => !!c && !c.game_id && !c.supporter && !c.reward && !other?.has(c.id));
   const myItems = useMemo(() => tradable(mine.ids, theirs.ids), [mine.ids, theirs.ids, catalog]);
   const theirItems = useMemo(() => tradable(theirs.ids, mine.ids), [mine.ids, theirs.ids, catalog]);
   // The offer reversed: what they gave is what you want now, and the other way round.

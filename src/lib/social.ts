@@ -325,7 +325,9 @@ export type NotificationKind =
   /** a moderator answered your appeal */
   | "appeal_answer"
   /** AI in a game: a developer asks for it (to admins), the admin's answer, or the month's limit reached (to the developer) */
-  | "game_ai";
+  | "game_ai"
+  /** Toki Wrapped: the recap of a year or a month is ready */
+  | "wrapped";
 
 export interface Notification {
   id: number;
@@ -351,6 +353,8 @@ export interface Notification {
     stars?: number;
     /** follow_news: the game's link name (slug) */
     slug?: string;
+    /** wrapped: "2026" or "2026-11" */
+    period?: string;
     trade?: string;
     /** application: which developer application */
     application?: string;
