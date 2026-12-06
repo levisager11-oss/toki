@@ -1,0 +1,137 @@
+// Toki Wrapped: a look back at a player's time on Toki. /wrapped lists what there is to watch
+// (the year in December and January, every finished month, and everything so far);
+// /wrapped/<period> plays one as a story.
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useI18n } from "../lib/i18n";
+import { useAuth } from "../lib/auth";
+import { useTitle } from "../lib/useTitle";
+import { PageHead } from "../components/PageHead";
+import { CloseIcon } from "../components/icons";
+import { WrappedSceneArt } from "../components/WrappedScene";
+import { WrappedStory } from "../components/WrappedStory";
+import { getWrapped, myWrapped, periodKind, periodName, validPeriod, type MyWrapped, type Wrapped } from "../lib/wrapped";
+import { WRAPPED_SCENES, type WrappedScene } from "../pixel/wrapped";
+import "../components/WrappedBanner.css";
+import "./Wrapped.css";
+
+/** Every month and year gets a landscape of its own, always the same one. */
+function tileScene(period: string): WrappedScene {
+  const kind = periodKind(period);
+  if (kind === "all") return "space";
+  if (kind === "year") return "sunset";
+  const [y, m] = period.split("-").map(Number);
+  return WRAPPED_SCENES[(y * 12 + m) * 4 % WRAPPED_SCENES.length];
+}
+
+function Tile({ period, isNew, big, text }: { period: string; isNew?: boolean; big?: boolean; text?: string }) {
+  const { t, lang } = useI18n();
+  const name = periodName(period, lang) ?? t("wr.all");
+  return (
+    <Link to={`/wrapped/${period}`} state={{ back: true }} className={`wr-tile${big ? " big" : ""}`}>
+      <WrappedSceneArt scene={tileScene(period)} w={big ? 160 : 64} h={big ? 56 : 36} animate={big} />
+      <span className="wr-tile-txt">
+        {big && <span className="wr-tile-kicker">{t("wr.name")}</span>}
+        <b>{name}</b>
+        {text && <span className="wr-tile-sub">{text}</span>}
+        {big && <span className="btn primary" aria-hidden="true">{t("wr.hub.watch")}</span>}
+      </span>
+      {isNew && <span className="wr-new">{t("wr.hub.new")}</span>}
+    </Link>
+  );
+}
+
+export function WrappedHub() {
+  const { t } = useI18n();
+  const [list, setList] = useState<MyWrapped | null>(null);
+  const [err, setErr] = useState(false);
+  useTitle(t("wr.name"));
+
+  useEffect(() => {
+    let alive = true;
+    myWrapped().then((m) => alive && (m ? setList(m) : setErr(true)), () => alive && setErr(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // The year leads while it is the season and there is something in it.
+  const year = list?.year ? list.years.find((y) => y.period === list.year) : undefined;
+  const older = list?.years.filter((y) => y.period !== year?.period) ?? [];
+
+  return (
+    <section className="panel wrapped-hub">
+      <PageHead glyph="star" title={t("wr.name")} lead={t("wr.hub.lead")} />
+      {err ? <p className="msg">{t("error")}</p> : !list ? (
+        <div className="wr-tile big skel" aria-busy="true" aria-label={t("loading")} />
+      ) : (
+        <>
+          {year
+            ? <Tile big period={year.period} isNew={!year.seen} text={t(year.seen ? "wr.hub.yearSeen" : "wr.hub.yearText")} />
+            : <Tile big period="all" text={t("wr.hub.allText")} />}
+
+          <h2 className="wr-h">{t("wr.hub.more")}</h2>
+          <div className="wr-grid">
+            {year && <Tile period="all" text={t("wr.hub.allShort")} />}
+            {list.months.map((m) => <Tile key={m.period} period={m.period} isNew={!m.seen && m.period === list.new} />)}
+            {older.map((y) => <Tile key={y.period} period={y.period} />)}
+          </div>
+          {list.months.length === 0 && <p className="note">{t("wr.hub.none")}</p>}
+          <p className="note">{t(year ? "wr.hub.note" : "wr.hub.noteYear")}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function WrappedPlay() {
+  const { period } = useParams();
+  const { t, lang } = useI18n();
+  const { profile } = useAuth();
+  const nav = useNavigate();
+  const location = useLocation();
+  const [wrapped, setWrapped] = useState<Wrapped | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const ok = validPeriod(period);
+  const name = ok ? periodName(period, lang) ?? t("wr.all") : "";
+  useTitle(ok ? `${t("wr.name")} ${name}` : t("wr.name"));
+
+  useEffect(() => {
+    if (!ok) return;
+    let alive = true;
+    setWrapped(null);
+    setErr(null);
+    getWrapped(period).then((w) => alive && setWrapped(w), (e: Error) => alive && setErr(e.message || "error"));
+    return () => {
+      alive = false;
+    };
+  }, [period, ok]);
+
+  if (!ok) return <Navigate to="/wrapped" replace />;
+  // Back to where the player came from; to the list when the story was opened by its address.
+  const close = () => ((location.state as { back?: boolean } | null)?.back ? nav(-1) : nav("/wrapped", { replace: true }));
+
+  if (err)
+    return (
+      <section className="panel narrow">
+        <PageHead title={`${t("wr.name")} ${name}`} />
+        <div className="msg">
+          <p>{err.includes("not_open") ? t(periodKind(period) === "year" ? "wr.notOpen.year" : "wr.notOpen.month", { year: period.slice(0, 4) }) : t("error")}</p>
+          <Link to="/wrapped" className="btn">{t("wr.hub.all")}</Link>
+        </div>
+      </section>
+    );
+  if (!wrapped || !profile)
+    return (
+      <div className="wst-loading">
+        {/* a way out when the connection hangs */}
+        <button type="button" className="wst-ctl" onClick={close} aria-label={t("wr.close")}><CloseIcon /></button>
+        <div role="status">
+          <span>{t("wr.name")}</span>
+          <b>{name}</b>
+          <span className="sr-only">{t("loading")}</span>
+        </div>
+      </div>
+    );
+  return <WrappedStory key={period} wrapped={wrapped} name={profile.username} onClose={close} />;
+}

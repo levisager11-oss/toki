@@ -925,6 +925,7 @@ export const devEn = {
   "lim.k.reviews_day": "Reviews a day",
   "lim.keep.trades": "Finished trades",
   "lim.keep.activity": "Activity in friends' feeds",
+  "lim.keep.wrapped": "Playtime per month, and Toki Wrapped recaps",
   "lim.keep.mod_log": "Moderators' decisions and appeals (longer while a punishment lasts or an appeal is open)",
   // Moderation (/mod, src/pages/Mod.tsx and Reports.tsx)
   "admin.mod": "Reports, hidden and waiting games, appeals, punishments, the log and blocked words.",

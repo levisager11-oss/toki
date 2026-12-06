@@ -290,6 +290,17 @@ export function tokenUsable(accessToken: string | undefined, now = Date.now()): 
   }
 }
 
+/**
+ * The part of the day on the player's own clock, for Toki Wrapped ("you play most in the
+ * evening"): 0 morning (5 to 11), 1 afternoon (12 to 17), 2 evening (18 to 22), 3 night.
+ */
+export function dayPart(hour: number): 0 | 1 | 2 | 3 {
+  if (hour >= 5 && hour < 12) return 0;
+  if (hour >= 12 && hour < 18) return 1;
+  if (hour >= 18 && hour < 23) return 2;
+  return 3;
+}
+
 function send(gameId: string, seconds: number, accessToken: string | undefined) {
   const key = import.meta.env.VITE_SUPABASE_KEY as string;
   // With a login that is over the server refuses the whole request and the time is lost.
@@ -299,6 +310,6 @@ function send(gameId: string, seconds: number, accessToken: string | undefined) 
     method: "POST",
     keepalive: true,
     headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${bearer}` },
-    body: JSON.stringify({ p_game: gameId, p_visitor: visitorId(), p_seconds: Math.min(seconds, 86_400) }),
+    body: JSON.stringify({ p_game: gameId, p_visitor: visitorId(), p_seconds: Math.min(seconds, 86_400), p_part: dayPart(new Date().getHours()) }),
   }).catch(() => {});
 }

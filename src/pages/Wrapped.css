@@ -1,0 +1,38 @@
+/* The Toki Wrapped page (pages/Wrapped.tsx): tiles with a pixel landscape each. */
+.wrapped-hub { gap: 18px; }
+.wr-tile { position: relative; display: block; overflow: hidden; border: 1px solid #101317; background: #1a0d33; color: #f4f6f8; text-decoration: none; aspect-ratio: 16 / 9; }
+.wr-tile .wr-art { position: absolute; inset: 0; transition: transform .2s steps(3); }
+.wr-tile-txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; padding: 12px; }
+.wr-tile b { background: #101317; padding: 4px 7px; font-family: var(--f-px); font-weight: 400; font-size: 15px; line-height: 1.15; color: #ffd23f; text-transform: uppercase; overflow-wrap: anywhere; }
+.wr-tile-sub { background: #101317; padding: 2px 6px; font-size: 12.5px; font-weight: 600; }
+.wr-tile-kicker { font-family: var(--f-px); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; text-shadow: -1px 0 0 #0b0d10, 1px 0 0 #0b0d10, 0 -1px 0 #0b0d10, 0 1px 0 #0b0d10, 2px 2px 0 #0b0d10; }
+.wr-new { position: absolute; top: 8px; right: 8px; background: #ffd23f; color: #101317; border: 2px solid #101317; padding: 1px 6px; font-family: var(--f-px); font-size: 10px; text-transform: uppercase; }
+.wr-tile:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+@media (hover: hover) { .wr-tile:hover .wr-art { transform: scale(1.04); } }
+
+.wr-tile.big { aspect-ratio: auto; min-height: 250px; }
+.wr-tile.big .wr-tile-txt { position: relative; min-height: 250px; padding: 22px; gap: 6px; }
+.wr-tile.big b { background: none; padding: 0; font-size: clamp(40px, 13vw, 84px); line-height: .98; text-shadow: -2px 0 0 #0b0d10, 2px 0 0 #0b0d10, 0 -2px 0 #0b0d10, 0 2px 0 #0b0d10, .06em .06em 0 #0b0d10; }
+.wr-tile.big .wr-tile-sub { font-size: 14px; padding: 4px 8px; max-width: 44ch; }
+.wr-tile.big .btn.primary { margin-top: 8px; min-height: 44px; padding-inline: 22px; border-color: #101317; box-shadow: 3px 3px 0 #0b0d10; }
+.wr-tile.big.skel { background: var(--line); border-color: var(--line); }
+.wr-tile.big .wr-new { top: 12px; right: 12px; font-size: 12px; padding: 2px 8px; }
+
+.wr-h { margin: 10px 0 0; font-size: 18px; font-weight: 800; }
+.wr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.wrapped-hub .note { margin-top: 0; }
+
+/* While a story's numbers load. */
+.wst-loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0b1030; color: #f4f6f8; font-family: var(--f-px); text-transform: uppercase; }
+.wst-loading > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.wst-loading .wst-ctl { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+.wst-loading span { font-size: 13px; letter-spacing: .06em; }
+.wst-loading b { font-weight: 400; font-size: clamp(36px, 12vw, 72px); line-height: 1; color: #ffd23f; text-shadow: .06em .06em 0 #0b0d10; animation: wst-load 1s steps(2, jump-none) infinite; }
+@keyframes wst-load { from { opacity: 1; } to { opacity: .45; } }
+@media (max-width: 560px) {
+  .wr-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wr-tile b { font-size: 12px; }
+  .wr-tile-txt { padding: 8px; }
+  .wr-tile.big .wr-tile-txt { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .wst-loading b { animation: none; } }

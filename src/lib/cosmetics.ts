@@ -47,6 +47,8 @@ export interface Cosmetic {
   active: boolean;
   /** the Supporter look: given by an admin to players who support Toki, never sold or traded */
   supporter?: boolean;
+  /** a gift from Toki (watching Toki Wrapped to the end), never sold or traded */
+  reward?: boolean;
   /** a uuid made from the id, to report a game's cosmetic */
   ref?: string;
 }

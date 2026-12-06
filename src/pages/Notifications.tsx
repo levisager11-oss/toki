@@ -12,6 +12,7 @@ import { useTitle } from "../lib/useTitle";
 import { INVITE_MS, joinPath } from "../lib/invites";
 import { PushSwitch } from "../components/PushSwitch";
 import { reloadStanding } from "../lib/moderation";
+import { periodKind, periodName, validPeriod } from "../lib/wrapped";
 
 export function Notifications() {
   const { t, lang } = useI18n();
@@ -204,6 +205,14 @@ export function Notifications() {
         const title = g?.title ?? d.title ?? "";
         if (d.version) return { line: t("notif.followUpdate", { who, title, v: d.version }), to: slug ? `/game/${slug}/updates` : "/" };
         return { line: t("notif.followGame", { who, title }), to: slug ? `/game/${slug}` : "/" };
+      }
+      case "wrapped": {
+        const period = validPeriod(d.period) ? d.period : null;
+        if (!period) return { line: t("notif.other"), to: "/wrapped" };
+        return {
+          line: periodKind(period) === "month" ? t("notif.wrapped.month", { month: periodName(period, lang) ?? "" }) : t("notif.wrapped.year", { year: period }),
+          to: `/wrapped/${period}`,
+        };
       }
       default:
         // A kind this version of Toki doesn't know yet.

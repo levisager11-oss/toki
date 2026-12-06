@@ -138,7 +138,7 @@ export function Shop() {
                     ? <span className="sub">{t("shop.youHave")}</span>
                     : <button type="button" className={`btn small${wearing(c) ? "" : " primary"}`} aria-pressed={wearing(c)} disabled={busy} onClick={() => wear(c)}>{t(wearing(c) ? "shop.takeOff" : "shop.wear")}</button>
                 ) : c.price === null || !c.active ? (
-                  <span className="sub">{t("shop.notSold")}</span>
+                  <span className="sub">{t(c.reward ? "shop.fromWrapped" : "shop.notSold")}</span>
                 ) : (
                   <span className="cos-buy">
                     <Tokens n={c.price} />
@@ -154,7 +154,7 @@ export function Shop() {
                     )}
                   </span>
                 )}
-                {admin && !c.game_id && !c.supporter && <AdminPrice c={c} />}
+                {admin && !c.game_id && !c.supporter && !c.reward && <AdminPrice c={c} />}
               </CosmeticTile>
             );
           })}

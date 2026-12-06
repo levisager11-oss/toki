@@ -8,6 +8,8 @@ import { formatScore } from "../lib/social";
 import { cosmeticName, useCatalog } from "../lib/cosmetics";
 import type { FeedItem } from "../lib/reviews";
 import { LevelBadge, Stars } from "./Looks";
+import { formatDuration } from "../lib/analytics";
+import { periodName, validPeriod } from "../lib/wrapped";
 
 /** Turns a feed item into its line ("reached level 5", "has a new best in …"). */
 export function useFeedLine(): (i: FeedItem) => ReactNode {
@@ -40,6 +42,18 @@ export function useFeedLine(): (i: FeedItem) => ReactNode {
         return <>{t("feed.newGame")} {gameLink(i)}</>;
       case "release":
         return <>{t("feed.release", { v: d.version ?? "" })} {gameLink(i)}{d.title ? `: ${d.title}` : ""}</>;
+      case "wrapped": {
+        const period = validPeriod(d.period) ? d.period : null;
+        if (!period) return null;
+        const what = periodName(period, lang);
+        return (
+          <>
+            {what ? t("feed.wrapped", { period: what }) : t("feed.wrappedAll")}{" "}
+            <Link to={`/u/${i.username}#wrapped`}><b>{t(`wr.title.${d.title ?? "player"}` as Key)}</b></Link>
+            {(d.seconds ?? 0) > 0 && <> · {formatDuration(d.seconds ?? 0, lang)}</>}
+          </>
+        );
+      }
       default:
         return null;
     }
