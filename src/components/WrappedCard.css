@@ -6,10 +6,12 @@
 .wcard-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-family: var(--f-px); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
 .wcard-head b { color: var(--wc); font-weight: 400; text-align: right; }
 .wcard-art { position: relative; border: 2px solid #f4f6f8; background: #0b1030; line-height: 0; }
-.wcard-art .cover { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
-.wcard-art .cover.pixel { image-rendering: pixelated; }
-.wcard-no1 { position: absolute; left: 0; bottom: 0; max-width: 100%; background: #16191d; color: #f4f6f8; padding: 3px 8px 3px 6px; font-weight: 800; font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A game's own picture is shown whole (they are 4:3); its name stands on a plate below, not on top of it. */
+.wcard-art .cover { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.wcard-art .cover.pixel { aspect-ratio: 2 / 1; image-rendering: pixelated; }
+.wcard-no1 { display: block; background: var(--wc); color: #101317; border-top: 2px solid #f4f6f8; padding: 4px 8px; font-weight: 800; font-size: 14px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wcard-no1 i, .wcard-top i { font-family: var(--f-px); font-style: normal; font-size: 10px; color: var(--wc); margin-right: 3px; }
+.wcard-no1 i { color: inherit; font-size: 11px; margin-right: 5px; }
 .wcard-who { font-size: 13px; color: #a9b3be; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wcard-title { font-family: var(--f-px); font-size: clamp(17px, 8.4cqw, 26px); line-height: 1.05; color: #b8ffe8; text-transform: uppercase; margin-top: -6px; overflow-wrap: anywhere; }
 .wcard-stats { margin: 0; display: flex; flex-direction: column; border-top: 2px solid #2c323a; }

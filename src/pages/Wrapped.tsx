@@ -1,6 +1,6 @@
-// Toki Wrapped: a look back at a player's time on Toki. /wrapped lists what there is to watch
-// (the year in December and January, every finished month, and everything so far);
-// /wrapped/<period> plays one as a story.
+// Toki Wrapped: a look back at a player's time on Toki, there in December only. /wrapped lists
+// what there is to watch (the year, every finished month, and everything so far);
+// /wrapped/<period> plays one as a story. From January to November both say it is away.
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
@@ -10,7 +10,7 @@ import { PageHead } from "../components/PageHead";
 import { CloseIcon } from "../components/icons";
 import { WrappedSceneArt } from "../components/WrappedScene";
 import { WrappedStory } from "../components/WrappedStory";
-import { getWrapped, myWrapped, periodKind, periodName, validPeriod, type MyWrapped, type Wrapped } from "../lib/wrapped";
+import { getWrapped, myWrapped, periodKind, periodName, recapSeason, validPeriod, type MyWrapped, type Wrapped } from "../lib/wrapped";
 import { WRAPPED_SCENES, type WrappedScene } from "../pixel/wrapped";
 import "../components/WrappedBanner.css";
 import "./Wrapped.css";
@@ -41,7 +41,25 @@ function Tile({ period, isNew, big, text }: { period: string; isNew?: boolean; b
   );
 }
 
-export function WrappedHub() {
+/** From January to November: Toki Wrapped is put away. */
+function Away() {
+  const { t } = useI18n();
+  useTitle(t("wr.name"));
+  return (
+    <section className="panel narrow">
+      <PageHead glyph="star" title={t("wr.name")} />
+      <div className="msg">
+        <p>{t("wr.away")}</p>
+        <Link to="/" className="btn">{t("wr.away.home")}</Link>
+      </div>
+    </section>
+  );
+}
+
+export const WrappedHub = () => (recapSeason() ? <Hub /> : <Away />);
+export const WrappedPlay = () => (recapSeason() ? <Play /> : <Away />);
+
+function Hub() {
   const { t } = useI18n();
   const [list, setList] = useState<MyWrapped | null>(null);
   const [err, setErr] = useState(false);
@@ -84,7 +102,7 @@ export function WrappedHub() {
   );
 }
 
-export function WrappedPlay() {
+function Play() {
   const { period } = useParams();
   const { t, lang } = useI18n();
   const { profile } = useAuth();

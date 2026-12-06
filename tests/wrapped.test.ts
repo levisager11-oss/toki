@@ -47,11 +47,12 @@ describe("periods", () => {
     expect(periodName("2026-12", "en")).toBe("December 2026");
   });
 
-  it("are looked for in December, January and the first days of a month", () => {
-    expect(recapSeason(new Date("2026-12-20T12:00:00Z"))).toBe(true);
-    expect(recapSeason(new Date("2027-01-31T12:00:00Z"))).toBe(true);
-    expect(recapSeason(new Date("2026-06-03T12:00:00Z"))).toBe(true);
-    expect(recapSeason(new Date("2026-06-11T12:00:00Z"))).toBe(false);
+  it("are there in December only", () => {
+    expect(recapSeason(new Date("2026-12-01T00:00:00Z"))).toBe(true);
+    expect(recapSeason(new Date("2026-12-31T23:59:59Z"))).toBe(true);
+    expect(recapSeason(new Date("2027-01-01T00:00:00Z"))).toBe(false);
+    expect(recapSeason(new Date("2026-06-03T12:00:00Z"))).toBe(false);
+    expect(recapSeason(new Date("2026-11-30T23:59:59Z"))).toBe(false);
   });
 });
 
