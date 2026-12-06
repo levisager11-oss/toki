@@ -88,31 +88,39 @@ const scenes: Record<string, Scene> = {
     g.circle(tx - 1, ty - 10, 2, "#2f8f4c");
   },
 
-  // The number 1 game: down in the deep.
-  sea(g, t) {
-    const { w, h } = g;
-    sky(g, [[0, "#127a78"], [0.12, "#0e5f62"], [0.3, "#0b464c"], [0.5, "#07303a"], [0.7, "#04202a"], [0.88, "#03161d"]]);
-    for (const fx of [0.14, 0.45, 0.47, 0.8]) g.rect(Math.round(w * fx), 0, 1, Math.round(h * 0.24), "#1a8f8a");
-    const k = Math.max(1, Math.round(Math.min(w, h * 0.5) / 30)), cx = Math.round(w * 0.5), cy = Math.round(h * 0.6) + ((t >> 2) % 2);
-    const part = (x: number, y: number, pw: number, ph: number, c: string) => g.rect(cx + x * k, cy + y * k, pw * k, ph * k, c);
-    part(-7, 0, 14, 5, "#3fa293");
-    part(-8, 1, 16, 3, "#3fa293");
-    part(-3, -3, 5, 3, "#3fa293");
-    part(0, -5, 1, 2, "#3fa293");
-    part(0, -5, 2, 1, "#3fa293");
-    part(-7, 4, 14, 1, "#2a7c72");
-    for (const x of [-5, -1, 3]) part(x, 2, 1, 1, "#b8ffe8");
-    part(8, 1, 1, 3, t % 2 ? "#ffd23f" : "#ffe98a");
-    const r = rng(9);
-    for (let i = 0; i < 9; i++) {
-      const bx = cx + 9 * k + r() * 5, start = r() * h;
-      g.px(bx + ((t + i) >> 2) % 2, (((start - t * 1.2 - i * 9) % cy) + cy) % cy, "#9ff0dc");
+  // The number 1 game: on stage, in the spotlights, with confetti coming down.
+  stage(g, t) {
+    const { w, h } = g, floor = Math.round(h * 0.87);
+    sky(g, [[0, "#2c1466"], [0.2, "#251158"], [0.42, "#1d0d49"], [0.64, "#160a3a"]], 1);
+    // Two spotlights from the top corners cross over the middle and sway a little. Where they meet, the light is solid.
+    const sway = Math.sin(t / 10) * w * 0.05;
+    const beam = (from: number, to: number, odd: number) => {
+      for (let y = 0; y < floor; y++) {
+        const f = y / floor, mid = from + (to - from) * f, half = 1 + f * w * 0.15;
+        for (let x = Math.max(0, Math.round(mid - half)); x <= Math.min(w - 1, Math.round(mid + half)); x++) if (((x + y) & 1) === odd) g.px(x, y, "#40268c");
+      }
+    };
+    beam(w * 0.06, w * 0.64 + sway, 0);
+    beam(w * 0.94, w * 0.36 - sway, 1);
+    // The stage, lit where the spotlights land.
+    g.rect(0, floor, w, h - floor, "#3a1d66");
+    g.rect(0, floor, w, 1, "#7a4fc0");
+    const pool = Math.round(w * 0.34), mid = Math.round(w / 2);
+    g.rect(mid - pool, floor + 1, pool * 2, 2, "#5a3a9c");
+    g.rect(mid - Math.round(pool * 0.7), floor + 3, Math.round(pool * 1.4), 1, "#5a3a9c");
+    const r = rng(31), colors = ["#ffd23f", "#ff7ab8", "#6fe3ff", "#ffffff"];
+    for (let i = 0; i < Math.round((w * h) / 240); i++) {
+      const x = r() * (w - 1), start = r() * floor, speed = 0.3 + r() * 0.5;
+      g.px(x + (((t >> 2) + i) % 2), (start + t * speed) % floor, colors[i % colors.length]);
     }
-    ridge(g, h, h * 0.07, 2.2, "#062a30", h, 2);
-    for (let i = 0; i < w / 8; i++) {
-      const x = Math.round(r() * w), hgt = 5 + Math.round(r() * 7);
-      for (let y = 0; y < hgt; y++) g.px(x + (((y + (t >> 1)) >> 1) % 2), h - 3 - y, "#1c6b5c");
+    // The crowd in front, seen from behind: heads that bob, a few arms in the air.
+    for (let x = 1, i = 0; x < w + 3; x += 6 + Math.round(r() * 2), i++) {
+      const y = h - 4 - Math.round(r() * 2) - ((((t >> 2) + i) % 4 === 0) ? 1 : 0);
+      g.rect(x - 1, y - 3, 3, 3, "#0c0620");
+      g.rect(x - 3, y, 7, h - y, "#0c0620");
+      if (i % 4 === 1) g.rect(x + 3, y - 4 - (((t >> 1) + i) % 2), 1, 5, "#0c0620");
     }
+    g.rect(0, h - 2, w, 2, "#0c0620");
   },
 
   // Achievements and scores: a flag on the summit.
@@ -261,7 +269,7 @@ const scenes: Record<string, Scene> = {
   },
 };
 
-export type WrappedScene = "sunset" | "meadow" | "sea" | "peaks" | "cave" | "campfire" | "launch" | "space" | "night";
+export type WrappedScene = "sunset" | "meadow" | "stage" | "peaks" | "cave" | "campfire" | "launch" | "space" | "night";
 export const WRAPPED_SCENES = Object.keys(scenes) as WrappedScene[];
 
 export function renderWrappedScene(fill: Fill, name: WrappedScene, w: number, h: number, t = 0) {

@@ -167,7 +167,7 @@ export function sceneFor(slide: SlideId, d: WrappedData): WrappedScene {
   switch (slide) {
     case "intro": return "sunset";
     case "time": return "meadow";
-    case "top": return "sea";
+    case "top": return "stage";
     case "daypart": return PART_SCENES[mainPart(d.play.parts) ?? 2];
     case "wins": return "peaks";
     case "loot": return "cave";
