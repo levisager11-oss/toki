@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useI18n, type Key } from "../lib/i18n";
 import { formatDuration } from "../lib/analytics";
-import { periodKind, periodName, profileWrapped, type WrappedCardData, type WrappedData } from "../lib/wrapped";
+import { periodKind, periodName, profileWrapped, recapSeason, type WrappedCardData, type WrappedData } from "../lib/wrapped";
 import { drawWrappedScene } from "../pixel/wrapped";
 import { Cover } from "./Cover";
 import "./WrappedCard.css";
@@ -100,7 +100,7 @@ export function ProfileWrapped({ userId, name, self }: { userId: string; name: s
     <section id="wrapped" className="profile-wrapped">
       <div className="sechead">
         <h2>{t("wr.name")}</h2>
-        {self && <Link to={`/wrapped/${card.period}`} state={{ back: true }} className="linkish">{t("wr.profile.open")}</Link>}
+        {self && recapSeason() && <Link to={`/wrapped/${card.period}`} state={{ back: true }} className="linkish">{t("wr.profile.open")}</Link>}
       </div>
       <WrappedCard card={card} name={name} />
     </section>

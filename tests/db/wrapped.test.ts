@@ -500,11 +500,14 @@ describe("telling players", () => {
     await t.admin("select public.wrapped_announce()");
     expect(await notes(a)).toEqual(["2026"]);
     expect(await notes(b)).toEqual([]);
-    // On the 1st of another month: the month before.
+    // On the 1st of another month: nothing, Toki Wrapped is a December thing.
     await played(b, game, "2026-12", 5000);
     await today("2027-01-01");
-    await t.admin("select public.wrapped_announce()");
+    expect((await t.admin<{ n: number }>("select public.wrapped_announce() as n"))[0].n).toBe(0);
     expect(await notes(a)).toEqual(["2026"]);
+    expect(await notes(b)).toEqual([]);
+    // A period named by hand is still told.
+    expect((await t.admin<{ n: number }>("select public.wrapped_announce('2026-12') as n"))[0].n).toBeGreaterThan(0);
     expect(await notes(b)).toEqual(["2026-12"]);
     // A period that isn't open yet tells nobody.
     expect((await t.admin<{ n: number }>("select public.wrapped_announce('2027-01') as n"))[0].n).toBe(0);

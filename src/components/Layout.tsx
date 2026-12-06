@@ -227,7 +227,6 @@ export function Layout() {
           <NavLink to="/favorites">{t("nav.favorites")}</NavLink>
           <NavLink to="/top">{t("nav.top")}</NavLink>
           <NavLink to="/shop" className={() => (SHOP_PAGE.test(location.pathname) ? "active" : "")}>{t("nav.shop")}</NavLink>
-          {profile && <NavLink to="/wrapped">{t("wr.name")}</NavLink>}
         </nav>
         {profile && (
           // Notifications are the bell in the top bar; trades are in the shop.

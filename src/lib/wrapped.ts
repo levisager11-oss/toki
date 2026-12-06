@@ -188,10 +188,9 @@ export function bigTime(seconds: number): { value: number; unit: "h" | "min" } {
 /** The top game's share of all playtime, in percent (0 when unknown). */
 export const topShare = (d: WrappedData) => (d.play.seconds > 0 && d.top[0] ? Math.round((d.top[0].seconds / d.play.seconds) * 100) : 0);
 
-/** Whether the home page should ask the server for a new recap today: in December and January (the year) and in a month's first 10 days. */
+/** Toki Wrapped is there in December only (by the server's clock, which is UTC): the rest of the year it is put away. */
 export function recapSeason(now = new Date()): boolean {
-  const m = now.getUTCMonth();
-  return m === 11 || m === 0 || now.getUTCDate() <= 10;
+  return now.getUTCMonth() === 11;
 }
 
 // The recap that is new for the player, asked for once per visit and only in recap season.
@@ -206,7 +205,7 @@ export function forgetNewWrapped() {
   newListeners.forEach((l) => l());
 }
 
-/** The period of a recap the player hasn't watched yet ("2026", "2026-11"), for the home page. */
+/** The year the player hasn't looked back at yet ("2026"), for the home page: in December only, and never a single month. */
 export function useNewWrapped(userId: string | null | undefined): string | null {
   const [period, setPeriod] = useState<string | null>(null);
   useEffect(() => {
@@ -220,7 +219,7 @@ export function useNewWrapped(userId: string | null | undefined): string | null 
         newFor = userId;
         newAsked = myWrapped().then((m) => m?.new ?? null).catch(() => null);
       }
-      newAsked.then((p) => alive && setPeriod(p && !bannerClosed(p) ? p : null));
+      newAsked.then((p) => alive && setPeriod(p && periodKind(p) === "year" && !bannerClosed(p) ? p : null));
     };
     load();
     newListeners.add(load);

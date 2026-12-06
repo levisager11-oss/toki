@@ -1,5 +1,4 @@
-// On the home page while a recap is new for the player: the year in December and January, last
-// month's recap in a month's first days. Loaded only then.
+// On the home page in December, while the player hasn't looked back at the year yet. Loaded only then.
 import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { closeBanner, monthName, periodKind } from "../lib/wrapped";

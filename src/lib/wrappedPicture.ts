@@ -109,18 +109,22 @@ export async function drawWrappedPicture(card: WrappedCardData, texts: PictureTe
 
   // The card: measured first, so the frame fits what is on it.
   const W = 800, PAD = 40, FRAME = 14, IN = W - 2 * (FRAME + PAD);
-  const artH = Math.round(IN / 2);
+  // A game's own picture is shown whole (they are 4:3), a pixel cover is twice as wide as high. The game's name stands on a plate below.
+  const artH = Math.round(art instanceof HTMLImageElement ? (IN * 3) / 4 : IN / 2), plateH = top ? 56 : 0;
   ctx.font = `400 64px ${PX}`;
   const titleSize = fit(ctx, texts.title.toUpperCase(), PX, 400, 64, IN);
   const titleLines = titleSize < 44 ? ((ctx.font = `400 48px ${PX}`), twoLines(ctx, texts.title.toUpperCase(), IN)) : [texts.title.toUpperCase()];
   const titleLH = titleSize < 44 ? 54 : titleSize + 6;
   const ROW = 62, rest = card.top.slice(1);
-  const H = 2 * (FRAME + PAD) + 44 + 22 + artH + 30 + 40 + titleLines.length * titleLH + 26 + texts.rows.length * ROW + (rest.length ? 22 + rest.length * 46 : 0) + 48;
-  const X = (PICTURE_W - W) / 2, Y = Math.round(430 + Math.max(0, (1300 - H) / 2));
+  const H = 2 * (FRAME + PAD) + 44 + 22 + artH + plateH + 30 + 40 + titleLines.length * titleLH + 26 + texts.rows.length * ROW + (rest.length ? 22 + rest.length * 46 : 0) + 48;
+  // A card too tall for the picture is made a little smaller as a whole.
+  const ROOM = 1320, k = Math.min(1, ROOM / H);
+  const X = (PICTURE_W - W) / 2, Y = Math.round(430 + (1300 - H) / 2 + (k < 1 ? (ROOM - 1300) / 2 : 0));
 
   ctx.save();
   ctx.translate(PICTURE_W / 2, Y + H / 2);
   ctx.rotate((-2 * Math.PI) / 180);
+  ctx.scale(k, k);
   ctx.translate(-PICTURE_W / 2, -(Y + H / 2));
   ctx.fillStyle = "rgba(0, 0, 0, .55)";
   ctx.fillRect(X + 18, Y + 18, W, H);
@@ -140,9 +144,9 @@ export async function drawWrappedPicture(card: WrappedCardData, texts: PictureTe
   ctx.fillText(clip(ctx, big, IN - ctx.measureText(texts.name.toUpperCase()).width - 24), R, y + 30);
   y += 44 + 22;
 
-  // The number 1 game's picture, cut to fit its window.
+  // The number 1 game's picture in its window.
   ctx.fillStyle = "#f4f6f8";
-  ctx.fillRect(L, y, IN, artH);
+  ctx.fillRect(L, y, IN, artH + plateH);
   const ax = L + 5, ay = y + 5, aw = IN - 10, ah = artH - 10;
   ctx.save();
   ctx.beginPath();
@@ -163,20 +167,17 @@ export async function drawWrappedPicture(card: WrappedCardData, texts: PictureTe
   }
   ctx.restore();
   if (top) {
-    ctx.textAlign = "left";
-    ctx.font = `800 32px ${UI}`;
-    const label = clip(ctx, top.title, aw - 110);
-    const lw = ctx.measureText(label).width;
-    ctx.fillStyle = "#16191d";
-    ctx.fillRect(ax, ay + ah - 52, lw + 96, 52);
+    const py = ay + ah + 5;
     ctx.fillStyle = "#ffd23f";
-    ctx.font = `400 24px ${PX}`;
-    ctx.fillText("#1", ax + 16, ay + ah - 17);
-    ctx.fillStyle = "#f4f6f8";
-    ctx.font = `800 32px ${UI}`;
-    ctx.fillText(label, ax + 70, ay + ah - 16);
+    ctx.fillRect(ax, py, aw, plateH - 5);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#101317";
+    ctx.font = `400 26px ${PX}`;
+    ctx.fillText("#1", ax + 16, py + 36);
+    ctx.font = `800 34px ${UI}`;
+    ctx.fillText(clip(ctx, top.title, aw - 96), ax + 76, py + 38);
   }
-  y += artH + 30;
+  y += artH + plateH + 30;
 
   ctx.textAlign = "left";
   ctx.font = `600 32px ${UI}`;
