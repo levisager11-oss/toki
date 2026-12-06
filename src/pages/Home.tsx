@@ -120,7 +120,7 @@ export function Home() {
       {/* One game a day for everyone, with today's high scores and the player's streak. */}
       {!q && <DailyCard games={games} />}
 
-      {/* The year in review (December and January) or last month's recap, until it was watched. */}
+      {/* The year in review, in December, until it was watched. */}
       {!q && newWrapped && <Suspense fallback={null}><WrappedBanner period={newWrapped} /></Suspense>}
 
       {!q && slides.length > 0 && <Featured slides={slides} />}

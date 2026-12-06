@@ -260,7 +260,10 @@ export function Profile() {
 
       {most.length > 0 && (
         <section>
-          <div className="sechead"><h2>{t("prof.mostPlayed")}</h2></div>
+          <div className="sechead">
+            <h2>{t("prof.mostPlayed")}</h2>
+            {p.relation === "self" && <Link to="/stats" className="linkish">{t("mst.mine")}</Link>}
+          </div>
           <ul className="table scores most-played">
             {most.map((m) => {
               const g = byId.get(m.game_id)!;

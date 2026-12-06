@@ -1,6 +1,7 @@
 // Toki Wrapped: a look back at a player's time on Toki, as story slides
-// (supabase/migrations/20270107090000_wrapped.sql). Three kinds, named by their "period": a year
-// ("2026"), a month ("2026-11") and everything so far ("all").
+// (supabase/migrations/20270107090000_wrapped.sql), and the numbers behind it for the stats page
+// (/stats). Both name what they cover by a "period": a year ("2026"), a month ("2026-11") or
+// everything so far ("all"). Stories are of a year or of everything; a month is on the stats page.
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { WrappedScene } from "../pixel/wrapped";
@@ -93,8 +94,7 @@ export interface MyWrapped {
   /** The year to point out (in December and January), if any. */
   year: string | null;
   years: { period: string; seen: boolean }[];
-  months: { period: string; seen: boolean }[];
-  /** The recap that is new for the player, if any. */
+  /** The year's recap that is new for the player, if any. */
   new: string | null;
 }
 
@@ -111,6 +111,17 @@ export const finishWrapped = (period: string) => rpc<string[]>("finish_wrapped",
 export const shareWrapped = (period: string, on: boolean) => rpc<boolean>("share_wrapped", { p_period: period, p_on: on });
 export const profileWrapped = (userId: string) => rpc<WrappedCardData | null>("profile_wrapped", { p_user: userId });
 
+/** The stats page: the chart's months, the years on offer, and the numbers of the period asked for. */
+export interface Stats {
+  period: string;
+  /** This month and up to 11 before it, oldest first. */
+  months: { period: string; seconds: number; days: number; games: number }[];
+  /** The years whose months Toki still has, newest first. */
+  years: string[];
+  data: WrappedData;
+}
+export const myStats = (period: string) => rpc<Stats>("my_stats", { p_period: period });
+
 export type PeriodKind = "all" | "year" | "month";
 export const validPeriod = (p: string | undefined): p is string => !!p && /^(all|2\d{3}|2\d{3}-(0[1-9]|1[0-2]))$/.test(p);
 export const periodKind = (p: string): PeriodKind => (p === "all" ? "all" : p.length === 4 ? "year" : "month");
@@ -124,12 +135,6 @@ export function periodName(period: string, lang: string): string | null {
   return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(lang === "de" ? "de-CH" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/** "November": the month alone, for "Your November recap". */
-export function monthName(period: string, lang: string): string {
-  const [y, m] = period.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(lang === "de" ? "de-CH" : "en-GB", { month: "long", timeZone: "UTC" });
-}
-
 export type SlideId = "intro" | "time" | "top" | "daypart" | "wins" | "loot" | "friends" | "dev" | "title" | "card" | "empty";
 
 /** The part of the day a player plays most in (0 morning to 3 night), or null without enough to tell. */
@@ -139,24 +144,19 @@ export function mainPart(parts: number[] | undefined): 0 | 1 | 2 | 3 | null {
   return p.indexOf(Math.max(...p)) as 0 | 1 | 2 | 3;
 }
 
-/**
- * The slides of a recap, in order: only those that have something to say. A month is shorter
- * than a year (no part of the day, loot, friends or title slide; the card has the title).
- */
+/** The slides of a recap, in order: only those that have something to say. */
 export function slidesFor(d: WrappedData): SlideId[] {
   if (d.empty) return ["empty"];
-  const month = periodKind(d.period) === "month";
   const out: SlideId[] = ["intro"];
   // under a minute there is no time worth a slide
   if (d.play.seconds >= 60) out.push("time");
   if (d.top.length > 0) out.push("top");
-  if (!month && mainPart(d.play.parts) !== null) out.push("daypart");
+  if (mainPart(d.play.parts) !== null) out.push("daypart");
   if (d.achievements.count > 0 || d.scores.count > 0) out.push("wins");
-  if (!month && (d.streak >= 2 || d.tokens.earned > 0 || d.cosmetics > 0)) out.push("loot");
-  if (!month && (d.friends.new > 0 || d.friends.shared || d.community.reviews + d.community.feedback + d.community.ideas + d.community.likes > 0)) out.push("friends");
+  if (d.streak >= 2 || d.tokens.earned > 0 || d.cosmetics > 0) out.push("loot");
+  if (d.friends.new > 0 || d.friends.shared || d.community.reviews + d.community.feedback + d.community.ideas + d.community.likes > 0) out.push("friends");
   if (d.dev && d.dev.plays > 0) out.push("dev");
-  if (!month) out.push("title");
-  out.push("card");
+  out.push("title", "card");
   return out;
 }
 
