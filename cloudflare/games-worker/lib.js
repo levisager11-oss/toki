@@ -48,3 +48,6 @@ export function typeOf(path) {
 }
 
 export const isHtml = (path) => /\.html?$/i.test(path);
+
+/** A picture other pages may read, not only show: Toki draws a game's cover into the Toki Wrapped picture players save. */
+export const isPicture = (path) => /\.(png|jpe?g|gif|webp|avif)$/i.test(path);

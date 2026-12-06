@@ -22,3 +22,23 @@
 .wcard-top li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wcard-foot { display: flex; justify-content: space-between; gap: 8px; font-family: var(--f-px); font-size: 9px; color: #7d8793; letter-spacing: .04em; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { .wcard.float { animation: none; } }
+
+/* On a profile with room, the card lies on its side: the picture left, the numbers as tiles next to it. */
+.profile-wrapped { container-type: inline-size; }
+@container (min-width: 620px) {
+  .wcard.wide { max-width: none; }
+}
+@container (min-width: 600px) {
+  .wcard.wide .wcard-in { display: grid; grid-template-columns: min(300px, 38%) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto auto; gap: 8px 22px; padding: 16px 18px; }
+  .wcard.wide .wcard-head { grid-column: 1 / -1; margin-bottom: 4px; }
+  .wcard.wide .wcard-art { grid-column: 1; grid-row: 2 / -1; align-self: start; }
+  .wcard.wide .wcard-who, .wcard.wide .wcard-title, .wcard.wide .wcard-stats, .wcard.wide .wcard-top, .wcard.wide .wcard-foot { grid-column: 2; }
+  .wcard.wide .wcard-who { font-size: 14px; }
+  .wcard.wide .wcard-title { font-size: clamp(26px, 4.4cqw, 44px); margin-top: -4px; }
+  /* Each tile is as wide as what it says, and together they fill the row. */
+  .wcard.wide .wcard-stats { align-self: center; flex-direction: row; flex-wrap: wrap; gap: 8px; border-top: 0; }
+  .wcard.wide .wcard-stats div { flex: 1 1 auto; flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; gap: 2px; padding: 10px 14px; border-bottom: 0; background: #1e2329; white-space: nowrap; }
+  .wcard.wide .wcard-stats dd { font-size: 22px; line-height: 1.15; text-align: left; font-variant-numeric: normal; }
+  .wcard.wide .wcard-top { flex-direction: row; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
+  .wcard.wide .wcard-top li { max-width: 100%; }
+}

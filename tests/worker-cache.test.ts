@@ -112,6 +112,18 @@ describe("games Worker cache", () => {
     expect(cache.store.size).toBe(0);
   });
 
+  it("lets other pages read pictures (also from the cache), and nothing else", async () => {
+    const bucket = fakeBucket({ ...sites, "b/b1/cover.gif": "GIF", "b/b1/game.js": "code", "b/b1/index.html": "<html></html>", "b/b1/logo.svg": "<svg/>" });
+    const w = run(bucket);
+    const open = async (path: string) => (await w.fetch(get(path))).headers.get("access-control-allow-origin");
+    expect(await open("/cover.gif")).toBe("*");
+    expect(await open("/cover.gif")).toBe("*");
+    expect(bucket.reads.filter((k) => k.endsWith("cover.gif"))).toHaveLength(1);
+    expect(await open("/game.js")).toBeNull();
+    expect(await open("/")).toBeNull();
+    expect(await open("/logo.svg")).toBeNull();
+  });
+
   it("still works when there is no cache", async () => {
     (globalThis as { caches?: unknown }).caches = undefined;
     const bucket = fakeBucket({ ...sites, "b/b1/game.js": "plain" });

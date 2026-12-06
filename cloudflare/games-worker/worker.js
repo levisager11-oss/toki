@@ -2,7 +2,7 @@
 // from the Cloudflare R2 bucket. Toki's server writes the files (b/<build>/<path>) and a small
 // pointer per game (sites/<site>.json: which build is live). This Worker only reads.
 // Setup: docs/hosting-setup.md.
-import { filePath, isHtml, siteFrom, typeOf } from "./lib.js";
+import { filePath, isHtml, isPicture, siteFrom, typeOf } from "./lib.js";
 
 const pointers = new Map(); // site -> { at, value }, a short memory to save R2 reads
 const POINTER_MS = 15_000;
@@ -95,6 +95,10 @@ export default {
       "referrer-policy": "strict-origin-when-cross-origin",
     });
     if (encoding) headers.set("content-encoding", encoding);
+    // Pictures may be read by any page (they are public anyway): Toki draws a game's cover into
+    // the picture of a Toki Wrapped, and a canvas only lets a picture be saved when its server says so.
+    // Always sent, not only when asked: a copy in the browser's cache has to carry it too.
+    if (isPicture(path)) headers.set("access-control-allow-origin", "*");
     if (live.isolation) {
       headers.set("cross-origin-embedder-policy", "require-corp");
       headers.set("cross-origin-opener-policy", "same-origin");

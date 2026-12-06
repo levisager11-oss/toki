@@ -45,12 +45,13 @@ function NightArt() {
   return <canvas ref={ref} width={80} height={40} className="cover pixel" aria-hidden="true" />;
 }
 
-export function WrappedCard({ card, name, float }: { card: WrappedCardData; name: string; float?: boolean }) {
+/** `wide`: where there is room (a profile on a big screen) the card lies on its side, the picture left and the numbers as tiles. */
+export function WrappedCard({ card, name, float, wide }: { card: WrappedCardData; name: string; float?: boolean; wide?: boolean }) {
   const { t, lang } = useI18n();
   const kind = periodKind(card.period);
   const top = card.top[0];
   return (
-    <div className={`wcard${float ? " float" : ""}`}>
+    <div className={`wcard${float ? " float" : ""}${wide ? " wide" : ""}`}>
       <div className="wcard-in">
         <div className="wcard-head">
           <span>{t("wr.name")}</span>
@@ -102,7 +103,7 @@ export function ProfileWrapped({ userId, name, self }: { userId: string; name: s
         <h2>{t("wr.name")}</h2>
         {self && recapSeason() && <Link to={`/wrapped/${card.period}`} state={{ back: true }} className="linkish">{t("wr.profile.open")}</Link>}
       </div>
-      <WrappedCard card={card} name={name} />
+      <WrappedCard card={card} name={name} wide />
     </section>
   );
 }
