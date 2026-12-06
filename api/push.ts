@@ -1,12 +1,15 @@
-// Push notifications for game invites (server/push.ts).
+// Push notifications (server/push.ts).
 // GET: the server's public key, which a browser needs to subscribe a device.
-// POST {to}: right after the logged-in player invited this friend, the invite is pushed to the
-// friend's devices. Only an invite that is really there is pushed, and each one once
-// (take_invite_push), so this can't be used to send anything else to anyone.
+// POST: sends the pushes waiting in the database's queue. The database calls this whenever it
+// queued something (supabase/migrations/20270111090000_push_settings.sql). It needs no login:
+// it can only deliver what the database queued, to the devices the database names, so calling
+// it can't send anything else to anyone (at most what waits leaves a moment earlier).
+// Older versions of Toki still call it right after an invite ({to}); that just sends too.
+import { waitUntil } from "@vercel/functions";
 import { serviceDb } from "../server/db.js";
 import { serverEnv } from "../server/env.js";
-import { body, context, isUuid, json } from "../server/http.js";
-import { pushInvite, pushKeys } from "../server/push.js";
+import { json } from "../server/http.js";
+import { flushPushes, pushKeys } from "../server/push.js";
 
 export async function GET() {
   const env = serverEnv();
@@ -18,14 +21,10 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
-  const ctx = await context(request, ["admin", "creator", "player"]);
-  if (ctx instanceof Response) return ctx;
-  const b = await body(request);
-  if (!isUuid(b.to)) return json({ error: "bad_request" }, 400);
-  try {
-    return json({ sent: await pushInvite(ctx.db, ctx.env, ctx.user.id, b.to) });
-  } catch {
-    return json({ error: "error" }, 500);
-  }
+export async function POST() {
+  const env = serverEnv();
+  if (!env.serviceKey) return json({ error: "not_configured" }, 503);
+  // Answers at once; the sending goes on after (the database doesn't wait for it).
+  waitUntil(flushPushes(serviceDb(env.serviceKey), env).catch(() => 0));
+  return json({ ok: true }, 202);
 }

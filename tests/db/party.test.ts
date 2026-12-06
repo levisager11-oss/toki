@@ -245,17 +245,22 @@ describe("a party's chat", () => {
 describe("push for invites", () => {
   const device = (who: Who, endpoint: string, lang = "en") =>
     rpc(who, "save_push_subscription", [endpoint, "B".repeat(87), "a".repeat(22), lang], ["text", "text", "text", "text"]);
-  const take = (from: { id: string }, to: { id: string }) =>
-    t.service<{ r: { from: string; slug: string; code: string; party: string; devices: { endpoint: string; lang: string }[] } | null }>(
-      "select take_invite_push($1::uuid, $2::uuid) as r", [from.id, to.id]).then((r) => r[0].r);
+  /** The invite from one player that waits to be pushed (push_settings.sql), taken off the queue. */
+  const take = async (from: { username: string }, to: { id: string }) => {
+    const [{ r }] = await t.service<{ r: { items: { kind: string; who: string; data: { slug?: string; code?: string; party?: string }; devices: { endpoint: string; lang: string }[] }[] } }>(
+      "select take_pushes(500) as r");
+    const mine = await t.admin<{ endpoint: string }>("select endpoint from push_subscriptions where user_id = $1", [to.id]);
+    return r.items.find((i) => i.kind === "game_invite" && i.who === from.username
+      && i.devices.some((d) => mine.some((m) => m.endpoint === d.endpoint))) ?? null;
+  };
 
   it("goes to the friend's devices, once per invite", async () => {
     await befriend(a, b);
     await device(b, "https://push.example/b1", "de");
     await invite(a, b);
     const push = await take(a, b);
-    expect(push).toMatchObject({ from: a.username, slug: multi.slug, code: "ABCD", devices: [{ endpoint: "https://push.example/b1", lang: "de" }] });
-    expect(push!.party).toBe((await ping(a)).party!.id);
+    expect(push).toMatchObject({ who: a.username, data: { slug: multi.slug, code: "ABCD" }, devices: [{ endpoint: "https://push.example/b1", lang: "de" }] });
+    expect(push!.data.party).toBe((await ping(a)).party!.id);
     expect(await take(a, b)).toBeNull(); // already sent
     expect(await take(b, a)).toBeNull(); // no invite that way
     // The pop-up still gets the invite.
@@ -292,7 +297,7 @@ describe("push for invites", () => {
 
   it("is closed to players", async () => {
     await expect(t.as(a, "select * from push_subscriptions")).rejects.toThrow(/permission denied/);
-    await expect(rpc(a, "take_invite_push", [a.id, b.id], ["uuid", "uuid"])).rejects.toThrow(/permission denied/);
+    await expect(rpc(a, "take_pushes", [10], ["integer"])).rejects.toThrow(/permission denied/);
     await expect(device(null, "https://push.example/x")).rejects.toThrow(/permission denied/);
     await expect(device(a, "http://push.example/x")).rejects.toThrow(/endpoint/);
   });

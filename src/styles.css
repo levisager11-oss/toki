@@ -1213,6 +1213,15 @@ main.content:focus { outline: none; }
 .push-switch .sub, .push-switch .error { font-size: 13px; }
 .push-switch .sub { color: var(--muted); }
 .invite-box .push-switch { margin-top: 0; }
+.push-settings { margin-top: 16px; padding: 12px; border: 1px solid var(--line); background: var(--surface); }
+.push-settings h2 { margin: 0; font-size: 16px; }
+.push-settings > .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.push-settings fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.push-settings .fb-check .sub { display: block; color: var(--muted); font-weight: 400; }
+.push-quiet { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 0 28px; }
+.push-quiet label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.push-quiet input { min-height: 40px; }
+.push-settings .push-saved { min-height: 1.4em; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 
 /* ---------- stats: game stats page, My games overview, profile numbers ---------- */
 .stat-strip { display: flex; flex-wrap: wrap; gap: 0; margin: 0; border: 1px solid var(--line); background: var(--surface); }
@@ -2048,7 +2057,7 @@ article > :is(.page-hero, .page-head) { margin-bottom: 24px; }
    and single fields of a form keep a sensible width. */
 :is(.panel, .panel.narrow, .panel.friends, .panel.notifications, .panel.reports, .panel.top-players, .panel.trades,
   .panel.feed, .panel.account, .fb-board, .fb-post, .quick-add, .add-start, .legal, .docs, .idea-form, .earn, .reviews) { max-width: none; }
-:is(.notif-list, .report-list, .board, .leaderboard .check, .table.scores, .ach-list, .top-list, .token-log, .push-switch, .rev-form, .rev-mine) { max-width: none; }
+:is(.notif-list, .report-list, .board, .leaderboard .check, .table.scores, .ach-list, .top-list, .token-log, .push-switch, .push-settings, .rev-form, .rev-mine) { max-width: none; }
 .panel.narrow > :is(form, .form, .apply-sent, .actions) { width: 100%; max-width: 560px; }
 .legal > :is(p, ul, ol, h2, h3, .legal-more) { max-width: 75ch; }
 .friends .find { max-width: 560px; }
