@@ -675,6 +675,7 @@ export const playerEn = {
   "wr.top.only": "Your game",
   "wr.top.share": "{n}% of your playtime",
   "wr.top.days": "on {n} days",
+  "wr.top.rest": "Right behind",
   "wr.part.kicker": "You mostly play",
   "wr.part.0": "in the morning",
   "wr.part.1": "in the afternoon",

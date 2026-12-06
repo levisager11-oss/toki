@@ -676,6 +676,7 @@ export const playerDe: Record<GroupKey["player"], string> = {
   "wr.top.only": "Dein Spiel",
   "wr.top.share": "{n} % deiner Spielzeit",
   "wr.top.days": "an {n} Tagen",
+  "wr.top.rest": "Gleich dahinter",
   "wr.part.kicker": "Du spielst am meisten",
   "wr.part.0": "am Morgen",
   "wr.part.1": "am Nachmittag",

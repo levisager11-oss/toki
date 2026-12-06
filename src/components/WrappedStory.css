@@ -42,8 +42,20 @@
 .wst-name { font-weight: 900; font-size: 26px; line-height: 1.1; letter-spacing: -.01em; text-shadow: -1px 0 0 #0b0d10, 1px 0 0 #0b0d10, 0 -1px 0 #0b0d10, 0 1px 0 #0b0d10, 2px 2px 0 #0b0d10; overflow-wrap: anywhere; }
 .wst-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .wst-chips span { background: #101317; padding: 4px 8px; font-size: 13px; font-weight: 700; }
-.wst-no1 { width: min(100%, 300px); margin: 6px 0 8px; border: 3px solid #fff; box-shadow: 5px 5px 0 #0b0d10; line-height: 0; }
-.wst-no1 .cover { aspect-ratio: 2 / 1; }
+
+/* The most played game: its whole picture as wide as the slide, the others below with a bar for how close they came.
+   The picture gives way where the screen is short, so the list always fits. */
+.wst-s-top .wst-hero { flex: 1 1 auto; min-height: 0; }
+.wst-s-top .wst-hero > * { flex: none; }
+.wst-s-top .wst-hero > .wst-no1 { flex: 0 1 auto; }
+.wst-no1 { position: relative; width: 100%; min-height: 84px; aspect-ratio: 4 / 3; margin: 8px 6px 12px 0; border: 3px solid #fff; box-shadow: 6px 6px 0 #0b0d10; line-height: 0; }
+.wst-no1.pix { aspect-ratio: 2 / 1; }
+.wst-no1 .cover { width: 100%; height: 100%; aspect-ratio: auto; }
+.wst-no1 > i { position: absolute; top: -11px; left: -9px; padding: 5px 7px 6px 8px; background: #ffd23f; color: #101317; border: 3px solid #101317; box-shadow: 3px 3px 0 rgba(11, 13, 16, .6); font-family: var(--f-px); font-style: normal; font-size: 16px; line-height: 1; }
+.wst-who { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.wst-s-top .wst-name { font-size: 32px; line-height: 1.05; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0 3px 3px 1px; }
+.wst-s-top .wst-chips span { padding: 5px 9px; font-size: 14px; }
+.wst-s-top .wst-chips span:first-child { background: #ffd23f; color: #101317; }
 .wst-hint { align-self: center; background: #101317; padding: 5px 10px; font-family: var(--f-px); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 
 .wst-plates { width: 100%; display: flex; flex-direction: column; gap: 10px; }
@@ -69,6 +81,19 @@
 .wst-plate.list li b { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wst-plate.list li span { flex: none; font-size: 13px; color: #c3cbd4; font-variant-numeric: tabular-nums; }
 .wst-plate.list .wst-mini.cover { width: 40px; }
+.wst-plate.ranks ol { gap: 10px; }
+.wst-plate.ranks .wst-mini.cover { width: 48px; }
+.wst-plate.ranks li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.wst-plate.ranks li b { flex: none; line-height: 1.2; }
+.wst-plate.ranks li span { font-variant-numeric: normal; text-align: right; }
+/* One set of columns for all rows, so every bar is measured on the same length. */
+@supports (grid-template-columns: subgrid) {
+  .wst-plate.ranks ol { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto; column-gap: 10px; }
+  .wst-plate.ranks li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
+.wst-plate.ranks li u { height: 6px; background: rgba(255, 255, 255, .12); }
+.wst-plate.ranks li u::after { content: ""; display: block; width: calc(var(--w) * 100%); height: 100%; background: var(--acc); transform-origin: left; animation: wst-wide .45s steps(6, end) both; animation-delay: calc(var(--i) * 110ms + 260ms); }
+@keyframes wst-wide { from { transform: scaleX(0); } to { transform: none; } }
 
 /* The parts of the day as four pixel bars. */
 .wst-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -112,6 +137,26 @@
 .wst-gift a { font-weight: 700; }
 @keyframes wst-drop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
 
+/* A narrow or short phone: the most played game's slide packs tighter, so more of its picture stays. */
+@media (max-width: 380px) {
+  .wst-s-top .wst-chips span { padding: 4px 8px; font-size: 13px; }
+}
+@media (orientation: portrait) and (max-height: 700px), (min-width: 600px) and (min-height: 521px) and (max-height: 620px) {
+  .wst-no1 { margin: 6px 6px 10px 0; }
+  .wst-s-top .wst-name { font-size: 27px; }
+  .wst-s-top .wst-plate { padding: 9px 12px; }
+  .wst-plate.ranks ol { gap: 7px; }
+  .wst-plate.ranks .wst-mini.cover { width: 40px; }
+  .wst-plate.ranks li > div { gap: 4px; }
+  .wst-plate.ranks li u { height: 5px; }
+}
+/* A wide but low screen (a laptop, a tablet on its side): the picture and its name side by side, so the picture stays whole. */
+@media (min-width: 600px) and (min-height: 521px) and (max-height: 759px), (min-width: 1000px) and (min-height: 760px) and (max-height: 970px) {
+  .wst-s-top .wst-hero { flex: none; display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); column-gap: 20px; row-gap: 4px; align-items: center; }
+  .wst-s-top .wst-kicker { grid-column: 1 / -1; }
+  .wst-s-top .wst-name { font-size: 27px; }
+}
+
 /* A phone on its side: the big line on the left, the frames on the right. */
 @media (orientation: landscape) and (max-height: 520px) {
   .wst-top { max-width: 900px; }
@@ -121,8 +166,12 @@
   .wst-slide.wst-s-intro, .wst-slide.wst-s-title, .wst-slide.wst-s-empty { max-width: 560px; flex-direction: column; justify-content: center; gap: 14px; }
   .wst-s-intro .wst-hero, .wst-s-intro .wst-plates, .wst-s-title .wst-hero, .wst-s-title .wst-plates, .wst-s-empty .wst-hero, .wst-s-empty .wst-plates { flex: none; }
   .wst-big { font-size: min(84px, 24vh, calc(100cqw / (var(--len, 3) * .88))); }
-  .wst-no1 { width: min(100%, 190px); margin: 2px 0 4px; }
-  .wst-name { font-size: 21px; }
+  .wst-no1 { width: min(100%, 44vh); min-height: 0; margin: 6px 0 8px; }
+  .wst-no1.pix { width: min(100%, 62vh); }
+  .wst-s-top .wst-hero { flex: 1 1 0; }
+  .wst-name, .wst-s-top .wst-name { font-size: 21px; }
+  .wst-plate.ranks ol { gap: 6px; }
+  .wst-plate.ranks .wst-mini.cover { width: 40px; }
   .wst-plate { padding: 9px 12px; }
   .wst-bars > div { height: 104px; }
   .wst-bars i { height: calc(var(--h) * 58px); }
@@ -138,5 +187,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wst-in, .wst-big.stamp, .wst-hint, .wst-bars i, .wst-gift { animation: none; }
+  .wst-in, .wst-big.stamp, .wst-hint, .wst-bars i, .wst-plate.ranks li u::after, .wst-gift { animation: none; }
 }
