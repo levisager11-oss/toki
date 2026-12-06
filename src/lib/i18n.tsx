@@ -415,9 +415,7 @@ const en = {
   // Toki Wrapped: the link in the menu and the banner on the home page (the rest is in texts/player*.ts)
   "wr.name": "Toki Wrapped",
   "wr.banner.year": "Your {year} is here",
-  "wr.banner.month": "Your {month} is here",
   "wr.banner.yearText": "Your games, your records, your year. And a gift at the end.",
-  "wr.banner.monthText": "A short look back at your month on Toki.",
   "wr.banner.go": "Watch now",
   "wr.banner.close": "Not now",
   "idea.box.title": "Missing a game you want?",
@@ -1204,9 +1202,7 @@ const de: Record<FirstKey, string> = {
   // Toki Wrapped: der Link im Menü und das Banner auf der Startseite
   "wr.name": "Toki Wrapped",
   "wr.banner.year": "Dein {year} ist da",
-  "wr.banner.month": "Dein {month} ist da",
   "wr.banner.yearText": "Deine Spiele, deine Rekorde, dein Jahr. Und am Ende ein Geschenk.",
-  "wr.banner.monthText": "Ein kurzer Rückblick auf deinen Monat auf Toki.",
   "wr.banner.go": "Jetzt ansehen",
   "wr.banner.close": "Nicht jetzt",
   "idea.box.title": "Fehlt dir ein Spiel?",

@@ -74,14 +74,9 @@ describe("the slides of a story", () => {
     expect(slidesFor(data({ play: { ...d.play, seconds: 60 } }))).toContain("time");
   });
 
-  it("are fewer for a month", () => {
-    expect(slidesFor(data({ period: "2026-11" }))).toEqual(["intro", "time", "top", "wins", "card"]);
-  });
-
   it("have a part for developers whose games were played", () => {
     const dev = { games: 1, new_games: 0, plays: 12, seconds: 600, players: 4, top: null, reviews: 0, stars: null, followers: 0, updates: 0 };
     expect(slidesFor(data({ dev }))).toContain("dev");
-    expect(slidesFor(data({ period: "2026-11", dev }))).toContain("dev");
     expect(slidesFor(data({ dev: { ...dev, plays: 0 } }))).not.toContain("dev");
     // A developer who didn't play still gets a story.
     expect(slidesFor(data({ dev, play: { seconds: 0, games: 0, days: 0, parts: [0, 0, 0, 0], beat: null }, top: [] }))).toEqual(

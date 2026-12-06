@@ -1,0 +1,85 @@
+/* "Your stats" (pages/Stats.tsx): a chart of the months, and the numbers of the period picked. */
+.panel.my-stats { max-width: 760px; gap: 26px; container-type: inline-size; }
+.my-stats > section { display: flex; flex-direction: column; min-width: 0; }
+.my-stats .sechead { margin-bottom: 12px; }
+.my-stats .sechead h3 { margin: 0; font-size: 16px; font-weight: 800; }
+.my-stats .mst-tiles { max-width: none; display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); overflow: hidden; }
+.my-stats .mst-tiles > div { border: 0; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); }
+.my-stats .note { margin: 0; }
+.mst-skel { height: 260px; background: var(--line); }
+
+/* The chart: one column per month, the whole column is the button. */
+.mst-chart { list-style: none; margin: 0; padding: 12px 8px 8px; display: flex; align-items: stretch; gap: 0; border: 1px solid var(--line); background: var(--surface); }
+.mst-chart > li:not(.sr-only) { flex: 1 1 0; min-width: 0; display: flex; }
+.mst-chart button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 2px; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; }
+.mst-val { height: 16px; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; white-space: nowrap; color: var(--muted); }
+.mst-bar { height: 150px; display: flex; align-items: flex-end; border-bottom: 2px solid var(--fg); }
+.mst-bar i { display: block; width: 100%; background: var(--fg); }
+.mst-chart button.zero .mst-bar i { height: 0; }
+.mst-chart button.off .mst-bar i { background: var(--line); }
+.mst-chart button.on .mst-bar i { background: var(--accent); box-shadow: inset 1px 0 var(--accent-ink), inset -1px 0 var(--accent-ink), inset 0 1px var(--accent-ink); }
+.mst-chart button.on .mst-bar { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.mst-mon { margin-top: 6px; font-family: var(--f-px); font-size: 10px; line-height: 14px; text-align: center; text-transform: uppercase; }
+.mst-mon .n { display: none; }
+.mst-chart button.on .mst-mon, .mst-chart button.on .mst-val { color: var(--fg); }
+.mst-chart button.on .mst-mon { background: var(--accent); color: var(--accent-ink); }
+/* The year stands out to the right of its column, so it never squeezes the bars. */
+.mst-year { height: 14px; font-size: 11px; line-height: 14px; white-space: nowrap; overflow: visible; text-align: left; }
+.mst-chart button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+@media (hover: hover) {
+  .mst-chart button:hover .mst-bar { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .mst-chart button:hover .mst-mon, .mst-chart button:hover .mst-val { color: var(--fg); }
+}
+.mst-tap { margin-top: 8px; }
+
+/* The numbers of the period. */
+.mst-period { gap: 22px; transition: opacity .15s; }
+.mst-period.busy { opacity: .5; }
+.mst-period > .sechead { margin-bottom: -6px; align-items: center; }
+.mst-period > .sechead h2 { font-size: 24px; }
+.mst-period > .sechead .chips { width: auto; margin: 0; padding: 0; }
+.mst-period > .sechead .chips[hidden] { display: none; }
+.mst-period > section { display: flex; flex-direction: column; min-width: 0; }
+.mst-beat { margin-top: -14px; }
+.my-stats .table.scores { max-width: none; }
+.my-stats .most-played .meter { max-width: 320px; }
+.mst-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; }
+.mst-side small { font-size: 12px; color: var(--muted); }
+
+.mst-parts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 8px 12px; align-items: center; max-width: 520px; }
+.mst-parts li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; color: var(--muted); }
+.mst-parts li b { text-align: right; font-weight: 700; }
+.mst-parts li.on { color: var(--fg); }
+.mst-parts li:not(.on) .meter i { background: var(--fg); border-right-color: var(--fg); opacity: .55; }
+.mst-parts + .hint { margin-top: 8px; }
+
+.mst-high li { align-items: center; }
+.mst-high .info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mst-high .info small { font-family: var(--f-px); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.mst-high .info > span { font-size: 13px; color: var(--muted); }
+.mst-high .info b { overflow-wrap: anywhere; }
+.mst-high .info b a { color: inherit; text-decoration: none; }
+.mst-high .info b a:hover { text-decoration: underline; }
+.mst-icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--bg); font-size: 22px; line-height: 1; }
+.mst-icon.rank { font-family: var(--f-px); font-size: 13px; }
+.mst-icon.rank.gold { background: var(--accent); border-color: var(--accent-ink); color: var(--accent-ink); }
+.mst-high .score { flex: none; margin-left: auto; }
+
+/* Phones: single letters under the bars, no numbers over them. */
+@container (max-width: 520px) {
+  .mst-chart { padding: 10px 6px 6px; }
+  .mst-chart button { padding: 0 1.5px; }
+  .mst-val { display: none; }
+  .mst-bar { height: 120px; }
+  .mst-mon .s { display: none; }
+  .mst-mon .n { display: inline; }
+  .mst-period > .sechead h2 { font-size: 21px; }
+  .my-stats .mst-tiles { grid-template-columns: 1fr 1fr; }
+  .my-stats .mst-tiles.one { grid-template-columns: 1fr; }
+  .my-stats .most-played .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+}
+@media (max-width: 720px) {
+  .my-stats .table li { flex-wrap: nowrap; }
+  .mst-high .score { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .mst-period { transition: none; } }

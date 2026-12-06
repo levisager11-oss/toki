@@ -211,7 +211,7 @@ export function Notifications() {
         if (!period) return { line: t("notif.other"), to: "/wrapped" };
         return {
           line: periodKind(period) === "month" ? t("notif.wrapped.month", { month: periodName(period, lang) ?? "" }) : t("notif.wrapped.year", { year: period }),
-          to: `/wrapped/${period}`,
+          to: periodKind(period) === "month" ? `/stats?p=${period}` : `/wrapped/${period}`,
         };
       }
       default:

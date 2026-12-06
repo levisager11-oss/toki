@@ -1,6 +1,7 @@
 // Toki Wrapped: a look back at a player's time on Toki, there in December only. /wrapped lists
-// what there is to watch (the year, every finished month, and everything so far);
-// /wrapped/<period> plays one as a story. From January to November both say it is away.
+// what there is to watch (the year, and everything so far); /wrapped/<period> plays one as a
+// story. From January to November both say it is away. A single month has no story: it is on
+// the stats page (/stats), which is there all year.
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
@@ -15,13 +16,10 @@ import { WRAPPED_SCENES, type WrappedScene } from "../pixel/wrapped";
 import "../components/WrappedBanner.css";
 import "./Wrapped.css";
 
-/** Every month and year gets a landscape of its own, always the same one. */
-function tileScene(period: string): WrappedScene {
-  const kind = periodKind(period);
-  if (kind === "all") return "space";
-  if (kind === "year") return "sunset";
-  const [y, m] = period.split("-").map(Number);
-  return WRAPPED_SCENES[(y * 12 + m) * 4 % WRAPPED_SCENES.length];
+/** This year's landscape is the sunset; every older year gets one of its own, always the same one. */
+function tileScene(period: string, big?: boolean): WrappedScene {
+  if (period === "all") return "space";
+  return big ? "sunset" : WRAPPED_SCENES[Number(period) * 3 % WRAPPED_SCENES.length];
 }
 
 function Tile({ period, isNew, big, text }: { period: string; isNew?: boolean; big?: boolean; text?: string }) {
@@ -29,7 +27,7 @@ function Tile({ period, isNew, big, text }: { period: string; isNew?: boolean; b
   const name = periodName(period, lang) ?? t("wr.all");
   return (
     <Link to={`/wrapped/${period}`} state={{ back: true }} className={`wr-tile${big ? " big" : ""}`}>
-      <WrappedSceneArt scene={tileScene(period)} w={big ? 160 : 64} h={big ? 56 : 36} animate={big} />
+      <WrappedSceneArt scene={tileScene(period, big)} w={big ? 160 : 64} h={big ? 56 : 36} animate={big} />
       <span className="wr-tile-txt">
         {big && <span className="wr-tile-kicker">{t("wr.name")}</span>}
         <b>{name}</b>
@@ -57,7 +55,12 @@ function Away() {
 }
 
 export const WrappedHub = () => (recapSeason() ? <Hub /> : <Away />);
-export const WrappedPlay = () => (recapSeason() ? <Play /> : <Away />);
+export function WrappedPlay() {
+  const { period } = useParams();
+  // A month's recap is the stats page's now (old links and notifications still lead here).
+  if (validPeriod(period) && periodKind(period) === "month") return <Navigate to={`/stats?p=${period}`} replace />;
+  return recapSeason() ? <Play /> : <Away />;
+}
 
 function Hub() {
   const { t } = useI18n();
@@ -88,14 +91,16 @@ function Hub() {
             ? <Tile big period={year.period} isNew={!year.seen} text={t(year.seen ? "wr.hub.yearSeen" : "wr.hub.yearText")} />
             : <Tile big period="all" text={t("wr.hub.allText")} />}
 
-          <h2 className="wr-h">{t("wr.hub.more")}</h2>
-          <div className="wr-grid">
-            {year && <Tile period="all" text={t("wr.hub.allShort")} />}
-            {list.months.map((m) => <Tile key={m.period} period={m.period} isNew={!m.seen && m.period === list.new} />)}
-            {older.map((y) => <Tile key={y.period} period={y.period} />)}
-          </div>
-          {list.months.length === 0 && <p className="note">{t("wr.hub.none")}</p>}
-          <p className="note">{t(year ? "wr.hub.note" : "wr.hub.noteYear")}</p>
+          {(year || older.length > 0) && (
+            <>
+              <h2 className="wr-h">{t("wr.hub.more")}</h2>
+              <div className="wr-grid">
+                {year && <Tile period="all" text={t("wr.hub.allShort")} />}
+                {older.map((y) => <Tile key={y.period} period={y.period} />)}
+              </div>
+            </>
+          )}
+          <p className="note">{t("wr.hub.note")} <Link to="/stats">{t("wr.hub.stats")}</Link></p>
         </>
       )}
     </section>
@@ -134,7 +139,7 @@ function Play() {
       <section className="panel narrow">
         <PageHead title={`${t("wr.name")} ${name}`} />
         <div className="msg">
-          <p>{err.includes("not_open") ? t(periodKind(period) === "year" ? "wr.notOpen.year" : "wr.notOpen.month", { year: period.slice(0, 4) }) : t("error")}</p>
+          <p>{err.includes("not_open") ? t("wr.notOpen.year", { year: period.slice(0, 4) }) : t("error")}</p>
           <Link to="/wrapped" className="btn">{t("wr.hub.all")}</Link>
         </div>
       </section>

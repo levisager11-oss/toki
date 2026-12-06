@@ -8,7 +8,7 @@ import { formatDuration } from "../lib/analytics";
 import { formatScore } from "../lib/scoreFormat";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import {
-  bigTime, finishWrapped, forgetNewWrapped, mainPart, monthName, periodKind, periodName, sceneFor, shareWrapped, slidesFor, topShare,
+  bigTime, finishWrapped, forgetNewWrapped, mainPart, periodKind, periodName, sceneFor, shareWrapped, slidesFor, topShare,
   type SlideId, type Wrapped, type WrappedData, type WrappedGame,
 } from "../lib/wrapped";
 import { drawWrappedScene, sceneGrid, type WrappedScene } from "../pixel/wrapped";
@@ -184,17 +184,16 @@ interface SlideProps {
 }
 
 function Intro({ d, name, hover }: SlideProps) {
-  const { t, lang } = useI18n();
-  const kind = periodKind(d.period);
+  const { t } = useI18n();
+  const year = periodKind(d.period) === "year";
   return (
     <>
       <div className="wst-hero center">
         <In i={0} className="wst-kicker">{t("wr.name")}</In>
-        <Big i={1} text={kind === "year" ? d.period : kind === "month" ? monthName(d.period, lang) : t("wr.all")} />
-        {kind === "month" && <In i={2} className="wst-unit">{d.period.slice(0, 4)}</In>}
+        <Big i={1} text={year ? d.period : t("wr.all")} />
       </div>
       <div className="wst-plates">
-        <In i={3} className="wst-plate lead">{t(`wr.intro.${kind}` as Key, { name })}</In>
+        <In i={3} className="wst-plate lead">{t(year ? "wr.intro.year" : "wr.intro.all", { name })}</In>
         <In i={5} className="wst-hint">{t(hover ? "wr.intro.click" : "wr.intro.tap")}</In>
       </div>
     </>
@@ -446,7 +445,7 @@ function Title({ d }: SlideProps) {
   return (
     <>
       <div className="wst-hero center">
-        <In i={0} className="wst-kicker">{t(`wr.title.kicker.${periodKind(d.period)}` as Key)}</In>
+        <In i={0} className="wst-kicker">{t(periodKind(d.period) === "year" ? "wr.title.kicker.year" : "wr.title.kicker.all")}</In>
         <Big i={3} className="stamp" text={t(`wr.title.${d.title}` as Key)} />
       </div>
       <div className="wst-plates">

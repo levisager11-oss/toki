@@ -61,7 +61,7 @@ type Data = {
 };
 type Wrapped = { period: string; final: boolean; seen: boolean; shared: boolean; data: Data; reward: string[]; rewarded: boolean };
 const wrapped = (who: Who, period: string) => rpc<Wrapped>(who, "public.get_wrapped($1)", [period]);
-type Mine = { year: string | null; years: { period: string; seen: boolean }[]; months: { period: string; seen: boolean }[]; new: string | null };
+type Mine = { year: string | null; years: { period: string; seen: boolean }[]; new: string | null };
 const mine = (who: Who) => rpc<Mine>(who, "public.my_wrapped()");
 
 describe("counting per month", () => {
@@ -377,28 +377,22 @@ describe("a recap", () => {
 });
 
 describe("the list of recaps", () => {
-  it("has the year in December and January, the months that are over, and what is new", async () => {
+  it("has the year in December and January, and says when it is new", async () => {
     expect(await mine(null).catch(() => null)).toBeNull();
-    expect(await mine(a)).toEqual({ year: "2026", years: [], months: [], new: null });
+    expect(await mine(a)).toEqual({ year: "2026", years: [], new: null });
     await played(a, game, "2026-10", 900);
     await played(a, game, "2026-11", 900);
     await played(a, game, "2026-12", 900);
-    expect(await mine(a)).toEqual({
-      year: "2026", years: [{ period: "2026", seen: false }],
-      months: [{ period: "2026-11", seen: false }, { period: "2026-10", seen: false }], new: "2026",
-    });
+    // Single months are not in the list: they are on the stats page.
+    expect(await mine(a)).toEqual({ year: "2026", years: [{ period: "2026", seen: false }], new: "2026" });
     await wrapped(a, "2026");
     await rpc(a, "public.finish_wrapped('2026')");
-    // The year is watched: now the month before, for its first 10 days.
-    expect((await mine(a)).new).toBe("2026-11");
-    await today("2026-12-11");
     expect((await mine(a)).new).toBeNull();
     await today("2027-01-05");
     const jan = await mine(a);
     expect(jan.year).toBe("2026");
     expect(jan.years).toEqual([{ period: "2026", seen: true }]);
-    expect(jan.months[0]).toEqual({ period: "2026-12", seen: false });
-    expect(jan.new).toBe("2026-12");
+    expect(jan.new).toBeNull();
     await today("2027-03-05");
     const march = await mine(a);
     expect(march.year).toBeNull();
@@ -488,6 +482,57 @@ describe("showing it on Toki", () => {
   });
 });
 
+describe("the stats page", () => {
+  type Stats = { period: string; months: { period: string; seconds: number; days: number; games: number }[]; years: string[]; data: Data };
+  const stats = (who: Who, period?: string) => (period ? rpc<Stats>(who, "public.my_stats($1)", [period]) : rpc<Stats>(who, "public.my_stats()"));
+
+  it("has a chart of the last 12 months, this one included, and the years that are whole", async () => {
+    await played(a, game, "2026-11", 3000, 2);
+    await played(a, game2, "2026-11", 600, 1);
+    await played(a, game, "2026-12", 900, 1);
+    await played(a, game, "2025-12", 500, 1);
+    const s = await stats(a);
+    expect(s.period).toBe("all");
+    expect(s.months.map((m) => m.period)).toEqual(["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect(s.months.at(-2)).toEqual({ period: "2026-11", seconds: 3600, days: 3, games: 2 });
+    expect(s.months.at(-1)).toEqual({ period: "2026-12", seconds: 900, days: 1, games: 1 });
+    expect(s.months[0]).toEqual({ period: "2026-01", seconds: 0, days: 0, games: 0 });
+    // 2025 is no longer kept whole (months are kept for a good year), so it isn't offered.
+    expect(s.years).toEqual(["2026"]);
+    expect(s.data.play.seconds).toBe(5000);
+  });
+
+  it("gives the numbers of a month that is still running, of a year and of all time, without keeping anything", async () => {
+    await played(a, game, "2026-11", 3000, 2);
+    await played(a, game2, "2026-12", 900, 1);
+    const month = await stats(a, "2026-12");
+    expect(month.data.play).toMatchObject({ seconds: 900, games: 1, days: 1 });
+    expect(month.data.top.map((x) => x.game.id)).toEqual([game2.id]);
+    expect((await stats(a, "2026")).data.play.seconds).toBe(3900);
+    expect((await stats(a, "2026-10")).data.empty).toBe(true);
+    expect(await t.admin("select 1 from wrapped where user_id = $1", [a.id])).toEqual([]);
+  });
+
+  it("is each player's own, and only for periods it offers", async () => {
+    await played(a, game, "2026-11", 3000);
+    expect((await stats(b, "2026-11")).data.play.seconds).toBe(0);
+    await expect(stats(null)).rejects.toThrow(/permission denied/);
+    await expect(stats(a, "2024-05")).rejects.toThrow(/bad_period/);
+    await expect(stats(a, "2025")).rejects.toThrow(/bad_period/);
+    await expect(stats(a, "nonsense")).rejects.toThrow(/bad_period/);
+    await expect(stats(a, "2027-01")).rejects.toThrow(/bad_period/);
+  });
+
+  it("leaves out games that moderators have hidden", async () => {
+    await played(a, game, "2026-11", 3000);
+    await played(a, game2, "2026-11", 900);
+    await t.admin("alter table games disable trigger user");
+    await t.admin("update games set mod_state = 'hidden' where id = $1", [game.id]);
+    await t.admin("alter table games enable trigger user");
+    expect((await stats(a, "2026-11")).data.top.map((x) => x.game.id)).toEqual([game2.id]);
+  });
+});
+
 describe("telling players", () => {
   it("notifies once everyone who played at least 10 minutes", async () => {
     await played(a, game, "2026-11", 900);
@@ -558,7 +603,7 @@ describe("a player's data", () => {
     expect(after.tokens).toEqual(before.tokens);
     expect(after.community.ideas).toBe(1);
     // The row is no month or year of its own.
-    expect((await mine(a)).months.map((m) => m.period)).toEqual(["2026-11"]);
+    expect((await mine(a)).years.map((y) => y.period)).toEqual(["2026"]);
     expect((await wrapped(a, "2026")).data.play.seconds).toBe(500);
     await expect(wrapped(a, "1900")).rejects.toThrow(/bad_period/);
 

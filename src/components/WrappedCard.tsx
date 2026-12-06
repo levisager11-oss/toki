@@ -101,7 +101,7 @@ export function ProfileWrapped({ userId, name, self }: { userId: string; name: s
     <section id="wrapped" className="profile-wrapped">
       <div className="sechead">
         <h2>{t("wr.name")}</h2>
-        {self && recapSeason() && <Link to={`/wrapped/${card.period}`} state={{ back: true }} className="linkish">{t("wr.profile.open")}</Link>}
+        {self && recapSeason() && periodKind(card.period) !== "month" && <Link to={`/wrapped/${card.period}`} state={{ back: true }} className="linkish">{t("wr.profile.open")}</Link>}
       </div>
       <WrappedCard card={card} name={name} wide />
     </section>
