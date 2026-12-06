@@ -231,6 +231,9 @@ export function Stats() {
   // While another period loads, the one on screen stays, dimmed.
   const busy = !!stats && stats.period !== period && !err;
   const shown = stats?.period ?? period;
+  // No long row of empty months before the first one played in (new players), but at least six bars.
+  const months = stats?.months ?? [];
+  const chart = months.slice(Math.max(0, Math.min(months.findIndex((m) => m.seconds > 0), months.length - 6)));
 
   return (
     <section className="panel my-stats">
@@ -240,10 +243,10 @@ export function Stats() {
       ) : (
         <>
           {/* Nothing played in any of the months: no chart of empty bars. */}
-          {stats.months.some((m) => m.seconds > 0) && (
+          {chart.some((m) => m.seconds > 0) && (
             <section>
               <div className="sechead"><h2>{t("mst.chart")}</h2></div>
-              <MonthChart months={stats.months} period={period} onPick={pick} />
+              <MonthChart months={chart} period={period} onPick={pick} />
               <p className="hint mst-tap">{t("mst.chart.hint")}</p>
             </section>
           )}

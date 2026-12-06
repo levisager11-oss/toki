@@ -13,8 +13,8 @@
 .mst-chart > li:not(.sr-only) { flex: 1 1 0; min-width: 0; display: flex; }
 .mst-chart button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 2px; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; }
 .mst-val { height: 16px; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; white-space: nowrap; color: var(--muted); }
-.mst-bar { height: 150px; display: flex; align-items: flex-end; border-bottom: 2px solid var(--fg); }
-.mst-bar i { display: block; width: 100%; background: var(--fg); }
+.mst-bar { height: 150px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 2px solid var(--fg); }
+.mst-bar i { display: block; width: 100%; max-width: 72px; background: var(--fg); }
 .mst-chart button.zero .mst-bar i { height: 0; }
 .mst-chart button.off .mst-bar i { background: var(--line); }
 .mst-chart button.on .mst-bar i { background: var(--accent); box-shadow: inset 1px 0 var(--accent-ink), inset -1px 0 var(--accent-ink), inset 0 1px var(--accent-ink); }
