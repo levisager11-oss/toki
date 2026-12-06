@@ -79,6 +79,31 @@ settings. To do it in the dashboard instead: Workers & Pages → Create → Work
 `worker.js` with `lib.js` inlined, add an R2 binding `BUCKET` → `toki-games`, the variables from
 `wrangler.toml`, and the route `*.playtoki.app/*`.
 
+### Updating the Worker later
+
+A change in `cloudflare/games-worker/` is only live once it is deployed; merging it is not
+enough. To try a new version before any player gets it:
+
+```bash
+cd cloudflare/games-worker
+npx wrangler versions upload
+npx wrangler versions deploy <live version id>@100% <new version id>@0%
+```
+
+At 0% the new version only answers requests that ask for it by its id:
+
+```bash
+curl -sI -H 'Cloudflare-Workers-Version-Overrides: toki-games="<new version id>"' https://<game>.playtoki.app/cover.png
+```
+
+Ask twice. The answer says `x-toki-cache: miss` the first time (read from R2) and
+`x-toki-cache: hit` the second time (from Cloudflare's cache). Requests with `Range` don't carry
+it: they always read R2. Also check that the game's start page still has the `toki-save.js`
+script tag, and that a `Range` request answers 206 and an `If-None-Match` request 304.
+
+When it looks right, `npx wrangler deploy` puts it live for everyone. `npx wrangler rollback`
+(or Workers → toki-games → Deployments in the dashboard) goes back to the version before.
+
 ## 5. Turn it on in Toki
 
 On Toki: **Admin → Game hosting**. Enter the Account ID, Access Key ID, Secret Access Key, bucket

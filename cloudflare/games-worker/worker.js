@@ -39,6 +39,12 @@ function remember(ctx, cache, key, obj, copy) {
   );
 }
 
+/**
+ * Is this R2 answer the whole file? R2 names the part it sent for every read, also a whole one
+ * ({ offset: 0, length: size }), so "has a range" does not mean "is a part".
+ */
+const whole = (obj) => !obj.range || ((obj.range.offset ?? 0) === 0 && (obj.range.length ?? obj.size) === obj.size);
+
 /** Does the browser's If-None-Match list (or "*") contain this etag? */
 const sameEtag = (header, etag) => !!header && !!etag && (header.trim() === "*" || header.split(",").some((t) => t.trim().replace(/^W\//, "") === etag.replace(/^W\//, "")));
 
@@ -61,6 +67,7 @@ export default {
     const key = cache ? new Request(`${url.origin}/__build/${live.build}/${path.split("/").map(encodeURIComponent).join("/")}`) : null;
 
     let obj = cache ? await cached(cache, key) : null;
+    const fromCache = !!obj;
     if (obj && sameEtag(request.headers.get("if-none-match"), obj.etag)) {
       obj.body?.cancel();
       obj = { httpEtag: obj.etag, size: obj.size }; // no "body": answered with 304 below
@@ -69,7 +76,7 @@ export default {
     } else {
       obj = await env.BUCKET.get(`b/${live.build}/${path}`, { onlyIf: request.headers, range: request.headers });
       // Only a whole, unconditional answer is kept (not a 304 or a part of a file).
-      if (obj && cache && "body" in obj && !obj.range && obj.size <= CACHE_MAX_BYTES && !request.headers.has("if-none-match") && !request.headers.has("if-modified-since")) {
+      if (obj && cache && "body" in obj && whole(obj) && obj.size <= CACHE_MAX_BYTES && !request.headers.has("if-none-match") && !request.headers.has("if-modified-since")) {
         const [toBrowser, toCache] = obj.body.tee();
         remember(ctx, cache, key, obj, toCache);
         obj = { body: toBrowser, httpEtag: obj.httpEtag, size: obj.size, range: obj.range };
@@ -95,6 +102,8 @@ export default {
       "referrer-policy": "strict-origin-when-cross-origin",
     });
     if (encoding) headers.set("content-encoding", encoding);
+    // Says where the file came from, so a deploy can be checked from outside (docs/hosting-setup.md).
+    if (cache) headers.set("x-toki-cache", fromCache ? "hit" : "miss");
     // Pictures may be read by any page (they are public anyway): Toki draws a game's cover into
     // the picture of a Toki Wrapped, and a canvas only lets a picture be saved when its server says so.
     // Always sent, not only when asked: a copy in the browser's cache has to carry it too.

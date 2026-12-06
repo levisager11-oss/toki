@@ -4,19 +4,26 @@ import worker from "../cloudflare/games-worker/worker.js";
 
 type Stored = { body: Uint8Array; etag: string };
 
-/** A tiny R2 bucket: counts reads, understands onlyIf (If-None-Match) and returns whole files. */
+/**
+ * A tiny R2 bucket: counts reads and understands onlyIf (If-None-Match) and Range. Like the real
+ * R2, every read names the part it sent, a whole file too ({ offset: 0, length: size }).
+ */
 function fakeBucket(files: Record<string, string>) {
   const reads: string[] = [];
   return {
     reads,
-    async get(key: string, opts?: { onlyIf?: Headers }) {
+    async get(key: string, opts?: { onlyIf?: Headers; range?: Headers }) {
       reads.push(key);
       const data = files[key];
       if (data === undefined) return null;
       const bytes = new TextEncoder().encode(data);
       const etag = `"${key.length}-${bytes.length}"`;
       if (opts?.onlyIf?.get("if-none-match") === etag) return { size: bytes.length, httpEtag: etag };
-      return { body: new Response(bytes).body, size: bytes.length, httpEtag: etag, json: async () => JSON.parse(data) };
+      const asked = /^bytes=(\d+)-(\d*)$/.exec(opts?.range?.get("range") ?? "");
+      const offset = asked ? Number(asked[1]) : 0;
+      const length = asked && asked[2] ? Number(asked[2]) - offset + 1 : bytes.length - offset;
+      const part = bytes.slice(offset, offset + length);
+      return { body: new Response(part).body, size: bytes.length, httpEtag: etag, range: { offset, length }, json: async () => JSON.parse(data) };
     },
     async head(key: string) {
       return key in files ? { size: 1 } : null;
@@ -76,10 +83,14 @@ describe("games Worker cache", () => {
     expect(await first.text()).toBe("console.log(1)");
     expect(cache.store.size).toBe(1);
 
+    expect(first.headers.get("x-toki-cache")).toBe("miss");
+
     bucket.reads.length = 0;
     const second = await w.fetch(get("/game.js"));
+    expect(second.status).toBe(200);
     expect(await second.text()).toBe("console.log(1)");
     expect(second.headers.get("content-type")).toContain("javascript");
+    expect(second.headers.get("x-toki-cache")).toBe("hit");
     expect(bucket.reads.filter((k) => k.startsWith("b/"))).toEqual([]);
   });
 
@@ -105,7 +116,11 @@ describe("games Worker cache", () => {
   it("does not cache range requests or missing files", async () => {
     const bucket = fakeBucket({ ...sites, "b/b1/game.js": "abcdef" });
     const w = run(bucket);
-    await w.fetch(get("/game.js", { range: "bytes=0-2" }));
+    const part = await w.fetch(get("/game.js", { range: "bytes=0-2" }));
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe("bytes 0-2/6");
+    expect(await part.text()).toBe("abc");
+    expect(part.headers.get("x-toki-cache")).toBeNull();
     expect(cache.store.size).toBe(0);
     const missing = await w.fetch(get("/nope.js"));
     expect(missing.status).toBe(404);
@@ -122,6 +137,18 @@ describe("games Worker cache", () => {
     expect(await open("/game.js")).toBeNull();
     expect(await open("/")).toBeNull();
     expect(await open("/logo.svg")).toBeNull();
+  });
+
+  it("answers a range request from R2, also when the file is in the cache", async () => {
+    const bucket = fakeBucket({ ...sites, "b/b1/song.mp3": "abcdef" });
+    const w = run(bucket);
+    await w.fetch(get("/song.mp3"));
+    expect(cache.store.size).toBe(1);
+    bucket.reads.length = 0;
+    const part = await w.fetch(get("/song.mp3", { range: "bytes=2-3" }));
+    expect(part.status).toBe(206);
+    expect(await part.text()).toBe("cd");
+    expect(bucket.reads.filter((k) => k.startsWith("b/"))).toHaveLength(1);
   });
 
   it("still works when there is no cache", async () => {
