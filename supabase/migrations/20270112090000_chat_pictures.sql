@@ -115,7 +115,7 @@ grant execute on function public.can_upload_chat_picture(text), public.can_see_c
 
 create policy "players upload chat pictures" on storage.objects for insert to authenticated
   with check (bucket_id = 'chat-pictures' and public.can_upload_chat_picture(name));
--- The uploader always sees their own (so they can delete them, which needs seeing them).
+-- The uploader always sees their own files.
 create policy "chat members see chat pictures" on storage.objects for select to authenticated
   using (bucket_id = 'chat-pictures' and (split_part(name, '/', 2) = (select auth.uid())::text or public.can_see_chat_picture(name)));
 -- No delete policy: files are only deleted by the nightly cleanup (see above).
@@ -154,7 +154,6 @@ create trigger messages_pictures before insert on public.messages
   for each row execute function public.messages_pictures();
 
 -- Picture messages go after keep_times 'chat_pictures', the rest as before.
-select cron.unschedule('delete-old-messages');
 select cron.schedule('delete-old-messages', '41 3 * * *', $$
   delete from public.messages m using public.chats c
     where c.id = m.chat_id and (
