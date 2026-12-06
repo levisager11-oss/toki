@@ -7,6 +7,8 @@
 // invite itself always comes from the server (ping).
 // The same request brings the player's party (src/lib/party.ts). While they are in one, Toki
 // asks more often and listens for nudges too, so following the leader takes a moment, not minutes.
+// It also brings the newest unread message of a private or group chat, which Toki shows in a
+// small pop-up (src/components/MessagePopup.tsx): pushes aren't sent while a player is on Toki.
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { isParty, readParty, type Party } from "./party";
@@ -25,6 +27,24 @@ export interface GameInvite {
   from: { id: string; username: string; avatar_url: string | null; avatar_seed: string | null };
 }
 
+/** The newest unread message in a private or group chat. */
+export interface ChatPreview {
+  /** the message's id: a higher one is newer */
+  id: number;
+  chat: string;
+  group: boolean;
+  /** the group's name */
+  title: string | null;
+  body: string;
+  from: { id: string; username: string; avatar_url: string | null; avatar_seed: string | null };
+}
+
+function readMessage(v: unknown): ChatPreview | null {
+  const m = v as Partial<ChatPreview> | null;
+  if (!m || typeof m.id !== "number" || typeof m.chat !== "string" || typeof m.body !== "string" || !m.from?.username) return null;
+  return m as ChatPreview;
+}
+
 interface Badges {
   notifications: number;
   chats: number;
@@ -33,14 +53,16 @@ interface Badges {
   invite: GameInvite | null;
   /** The player's party (also one they are alone in, waiting for invited friends). */
   party: Party | null;
+  message: ChatPreview | null;
 }
-const NONE: Badges = { notifications: 0, chats: 0, friendsOnline: 0, invite: null, party: null };
+const NONE: Badges = { notifications: 0, chats: 0, friendsOnline: 0, invite: null, party: null, message: null };
 let state: Badges = NONE;
 const listeners = new Set<(b: Badges) => void>();
 const set = (next: Badges) => {
   const sameParty = JSON.stringify(next.party) === JSON.stringify(state.party);
   if (next.notifications === state.notifications && next.chats === state.chats
-    && next.friendsOnline === state.friendsOnline && next.invite?.id === state.invite?.id && sameParty) return;
+    && next.friendsOnline === state.friendsOnline && next.invite?.id === state.invite?.id && sameParty
+    && next.message?.id === state.message?.id) return;
   // The same party keeps its object, so nothing re-runs for it.
   if (sameParty) next = { ...next, party: state.party };
   state = next;
@@ -64,7 +86,7 @@ export function refreshBadges(): Promise<void> {
     supabase.rpc("ping", { p_game: playing, p_here: document.visibilityState === "visible" }),
   )
     .then(({ data }) => {
-      const r = data as { notifications?: number; chats?: number; friends_online?: number; invite?: unknown; party?: unknown } | null;
+      const r = data as { notifications?: number; chats?: number; friends_online?: number; invite?: unknown; party?: unknown; message?: unknown } | null;
       if (r && loggedIn) {
         set({
           notifications: Number(r.notifications) || 0,
@@ -72,6 +94,7 @@ export function refreshBadges(): Promise<void> {
           friendsOnline: Number(r.friends_online) || 0,
           invite: readInvite(r.invite),
           party: readParty(r.party),
+          message: readMessage(r.message),
         });
       }
     }, () => {})

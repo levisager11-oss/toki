@@ -15,6 +15,7 @@ import { Avatar } from "./Avatar";
 import { useAiStatus } from "../lib/assist";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { InvitePopup } from "./GameInvite";
+import { MessagePopup } from "./MessagePopup";
 import { PartyBar } from "./Party";
 import { AgeGate } from "./AgeGate";
 import { keepPush } from "../lib/push";
@@ -333,6 +334,7 @@ export function Layout() {
 
       {profile && <InvitePopup />}
       {profile && <LevelUpToast />}
+      {profile && <MessagePopup />}
 
       <nav ref={tabbarRef} className="tabbar" aria-label="Toki">
         <NavLink to="/" end><HomeIcon /><span>{t("nav.discover")}</span></NavLink>
