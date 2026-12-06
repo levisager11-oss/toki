@@ -23,7 +23,9 @@
 .wrapped-hub .note { margin-top: 0; }
 
 /* While a story's numbers load. */
-.wst-loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #0b1030; color: #f4f6f8; font-family: var(--f-px); text-transform: uppercase; }
+.wst-loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0b1030; color: #f4f6f8; font-family: var(--f-px); text-transform: uppercase; }
+.wst-loading > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.wst-loading .wst-ctl { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
 .wst-loading span { font-size: 13px; letter-spacing: .06em; }
 .wst-loading b { font-weight: 400; font-size: clamp(36px, 12vw, 72px); line-height: 1; color: #ffd23f; text-shadow: .06em .06em 0 #0b0d10; animation: wst-load 1s steps(2, jump-none) infinite; }
 @keyframes wst-load { from { opacity: 1; } to { opacity: .45; } }

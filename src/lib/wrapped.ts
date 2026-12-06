@@ -14,8 +14,8 @@ export interface WrappedGame {
 }
 
 export type WrappedTitle =
-  | "newcomer" | "champion" | "night_owl" | "early_bird" | "hunter" | "explorer" | "marathon" | "streak" | "social" | "collector" | "critic" | "loyal" | "player";
-export const WRAPPED_TITLES: WrappedTitle[] = ["newcomer", "champion", "night_owl", "early_bird", "hunter", "explorer", "marathon", "streak", "social", "collector", "critic", "loyal", "player"];
+  | "newcomer" | "champion" | "night_owl" | "early_bird" | "hunter" | "explorer" | "marathon" | "streak" | "social" | "collector" | "critic" | "loyal" | "maker" | "player";
+export const WRAPPED_TITLES: WrappedTitle[] = ["newcomer", "champion", "night_owl", "early_bird", "hunter", "explorer", "marathon", "streak", "social", "collector", "critic", "loyal", "maker", "player"];
 
 export interface WrappedData {
   period: string;
@@ -147,7 +147,8 @@ export function slidesFor(d: WrappedData): SlideId[] {
   if (d.empty) return ["empty"];
   const month = periodKind(d.period) === "month";
   const out: SlideId[] = ["intro"];
-  if (d.play.seconds > 0) out.push("time");
+  // under a minute there is no time worth a slide
+  if (d.play.seconds >= 60) out.push("time");
   if (d.top.length > 0) out.push("top");
   if (!month && mainPart(d.play.parts) !== null) out.push("daypart");
   if (d.achievements.count > 0 || d.scores.count > 0) out.push("wins");
@@ -200,7 +201,8 @@ const newListeners = new Set<() => void>();
 
 /** After a recap was watched to the end: the banner on the home page goes away. */
 export function forgetNewWrapped() {
-  newAsked = Promise.resolve(null);
+  // asked again: another recap may still be waiting
+  newAsked = null;
   newListeners.forEach((l) => l());
 }
 

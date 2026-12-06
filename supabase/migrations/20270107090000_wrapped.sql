@@ -5,8 +5,8 @@
 --    always open).
 --  * play_months and player_months: what Toki counts per month for it (playtime per game, days
 --    played, the part of the day, tokens earned and spent, the longest daily streak). Until now
---    Toki only kept totals. Rows are deleted after keep_times "wrapped" (430 days), so a year can
---    still be put together in January.
+--    Toki only kept totals. Months older than keep_times "wrapped" (430 days, so a year can
+--    still be put together in January) are added up into one row per player and deleted.
 --  * wrapped: one row per player and period with the finished numbers. A period that is over is
 --    put together once and kept ("final"); a running one is put together again when opened.
 --  * Watching a year to the end gives its reward cosmetics (cosmetics.reward: given by Toki,
@@ -47,6 +47,8 @@ create table public.player_months (
   night integer not null default 0 check (night >= 0),
   tokens_in integer not null default 0 check (tokens_in >= 0),
   tokens_out integer not null default 0 check (tokens_out >= 0),
+  -- game ideas posted (the ideas themselves are deleted after a while)
+  ideas integer not null default 0 check (ideas >= 0),
   -- the longest daily streak reached in this month
   streak integer not null default 0 check (streak >= 0),
   primary key (user_id, month)
@@ -176,13 +178,32 @@ revoke execute on function public.player_months_streak() from public, anon, auth
 create trigger daily_streaks_months after insert or update of streak on public.daily_streaks
   for each row execute function public.player_months_streak();
 
+-- Game ideas posted: ideas are deleted after a while, the count for the year stays.
+create function public.player_months_idea() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.player_months as m (user_id, month, ideas)
+    values (new.author_id, date_trunc('month', current_date)::date, 1)
+  on conflict (user_id, month) do update set ideas = m.ideas + 1;
+  return null;
+end $$;
+revoke execute on function public.player_months_idea() from public, anon, authenticated;
+create trigger game_ideas_months after insert on public.game_ideas
+  for each row execute function public.player_months_idea();
+
 -- ---------- what was played before this change ----------
 -- Toki only knows a total per game with its first and last day: time on a game played in more
--- than one month is spread over those months by their share of the days in between.
+-- than one month is spread over those months by their share of the days in between. Where the
+-- first day isn't known (games first played before Toki noted it), it is the day the account
+-- or the game came to Toki, whichever is later.
 with pt as (
-  select user_id, game_id, seconds, greatest(days, 1) as days,
-    coalesce(first_day, last_day, last_at::date) as f, coalesce(last_day, last_at::date) as l
-  from public.playtime where seconds > 0
+  select t.user_id, t.game_id, t.seconds, greatest(t.days, 1) as days,
+    least(coalesce(t.first_day, greatest(p.created_at, g.created_at)::date), coalesce(t.last_day, t.last_at::date)) as f,
+    coalesce(t.last_day, t.last_at::date) as l
+  from public.playtime t
+  join public.profiles p on p.id = t.user_id
+  join public.games g on g.id = t.game_id
+  where t.seconds > 0
 ), spans as (
   select pt.*, m.month,
     least(pt.l, (m.month + interval '1 month' - interval '1 day')::date) - greatest(pt.f, m.month) + 1 as part_days,
@@ -197,7 +218,7 @@ select user_id, game_id, month,
   (case when month = date_trunc('month', l)::date
     then seconds - coalesce(sum(floor(seconds::numeric * part_days / all_days)) over w, 0)
     else floor(seconds::numeric * part_days / all_days) end)::integer,
-  greatest(1, round(days::numeric * part_days / all_days))::integer,
+  least(part_days, greatest(1, round(days::numeric * part_days / all_days)))::integer,
   least(l, (month + interval '1 month' - interval '1 day')::date)
 from spans
 where all_days > 0
@@ -206,12 +227,28 @@ window w as (partition by user_id, game_id order by month rows between unbounded
 insert into public.player_months (user_id, month, seconds, days, last_day)
 select user_id, month, sum(seconds)::integer, max(days), max(last_day) from public.play_months group by user_id, month;
 
+-- Tokens: from the token history ("start" were the tokens for levels and achievements from
+-- before there were tokens). The history only keeps a player's last 50 entries: what fell out
+-- of it shows as the difference to the balance, and counts as earned in the first month the
+-- history still knows.
+with logged as (
+  select l.user_id, date_trunc('month', l.created_at)::date as month,
+    coalesce(sum(l.amount) filter (where l.amount > 0 and l.reason in ('level', 'achievement', 'daily', 'start')), 0)::integer as tokens_in,
+    coalesce(-sum(l.amount) filter (where l.amount < 0 and l.reason = 'buy'), 0)::integer as tokens_out
+  from public.token_log l group by 1, 2
+), lost as (
+  select l.user_id, min(date_trunc('month', l.created_at))::date as month, (max(p.tokens) - sum(l.amount))::integer as tokens
+  from public.token_log l join public.player_progress p on p.user_id = l.user_id
+  group by l.user_id having count(*) >= 50 and max(p.tokens) - sum(l.amount) > 0
+)
 insert into public.player_months as m (user_id, month, tokens_in, tokens_out)
-select user_id, date_trunc('month', created_at)::date,
-  coalesce(sum(amount) filter (where amount > 0 and reason in ('level', 'achievement', 'daily')), 0)::integer,
-  coalesce(-sum(amount) filter (where amount < 0 and reason = 'buy'), 0)::integer
-from public.token_log group by 1, 2
+select g.user_id, g.month, g.tokens_in + coalesce(lost.tokens, 0), g.tokens_out
+from logged g left join lost on lost.user_id = g.user_id and lost.month = g.month
 on conflict (user_id, month) do update set tokens_in = excluded.tokens_in, tokens_out = excluded.tokens_out;
+
+insert into public.player_months as m (user_id, month, ideas)
+select author_id, date_trunc('month', created_at)::date, count(*)::integer from public.game_ideas group by 1, 2
+on conflict (user_id, month) do update set ideas = excluded.ideas;
 
 insert into public.player_months as m (user_id, month, streak)
 select user_id, date_trunc('month', last_day)::date, best_streak from public.daily_streaks where best_streak > 0
@@ -263,7 +300,7 @@ create function public.wrapped_range(p_period text, out p_from date, out p_to da
 language plpgsql immutable set search_path = '' as $$
 begin
   if p_period = 'all' then
-    p_from := date '2000-01-01';
+    p_from := date '1900-01-01';
     p_to := date '9999-01-01';
   elsif p_period ~ '^2[0-9]{3}$' then
     p_from := make_date(p_period::integer, 1, 1);
@@ -451,8 +488,8 @@ begin
     where r.user_id = p_user and not r.hidden and r.created_at >= v_from and r.created_at < v_to;
   select count(*) into v_feedback from public.feedback_posts f
     where f.author_id = p_user and not f.hidden and f.created_at >= v_from and f.created_at < v_to;
-  select count(*) into v_ideas from public.game_ideas i
-    where i.author_id = p_user and i.created_at >= v_from and i.created_at < v_to;
+  select coalesce(sum(m.ideas), 0) into v_ideas
+    from public.player_months m where m.user_id = p_user and m.month >= v_from and m.month < v_to;
   select count(*) into v_likes from public.game_likes l
     where l.visitor = p_user and l.created_at >= v_from and l.created_at < v_to;
 
@@ -491,6 +528,7 @@ begin
   v_part_sum := v_parts[1] + v_parts[2] + v_parts[3] + v_parts[4];
   v_part_max := greatest(v_parts[1], v_parts[2], v_parts[3], v_parts[4]);
   v_title := case
+    when v_seconds < 600 and coalesce((v_dev->>'plays')::bigint, 0) > 0 then 'maker'
     when v_seconds < 600 then 'newcomer'
     when v_firsts >= 1 then 'champion'
     when v_part_sum >= 3600 * v_scale and v_parts[4] = v_part_max and v_parts[4] * 2 >= v_part_sum then 'night_owl'
@@ -510,8 +548,8 @@ begin
     'period', p_period,
     'empty', v_seconds = 0 and v_ach = 0 and v_score_count = 0 and coalesce((v_dev->>'plays')::bigint, 0) = 0,
     'play', jsonb_build_object('seconds', v_seconds, 'games', v_games, 'days', v_days, 'parts', to_jsonb(v_parts),
-      -- the share of players with less playtime; only among at least 5
-      'beat', case when v_players >= 5 and v_seconds > 0 then round(100.0 * v_below / (v_players - 1)) end),
+      -- the share of players with less playtime ("more than 99%" for the one with the most); only among at least 5
+      'beat', case when v_players >= 5 and v_seconds > 0 then least(99, round(100.0 * v_below / (v_players - 1))) end),
     'top', v_top,
     'achievements', jsonb_build_object('count', v_ach, 'games', v_ach_games, 'rarest', v_rarest),
     'scores', jsonb_build_object('count', v_score_count, 'firsts', v_firsts, 'best', v_best),
@@ -532,6 +570,47 @@ language sql stable security definer set search_path = '' as $$
   select (date_trunc('month', public.wrapped_today() - public.keep_value('wrapped')) + interval '1 month')::date
 $$;
 revoke execute on function public.wrapped_oldest_month() from public, anon, authenticated;
+
+-- The oldest month a recap can still be put together for: the last 12, as the numbers of a
+-- developer's games per day are only kept that long.
+create function public.wrapped_first_month() returns date
+language sql stable security definer set search_path = '' as $$
+  select greatest(public.wrapped_oldest_month(), (date_trunc('month', public.wrapped_today()) - interval '12 months')::date)
+$$;
+revoke execute on function public.wrapped_first_month() from public, anon, authenticated;
+
+-- A recap as it is shown: without the games moderators have hidden since it was put together.
+create function public.wrapped_shown(d jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_hidden uuid[];
+begin
+  select array_agg(g.id) into v_hidden from public.games g
+    where g.mod_state is not null and g.id in (
+      select (x#>>'{game,id}')::uuid from jsonb_array_elements(d->'top') x
+      union all select (x#>>'{game,id}')::uuid from jsonb_array_elements(d#>'{scores,best}') x
+      union all select (d#>>'{achievements,rarest,game,id}')::uuid
+      union all select (d#>>'{friends,shared,game,id}')::uuid
+      union all select (d#>>'{dev,top,game,id}')::uuid);
+  if v_hidden is null then
+    return d;
+  end if;
+  d := jsonb_set(d, '{top}', coalesce((select jsonb_agg(x order by i) from jsonb_array_elements(d->'top') with ordinality as t(x, i)
+    where (x#>>'{game,id}')::uuid <> all(v_hidden)), '[]'::jsonb));
+  d := jsonb_set(d, '{scores,best}', coalesce((select jsonb_agg(x order by i) from jsonb_array_elements(d#>'{scores,best}') with ordinality as t(x, i)
+    where (x#>>'{game,id}')::uuid <> all(v_hidden)), '[]'::jsonb));
+  if (d#>>'{achievements,rarest,game,id}')::uuid = any(v_hidden) then
+    d := jsonb_set(d, '{achievements,rarest}', 'null'::jsonb);
+  end if;
+  if (d#>>'{friends,shared,game,id}')::uuid = any(v_hidden) then
+    d := jsonb_set(d, '{friends,shared}', 'null'::jsonb);
+  end if;
+  if (d#>>'{dev,top,game,id}')::uuid = any(v_hidden) then
+    d := jsonb_set(d, '{dev,top}', 'null'::jsonb);
+  end if;
+  return d;
+end $$;
+revoke execute on function public.wrapped_shown(jsonb) from public, anon, authenticated;
 
 -- The logged-in player's recap of a period, put together when needed.
 create function public.get_wrapped(p_period text) returns jsonb
@@ -557,7 +636,7 @@ begin
   -- kept, a year until the end of the January after it.
   v_can := case
     when p_period = 'all' then true
-    when length(p_period) = 7 then v_from >= public.wrapped_oldest_month()
+    when length(p_period) = 7 then v_from >= public.wrapped_first_month()
     else public.wrapped_today() < v_to + 31
   end;
   if w.user_id is null and not v_can then
@@ -570,7 +649,7 @@ begin
     returning * into w;
   end if;
   return jsonb_build_object(
-    'period', w.period, 'final', w.final, 'seen', w.seen_at is not null, 'shared', w.shared, 'made_at', w.made_at, 'data', w.data,
+    'period', w.period, 'final', w.final, 'seen', w.seen_at is not null, 'shared', w.shared, 'made_at', w.made_at, 'data', public.wrapped_shown(w.data),
     'reward', coalesce((select jsonb_agg(c.id order by c.id) from public.cosmetics c
       where c.reward and c.active and c.id like '%.wrapped-' || p_period), '[]'::jsonb),
     'rewarded', exists (select 1 from public.player_cosmetics o where o.user_id = v_me and o.how = 'wrapped' and o.cosmetic_id like '%.wrapped-' || p_period));
@@ -600,7 +679,7 @@ begin
     from (
       select y.period, bool_or(y.seen) as seen from (
         select to_char(m.month, 'YYYY-MM') as period, false as seen from public.player_months m
-          where m.user_id = v_me and m.seconds > 0 and m.month < v_this and m.month >= public.wrapped_oldest_month()
+          where m.user_id = v_me and m.seconds > 0 and m.month < v_this and m.month >= public.wrapped_first_month()
         union all
         select w.period, w.seen_at is not null from public.wrapped w
           where w.user_id = v_me and length(w.period) = 7 and not coalesce((w.data->>'empty')::boolean, false)
@@ -659,11 +738,13 @@ grant execute on function public.finish_wrapped(text) to authenticated;
 
 -- What friends see of a recap: the summary card, nothing else.
 create function public.wrapped_card(w public.wrapped) returns jsonb
-language sql immutable set search_path = '' as $$
+language sql stable set search_path = '' as $$
   select jsonb_build_object('period', w.period, 'made_at', w.made_at, 'title', w.data->'title',
     'seconds', w.data#>'{play,seconds}', 'games', w.data#>'{play,games}', 'days', w.data#>'{play,days}',
     'achievements', w.data#>'{achievements,count}', 'streak', w.data->'streak',
-    'top', coalesce((select jsonb_agg(t->'game' order by i) from jsonb_array_elements(w.data->'top') with ordinality as x(t, i) where i <= 3), '[]'::jsonb))
+    'top', coalesce((select jsonb_agg(x.t->'game' order by x.i)
+      from (select t, row_number() over (order by i) as i from jsonb_array_elements(public.wrapped_shown(w.data)->'top') with ordinality as y(t, i)) x
+      where x.i <= 3), '[]'::jsonb))
 $$;
 revoke execute on function public.wrapped_card(public.wrapped) from public, anon, authenticated;
 
@@ -687,8 +768,7 @@ begin
       raise exception 'empty' using errcode = 'P0001';
     end if;
     update public.wrapped set shared = (period = p_period) where user_id = v_me and (shared or period = p_period);
-    perform public.add_activity(v_me, 'wrapped', 'wrapped', null, public.wrapped_card(w) - 'top' - 'made_at'
-      || jsonb_build_object('game', w.data#>'{top,0,game,title}'));
+    perform public.add_activity(v_me, 'wrapped', 'wrapped', null, public.wrapped_card(w) - 'top' - 'made_at');
     return true;
   end if;
   update public.wrapped set shared = false where user_id = v_me and period = p_period;
@@ -745,11 +825,34 @@ revoke execute on function public.wrapped_announce(text) from public, anon, auth
 select cron.schedule('announce-wrapped', '10 5 1 * *', $$select public.wrapped_announce()$$);
 
 -- ---------- cleanup ----------
-select cron.schedule('delete-old-wrapped', '49 4 * * *', $$
-  delete from public.play_months where month < public.wrapped_oldest_month();
-  delete from public.player_months where month < public.wrapped_oldest_month();
+-- Months older than the keep time: their totals are added to one row per player (its month is
+-- 1900-01-01, before everything), so "so far" keeps counting them, and the months are deleted.
+-- Recaps go the keep time after they were put together.
+create function public.wrapped_cleanup() returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_first date := public.wrapped_oldest_month();
+  v_total constant date := date '1900-01-01';
+begin
+  insert into public.player_months as m (user_id, month, seconds, days, last_day, morning, afternoon, evening, night, tokens_in, tokens_out, ideas, streak)
+    select o.user_id, v_total, sum(o.seconds)::integer, sum(o.days)::integer, max(o.last_day),
+      sum(o.morning)::integer, sum(o.afternoon)::integer, sum(o.evening)::integer, sum(o.night)::integer,
+      sum(o.tokens_in)::integer, sum(o.tokens_out)::integer, sum(o.ideas)::integer, max(o.streak)
+    from public.player_months o where o.month < v_first and o.month <> v_total
+    group by o.user_id
+  on conflict (user_id, month) do update set
+    seconds = m.seconds + excluded.seconds, days = m.days + excluded.days, last_day = greatest(m.last_day, excluded.last_day),
+    morning = m.morning + excluded.morning, afternoon = m.afternoon + excluded.afternoon,
+    evening = m.evening + excluded.evening, night = m.night + excluded.night,
+    tokens_in = m.tokens_in + excluded.tokens_in, tokens_out = m.tokens_out + excluded.tokens_out,
+    ideas = m.ideas + excluded.ideas, streak = greatest(m.streak, excluded.streak);
+  delete from public.player_months where month < v_first and month <> v_total;
+  delete from public.play_months where month < v_first;
   delete from public.wrapped where made_at < now() - make_interval(days => public.keep_value('wrapped'));
-$$);
+end $$;
+revoke execute on function public.wrapped_cleanup() from public, anon, authenticated;
+
+select cron.schedule('delete-old-wrapped', '49 4 * * *', $$select public.wrapped_cleanup()$$);
 
 -- ---------- the copy of your data ----------
 do $$

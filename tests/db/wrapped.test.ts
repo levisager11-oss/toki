@@ -195,6 +195,14 @@ describe("a recap", () => {
     // Months Toki has no numbers for any more.
     await today("2028-06-01");
     await expect(wrapped(b, "2026-11")).rejects.toThrow(/not_open/);
+    // A month can be put together for a year (a developer's numbers per day last that long).
+    await today("2027-11-30");
+    expect((await wrapped(b, "2026-11")).final).toBe(true);
+    const c = await t.user();
+    await today("2027-12-01");
+    await expect(wrapped(c, "2026-11")).rejects.toThrow(/not_open/);
+    expect((await wrapped(c, "2026-12")).final).toBe(true);
+    expect((await wrapped(b, "2026-11")).final).toBe(true);
   });
 
   it("is empty for a player who did nothing", async () => {
@@ -216,6 +224,41 @@ describe("a recap", () => {
     expect(w.data.play.seconds).toBe(5300);
   });
 
+  it("drops a game from a finished recap when moderators hide it later", async () => {
+    await befriend(a, b);
+    await played(a, game, "2026-11", 5000);
+    await played(a, game2, "2026-11", 300);
+    await played(b, game, "2026-11", 100);
+    await t.admin("insert into game_achievements (game_id, id, name) values ($1, 'first', 'First steps')", [game.id]);
+    await t.admin("insert into achievement_unlocks (user_id, game_id, achievement, unlocked_at) values ($1, $2, 'first', '2026-11-12')", [a.id, game.id]);
+    await t.admin("insert into game_scores (game_id, user_id, score, achieved_at) values ($1, $2, 100, '2026-11-12')", [game.id, a.id]);
+    const before = await wrapped(a, "2026-11");
+    expect(before.final).toBe(true);
+    expect(before.data.top.map((x) => x.game.slug)).toEqual([game.slug, game2.slug]);
+    expect(before.data.achievements.rarest!.game.slug).toBe(game.slug);
+    expect(before.data.scores.best).toHaveLength(1);
+    expect(before.data.friends.shared!.game.slug).toBe(game.slug);
+    await rpc(a, "public.share_wrapped('2026-11', true)");
+
+    await t.admin("update games set mod_state = 'hidden' where id = $1", [game.id]);
+    const after = await wrapped(a, "2026-11");
+    expect(after.data.top.map((x) => x.game.slug)).toEqual([game2.slug]);
+    expect(after.data.achievements).toMatchObject({ count: 1, rarest: null });
+    expect(after.data.scores).toMatchObject({ count: 1, best: [] });
+    expect(after.data.friends.shared).toBeNull();
+    // The numbers stay.
+    expect(after.data.play.seconds).toBe(5300);
+    const card = await rpc<{ top: { slug: string }[]; seconds: number }>(b, "public.profile_wrapped($1)", [a.id]);
+    expect(card.top.map((g) => g.slug)).toEqual([game2.slug]);
+    expect(card.seconds).toBe(5300);
+    const line = (await t.as<{ kind: string }>(b, "select * from public.my_feed()")).find((f) => f.kind === "wrapped");
+    expect(JSON.stringify(line)).not.toContain(game.slug);
+
+    // Shown again once the game is back.
+    await t.admin("update games set mod_state = null where id = $1", [game.id]);
+    expect((await wrapped(a, "2026-11")).data.top.map((x) => x.game.slug)).toEqual([game.slug, game2.slug]);
+  });
+
   it("says how many players played less, among at least five", async () => {
     // A month no other test plays in.
     await played(a, game, "2026-09", 5000);
@@ -227,7 +270,8 @@ describe("a recap", () => {
       await played(o, game, "2026-09", 1000 * (i + 1));
     }
     await t.admin("update wrapped set final = false, made_at = now() - interval '5 minutes' where user_id = $1", [a.id]);
-    expect((await wrapped(a, "2026-09")).data.play.beat).toBe(100);
+    // Never "more than 100% of all players".
+    expect((await wrapped(a, "2026-09")).data.play.beat).toBe(99);
     expect((await wrapped(others[0], "2026-09")).data.play.beat).toBe(0);
     expect((await wrapped(others[2], "2026-09")).data.play.beat).toBe(50);
   });
@@ -271,7 +315,14 @@ describe("a recap", () => {
     expect(w.friends).toMatchObject({ new: 2, total: 2 });
     expect(w.friends.shared).toMatchObject({ friends: 2 });
     expect(w.friends.shared!.game.slug).toBe(game.slug);
-    expect(w.community).toMatchObject({ feedback: 1, likes: 1, reviews: 0 });
+    expect(w.community).toMatchObject({ feedback: 1, likes: 1, reviews: 0, ideas: 0 });
+  });
+
+  it("counts game ideas, also ones that are deleted again", async () => {
+    await t.admin("insert into game_ideas (author_id, title) values ($1, 'A game about tea'), ($1, 'A game about rain')", [a.id]);
+    await t.admin("delete from game_ideas where title = 'A game about rain'");
+    expect((await wrapped(a, "2026")).data.community.ideas).toBe(2);
+    expect((await wrapped(a, "2026")).data.empty).toBe(true);
   });
 
   it("has a part for developers about their own games", async () => {
@@ -293,6 +344,12 @@ describe("a recap", () => {
     expect(nov).toMatchObject({ plays: 45, seconds: 7300, players: 1 });
     // Players without games have no such part.
     expect((await wrapped(a, "2026")).data.dev).toBeNull();
+    // A developer who hardly plays is no newcomer.
+    expect((await wrapped(dev, "2026")).data.title).toBe("maker");
+    const maker = await t.user("creator");
+    const made = await t.game(maker);
+    await t.admin("insert into game_days (game_id, day, plays, seconds) values ($1, '2026-11-10', 3, 200)", [made.id]);
+    expect((await wrapped(maker, "2026")).data).toMatchObject({ title: "maker", empty: false });
   });
 
   it("gives the title that fits best", async () => {
@@ -468,6 +525,46 @@ describe("a player's data", () => {
     }
   });
 
+  it("adds old months up into one row, so \"so far\" keeps counting them", async () => {
+    await played(a, game, "2025-06", 4000, 3, "evening");
+    await played(a, game, "2025-07", 1000, 2, "night");
+    await played(a, game, "2026-11", 500, 1, "morning");
+    await t.admin("update player_months set tokens_in = 40, tokens_out = 10, ideas = 1, streak = 5 where user_id = $1 and month = '2025-06-01'", [a.id]);
+    await t.admin("update player_months set tokens_in = 5, streak = 2 where user_id = $1 and month = '2026-11-01'", [a.id]);
+    await t.admin("update daily_streaks set best_streak = 5 where user_id = $1", [a.id]);
+    const before = (await wrapped(a, "all")).data;
+    expect(before.play).toMatchObject({ seconds: 5500, days: 6, parts: [500, 0, 4000, 1000] });
+    expect(before.tokens).toMatchObject({ earned: 45, spent: 10 });
+    await wrapped(a, "2026-11");
+
+    // Run twice: what is added up once isn't added again.
+    await t.admin("select public.wrapped_cleanup()");
+    await played(b, game, "2025-08", 700, 1);
+    await t.admin("select public.wrapped_cleanup()");
+    expect(await t.admin("select to_char(month, 'YYYY-MM') as month, seconds, days, evening, night, tokens_in, tokens_out, ideas, streak from player_months where user_id = $1 order by month", [a.id])).toEqual([
+      { month: "1900-01", seconds: 5000, days: 5, evening: 4000, night: 1000, tokens_in: 40, tokens_out: 10, ideas: 1, streak: 5 },
+      { month: "2026-11", seconds: 500, days: 1, evening: 0, night: 0, tokens_in: 5, tokens_out: 0, ideas: 0, streak: 2 },
+    ]);
+    expect(await t.admin("select to_char(month, 'YYYY-MM') as month from play_months where user_id = $1", [a.id])).toEqual([{ month: "2026-11" }]);
+    expect(await t.admin("select 1 from play_months where user_id = $1", [b.id])).toHaveLength(0);
+
+    await t.admin("update wrapped set made_at = now() - interval '5 minutes' where user_id = $1 and period = 'all'", [a.id]);
+    const after = (await wrapped(a, "all")).data;
+    // (how many players played less changes with b)
+    expect({ ...after.play, beat: null }).toEqual({ ...before.play, beat: null });
+    expect(after.tokens).toEqual(before.tokens);
+    expect(after.community.ideas).toBe(1);
+    // The row is no month or year of its own.
+    expect((await mine(a)).months.map((m) => m.period)).toEqual(["2026-11"]);
+    expect((await wrapped(a, "2026")).data.play.seconds).toBe(500);
+    await expect(wrapped(a, "1900")).rejects.toThrow(/bad_period/);
+
+    // Recaps go the keep time after they were put together.
+    await t.admin("update wrapped set made_at = now() - interval '431 days' where user_id = $1 and period = '2026-11'", [a.id]);
+    await t.admin("select public.wrapped_cleanup()");
+    expect((await t.admin<{ period: string }>("select period from wrapped where user_id = $1 order by period", [a.id])).map((r) => r.period)).toEqual(["2026", "all"]);
+  });
+
   it("spreads what was played before over the months it was played in", async () => {
     // The statement the migration ran once, here on a game played from 21 November to 5 December.
     const sql = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "migrations", "20270107090000_wrapped.sql"), "utf8");
@@ -482,5 +579,42 @@ describe("a player's data", () => {
       { game_id: game.id, month: "2026-12", seconds: 1000, days: 2, last_day: "2026-12-05" },
       { game_id: game2.id, month: "2026-12", seconds: 700, days: 2, last_day: "2026-12-02" },
     ]);
+
+    // Without a first day (games first played before Toki noted it): from the day the account
+    // or the game came to Toki, whichever is later, and never more days than the month's part has.
+    await t.admin("update profiles set created_at = '2026-11-06' where id = $1", [b.id]);
+    // (a game's day can't be changed afterwards, so the test switches that check off)
+    await t.admin("alter table games disable trigger user");
+    await t.admin("update games set created_at = '2026-11-16' where id = $1", [game.id]);
+    await t.admin("update games set created_at = '2026-10-01' where id = $1", [game2.id]);
+    await t.admin("alter table games enable trigger user");
+    await t.admin("insert into playtime (user_id, game_id, seconds, days, first_day, last_day) values ($1, $2, 4000, 30, null, '2026-12-05'), ($1, $3, 900, 1, null, '2026-11-08')", [b.id, game.id, game2.id]);
+    await t.admin("delete from play_months");
+    await t.admin(backfill);
+    expect(await t.admin("select game_id, to_char(month, 'YYYY-MM') as month, seconds, days from play_months where user_id = $1 order by month, seconds desc", [b.id])).toEqual([
+      { game_id: game.id, month: "2026-11", seconds: 3000, days: 15 },
+      { game_id: game2.id, month: "2026-11", seconds: 900, days: 1 },
+      { game_id: game.id, month: "2026-12", seconds: 1000, days: 5 },
+    ]);
+  });
+
+  it("counts the tokens from before, also what fell out of the history", async () => {
+    const sql = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "migrations", "20270107090000_wrapped.sql"), "utf8");
+    const backfill = sql.slice(sql.indexOf("with logged as ("), sql.indexOf(";", sql.indexOf("with logged as (")) + 1);
+    expect(backfill).toContain("insert into public.player_months");
+    // a: a short history. b: 50 entries, and 120 tokens more than they add up to.
+    await t.admin("insert into token_log (user_id, amount, reason, created_at) values ($1, 100, 'start', '2026-11-20'), ($1, 30, 'achievement', '2026-11-21'), ($1, -50, 'buy', '2026-12-02'), ($1, 20, 'level', '2026-12-03'), ($1, 500, 'admin', '2026-12-03')", [a.id]);
+    await t.admin("insert into token_log (user_id, amount, reason, created_at) select $1, 5, 'achievement', timestamptz '2026-11-25' + i * interval '6 hours' from generate_series(1, 50) i", [b.id]);
+    await t.admin("insert into player_progress as p (user_id, tokens) values ($1, 600), ($2, 370) on conflict (user_id) do update set tokens = excluded.tokens", [a.id, b.id]);
+    await t.admin("delete from player_months");
+    await t.admin(backfill);
+    expect(await t.admin("select to_char(month, 'YYYY-MM') as month, tokens_in, tokens_out from player_months where user_id = $1 order by month", [a.id])).toEqual([
+      { month: "2026-11", tokens_in: 130, tokens_out: 0 },
+      { month: "2026-12", tokens_in: 20, tokens_out: 50 },
+    ]);
+    const rows = await t.admin<{ month: string; tokens_in: number }>("select to_char(month, 'YYYY-MM') as month, tokens_in from player_months where user_id = $1 order by month", [b.id]);
+    expect(rows.map((r) => r.month)).toEqual(["2026-11", "2026-12"]);
+    expect(rows[0].tokens_in + rows[1].tokens_in).toBe(370);
+    expect(rows[1].tokens_in).toBeLessThan(250);
   });
 });

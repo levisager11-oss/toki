@@ -448,7 +448,7 @@ function Title({ d }: SlideProps) {
   );
 }
 
-function Empty({ d, onClose }: SlideProps & { onClose: () => void }) {
+function Empty({ d }: SlideProps) {
   const { t, lang } = useI18n();
   return (
     <>
@@ -459,7 +459,7 @@ function Empty({ d, onClose }: SlideProps & { onClose: () => void }) {
       <div className="wst-plates">
         <In i={3} className="wst-plate lead">{t("wr.empty.text")}</In>
         <In i={4} className="wst-actions">
-          <Link to="/" className="btn primary" onClick={onClose}>{t("wr.empty.go")}</Link>
+          <Link to="/" replace className="btn primary">{t("wr.empty.go")}</Link>
         </In>
       </div>
     </>
@@ -535,7 +535,7 @@ function CardSlide({ wrapped, name, gift, shared, setShared, onAgain, onClose }:
         <p className={`wst-note${note?.bad ? " bad" : ""}`} role="status">{note?.text ?? t(shared ? "wr.card.shownHint" : "wr.card.showHint")}</p>
         <div className="wst-end">
           <button type="button" className="linkish" onClick={onAgain}>{t("wr.card.again")}</button>
-          {gift && <Link to={`/u/${name}#collection`} className="linkish" onClick={onClose}>{t("wr.reward.mine")}</Link>}
+          {gift && <Link to={`/u/${name}#collection`} replace className="linkish">{t("wr.reward.mine")}</Link>}
           <button type="button" className="linkish" onClick={onClose}>{t("wr.card.done")}</button>
         </div>
       </div>
@@ -607,12 +607,13 @@ export function WrappedStory({ wrapped, name, onClose }: { wrapped: Wrapped; nam
       else if (e.key === "ArrowLeft") prev();
       else if (e.key === " " && !el?.closest?.("a, button:not(.wst-zone)")) {
         e.preventDefault();
-        setPaused((p) => !p);
+        // nothing runs on the last slide, so there is nothing to pause
+        if (!last) setPaused((p) => !p);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [next, prev]);
+  }, [next, prev, last]);
   // A slide's button that had the focus is gone with its slide: the story takes the focus back.
   useEffect(() => {
     const dlg = ref.current;
@@ -668,7 +669,7 @@ export function WrappedStory({ wrapped, name, onClose }: { wrapped: Wrapped; nam
 
       {id !== "card" && id !== "empty" && (
         <>
-          <button type="button" className="wst-zone prev" aria-label={t("wr.back")} disabled={i === 0} {...press} onClick={tap(prev)} />
+          <button type="button" className="wst-zone prev" aria-label={t("wr.back")} aria-disabled={i === 0} {...press} onClick={tap(prev)} />
           <button type="button" className="wst-zone next" aria-label={t("wr.next")} {...press} onClick={tap(next)} />
         </>
       )}
@@ -688,7 +689,7 @@ export function WrappedStory({ wrapped, name, onClose }: { wrapped: Wrapped; nam
         <div className="wst-bar">
           <span className="wst-label">{label}</span>
           {!last && !reduced && (
-            <button type="button" className="wst-ctl" onClick={() => setPaused((p) => !p)} aria-label={t(paused ? "wr.play" : "wr.pause")} aria-pressed={paused}>
+            <button type="button" className="wst-ctl" onClick={() => setPaused((p) => !p)} aria-label={t(paused ? "wr.play" : "wr.pause")}>
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
                 {paused ? <path d="M4 2l10 6-10 6z" /> : <path d="M3 2h4v12H3zM9 2h4v12H9z" />}
               </svg>
@@ -701,7 +702,7 @@ export function WrappedStory({ wrapped, name, onClose }: { wrapped: Wrapped; nam
       {toast && id === "card" && (
         <div className="wst-gift" role="status">
           <b>{t("wr.reward.title")}</b>
-          <span>{t("wr.reward.text", { year: d.period.slice(0, 4) })} <Link to={`/u/${name}#collection`} onClick={onClose}>{t("wr.reward.open")}</Link></span>
+          <span>{t("wr.reward.text", { year: d.period.slice(0, 4) })} <Link to={`/u/${name}#collection`} replace>{t("wr.reward.open")}</Link></span>
         </div>
       )}
 
@@ -718,9 +719,9 @@ export function WrappedStory({ wrapped, name, onClose }: { wrapped: Wrapped; nam
         >
           <span className="sr-only">{t("wr.slideOf", { n: i + 1, total: slides.length })}</span>
           {id === "card" ? (
-            <CardSlide wrapped={wrapped} name={name} gift={gift || (wrapped.rewarded && wrapped.reward.length > 0)} shared={shared} setShared={setShared} onAgain={() => setI(0)} onClose={onClose} />
+            <CardSlide wrapped={wrapped} name={name} gift={gift || (wrapped.rewarded && wrapped.reward.length > 0)} shared={shared} setShared={setShared} onAgain={() => { setPaused(false); setI(0); }} onClose={onClose} />
           ) : id === "empty" ? (
-            <Empty d={d} name={name} hover={hover} onClose={onClose} />
+            <Empty d={d} name={name} hover={hover} />
           ) : Slide ? (
             <Slide d={d} name={name} hover={hover} />
           ) : null}

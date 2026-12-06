@@ -67,6 +67,12 @@ describe("the slides of a story", () => {
     }))).toEqual(["intro", "time", "top", "title", "card"]);
   });
 
+  it("skip the playtime when it is under a minute", () => {
+    const d = data({ play: { seconds: 59, games: 1, days: 1, parts: [0, 59, 0, 0], beat: null } });
+    expect(slidesFor(d)).not.toContain("time");
+    expect(slidesFor(data({ play: { ...d.play, seconds: 60 } }))).toContain("time");
+  });
+
   it("are fewer for a month", () => {
     expect(slidesFor(data({ period: "2026-11" }))).toEqual(["intro", "time", "top", "wins", "card"]);
   });

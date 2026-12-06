@@ -7,6 +7,7 @@ import { useI18n } from "../lib/i18n";
 import { useAuth } from "../lib/auth";
 import { useTitle } from "../lib/useTitle";
 import { PageHead } from "../components/PageHead";
+import { CloseIcon } from "../components/icons";
 import { WrappedSceneArt } from "../components/WrappedScene";
 import { WrappedStory } from "../components/WrappedStory";
 import { getWrapped, myWrapped, periodKind, periodName, validPeriod, type MyWrapped, type Wrapped } from "../lib/wrapped";
@@ -122,10 +123,14 @@ export function WrappedPlay() {
     );
   if (!wrapped || !profile)
     return (
-      <div className="wst-loading" role="status">
-        <span>{t("wr.name")}</span>
-        <b>{name}</b>
-        <span className="sr-only">{t("loading")}</span>
+      <div className="wst-loading">
+        {/* a way out when the connection hangs */}
+        <button type="button" className="wst-ctl" onClick={close} aria-label={t("wr.close")}><CloseIcon /></button>
+        <div role="status">
+          <span>{t("wr.name")}</span>
+          <b>{name}</b>
+          <span className="sr-only">{t("loading")}</span>
+        </div>
       </div>
     );
   return <WrappedStory key={period} wrapped={wrapped} name={profile.username} onClose={close} />;

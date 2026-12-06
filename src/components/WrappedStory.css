@@ -11,7 +11,7 @@
 .wst-zone { position: absolute; top: 0; bottom: 0; z-index: 1; background: none; border: 0; padding: 0; cursor: pointer; }
 .wst-zone.prev { left: 0; width: 30%; }
 .wst-zone.next { right: 0; width: 70%; }
-.wst-zone:disabled { cursor: default; }
+.wst-zone[aria-disabled="true"] { cursor: default; }
 .wst-zone:focus-visible { outline: 0; }
 .wst-zone:focus-visible::after { content: "›"; position: absolute; top: 50%; right: 8px; width: 40px; height: 40px; margin-top: -20px; display: grid; place-items: center; background: #101317; color: #fff; border: 2px solid #fff; font: 700 24px/1 var(--f-ui); }
 .wst-zone.prev:focus-visible::after { content: "‹"; right: auto; left: 8px; }
@@ -88,7 +88,8 @@
 @keyframes wst-stamp { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
 .wst-hint { animation: wst-in .32s steps(4, end) both, wst-blink 1.2s steps(2, jump-none) 1.4s infinite; animation-delay: calc(var(--i, 0) * 110ms + 120ms), 1.4s; }
 @keyframes wst-blink { from { opacity: 1; } to { opacity: .45; } }
-.wst.paused .wst-segs i.on, .wst.paused .wst-in, .wst.paused .wst-bars i, .wst.paused .wcard.float { animation-play-state: paused; }
+/* Pausing stops the clock, not the words: a slide paused right away still shows what it has to say. */
+.wst.paused .wst-segs i.on, .wst.paused .wcard.float { animation-play-state: paused; }
 
 /* The last slide: the card and what to do with it. It scrolls where the screen is too short. */
 .wst-slide.wst-s-card { pointer-events: auto; align-items: center; justify-content: flex-start; gap: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-top: calc(64px + env(safe-area-inset-top)); }

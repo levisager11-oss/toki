@@ -24,6 +24,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("image"));
+    // A picture that never arrives doesn't hold the drawing up.
+    setTimeout(() => reject(new Error("image")), 6000);
     img.src = src;
   });
 }

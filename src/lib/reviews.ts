@@ -119,7 +119,6 @@ export interface FeedItem {
     /** wrapped: the recap a friend put on their profile, and its numbers */
     period?: string;
     seconds?: number;
-    game?: string;
   };
 }
 
