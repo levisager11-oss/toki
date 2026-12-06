@@ -234,25 +234,33 @@ function Top({ d }: SlideProps) {
     <>
       <div className="wst-hero">
         <In i={0} className="wst-kicker">{t(d.top.length > 1 ? "wr.top.kicker" : "wr.top.only")}</In>
-        <In i={1} className="wst-no1">
+        <In i={1} className={`wst-no1${first.game.image ? "" : " pix"}`}>
           <Cover slug={first.game.slug} cover={first.game.cover} image={first.game.image} wide eager animate="always" />
+          {rest.length > 0 && <i aria-hidden="true">#1</i>}
         </In>
-        <In i={2} className="wst-name">{first.game.title}</In>
-        <In i={3} className="wst-chips">
-          <span>{formatDuration(first.seconds, lang)}</span>
-          {share > 0 && share < 100 && <span>{t("wr.top.share", { n: share })}</span>}
-          {first.days > 1 && <span>{t("wr.top.days", { n: first.days })}</span>}
-        </In>
+        <div className="wst-who">
+          <In i={2} className="wst-name">{first.game.title}</In>
+          <In i={3} className="wst-chips">
+            <span>{formatDuration(first.seconds, lang)}</span>
+            {share > 0 && share < 100 && <span>{t("wr.top.share", { n: share })}</span>}
+            {first.days > 1 && <span>{t("wr.top.days", { n: first.days })}</span>}
+          </In>
+        </div>
       </div>
       {rest.length > 0 && (
         <div className="wst-plates">
-          <In i={5} className="wst-plate list">
+          <In i={5} className="wst-plate list ranks">
+            <small>{t("wr.top.rest")}</small>
             <ol start={2}>
               {rest.map((x, n) => (
                 <li key={x.game.id} style={{ "--i": 6 + n } as CSSProperties} className="wst-in">
                   <i>#{n + 2}</i>
                   <Mini game={x.game} />
-                  <b>{x.game.title}</b>
+                  <div>
+                    <b>{x.game.title}</b>
+                    {/* how close it came to number 1 */}
+                    <u style={{ "--w": Math.max(.04, Math.min(1, x.seconds / (first.seconds || 1))) } as CSSProperties} />
+                  </div>
                   <span>{formatDuration(x.seconds, lang)}</span>
                 </li>
               ))}
