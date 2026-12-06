@@ -1162,6 +1162,7 @@ export const devEn = {
   "bot.admin.g.payOn": "Stripe is set up",
   "bot.admin.steps": "To open AI in games for every developer:",
   "bot.admin.step.terms": "Wait until the new terms for AI credit apply ({date}).",
+  "bot.admin.step.termsAgain": "Announce the terms for AI credit again in a Toki update, at least 14 days before they apply (they're on hold for now).",
   "bot.admin.step.open": "Press “Open for all developers” below.",
   "bot.admin.stepDone": "done",
   "bot.admin.tab.games": "Games",

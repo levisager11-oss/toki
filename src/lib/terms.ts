@@ -10,6 +10,11 @@ export interface TermsChange {
   announced: string;
   /** the day it applies (Swiss time, from midnight), as "YYYY-MM-DD" */
   date: string;
+  /**
+   * The day it was withdrawn (announced in Toki's updates) before it applied: it never applies,
+   * and the terms page stops mentioning it. To bring it back, announce it again as a new change.
+   */
+  withdrawn?: string;
 }
 
 /** Every announced change, oldest first. */
@@ -24,8 +29,9 @@ export const TERMS_CHANGES: TermsChange[] = [
   // public posts and hiding by many reports (supabase/migrations/20261225090000_moderation.sql).
   { id: "moderation", announced: "2026-12-01", date: "2026-12-16" },
   // AI credit for developers' games, bought through Stripe (Toki 2.9; moved from Lemon Squeezy in 2.11,
-  // supabase/migrations/20270103090000_game_ai_credit.sql).
-  { id: "credit", announced: "2026-12-04", date: "2026-12-19" },
+  // supabase/migrations/20270103090000_game_ai_credit.sql). On hold since Toki 2.11.1: withdrawn
+  // before it applied, as Toki can't take payments for now.
+  { id: "credit", announced: "2026-12-04", date: "2026-12-19", withdrawn: "2026-12-06" },
 ];
 
 /** Midnight in Switzerland (UTC+1 in winter) is 23:00 UTC the day before. */
@@ -36,17 +42,17 @@ function from(date: string): number {
 /** Whether the change applies already. */
 export function termsApply(id: TermsChange["id"], now: Date = new Date()): boolean {
   const change = TERMS_CHANGES.find((c) => c.id === id);
-  return !!change && now.getTime() >= from(change.date);
+  return !!change && !change.withdrawn && now.getTime() >= from(change.date);
 }
 
 /** The changes that don't apply yet, soonest first. */
 export function comingTerms(now: Date = new Date()): TermsChange[] {
-  return TERMS_CHANGES.filter((c) => now.getTime() < from(c.date));
+  return TERMS_CHANGES.filter((c) => !c.withdrawn && now.getTime() < from(c.date));
 }
 
 /** The day of the latest change that applies, or null when none does yet. */
 export function termsDate(now: Date = new Date()): string | null {
-  const done = TERMS_CHANGES.filter((c) => now.getTime() >= from(c.date));
+  const done = TERMS_CHANGES.filter((c) => !c.withdrawn && now.getTime() >= from(c.date));
   return done.length ? done[done.length - 1].date : null;
 }
 
