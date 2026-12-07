@@ -33,6 +33,7 @@ import type { ChatMessage } from "../server/ai/provider.js";
 import { SCHEMAS } from "../server/assist/schemas.js";
 import { BOT_LIMITS, botInput, botJson, botName, botPrompt } from "../server/assist/gameBot.js";
 import { basics, gameFolder, readScan, readTokiJson, scanPrompt, withToki, type ScanFile } from "../server/assist/scan.js";
+import { messageKind } from "../src/lib/chatPictures.js";
 
 // Vercel gives this function 5 minutes (vercel.json). Players and developers wait for most
 // answers, so those get 90 seconds; learning a game from its code may take longer.
@@ -565,7 +566,9 @@ async function moderate(ctx: Ctx, lang: Lang) {
     ),
   ]);
   type Entry = { table: "message_reports" | "content_reports"; id: number; item: ReportItem };
-  const entries: Entry[] = messages.map((m) => ({ table: "message_reports", id: m.id, item: { kind: "message", category: "", reason: m.reason, text: m.body } }));
+  // A reported picture never goes to the AI: it's only told there is one, for a person to look at.
+  const said = (body: string) => (messageKind(body) === "picture" ? "[A picture sent in a chat with friends. You can't see it: a moderator has to look at it.]" : body);
+  const entries: Entry[] = messages.map((m) => ({ table: "message_reports", id: m.id, item: { kind: "message", category: "", reason: m.reason, text: said(m.body) } }));
   // The reported thing as it is now (what the report saved, if it's gone).
   const one = async <T,>(table: string, id: string, cols: string) => (isUuid(id) ? (await ctx.db.select<T>(table, `id=eq.${id}&select=${cols}`))[0] : undefined);
   for (const r of content) {

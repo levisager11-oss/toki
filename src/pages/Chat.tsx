@@ -15,6 +15,7 @@ import { ChatView } from "../components/ChatView";
 import { useBadges } from "../lib/useBadges";
 import { useTitle } from "../lib/useTitle";
 import { limitShown } from "../lib/limitValues";
+import { messagePreview } from "../lib/chatPictures";
 
 /** /chat: the list of chats. /chat/toki: the public room. /chat/:id: one chat. /chat/new: a new group. */
 export function Chat() {
@@ -87,7 +88,7 @@ export function Chat() {
                 <span className="chat-txt">
                   <b>{title(c)}</b>
                   <span className="sub">
-                    {c.last_body ? `${c.kind === "group" && c.last_author ? `@${c.last_author}: ` : ""}${c.last_body}` : t("chat.noMessages")}
+                    {c.last_body ? `${c.kind === "group" && c.last_author ? `@${c.last_author}: ` : ""}${messagePreview(c.last_body, { picture: t("chat.preview.picture"), sticker: t("chat.preview.sticker") })}` : t("chat.noMessages")}
                   </span>
                 </span>
                 <span className="chat-side">

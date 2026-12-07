@@ -5,6 +5,8 @@ import { ago } from "../lib/feedback";
 import { listReports, type Report } from "../lib/social";
 import { listContentReports, REPORT_NOTE_MAX, type ContentReport } from "../lib/account";
 import { Avatar } from "../components/Avatar";
+import { ChatPicture } from "../components/ChatPicture";
+import { parsePicture } from "../lib/chatPictures";
 import { assistError, checkReports, useAiFeature } from "../lib/assist";
 import { nextTermsApply, termsApply } from "../lib/terms";
 import { handleContent, handleMessage, LATER_KINDS, modChanged, modErrorKey, SANCTION_DAYS, SANCTION_KINDS, syncSites, type SanctionKind } from "../lib/moderation";
@@ -137,7 +139,7 @@ export function ReportsPanel() {
                 {r.author ? <Link to={`/mod?tab=players&u=${r.author.id}`} className="person"><Avatar person={r.author} size={24} /><b>@{r.author.username}</b></Link> : <b>?</b>}
                 <time className="sub">{ago(r.created_at, lang)}</time>
               </div>
-              <blockquote>{r.body}</blockquote>
+              <ReportedBody body={r.body} from={r.author?.username} />
               <AiVerdict verdict={r.ai_verdict} reason={r.ai_reason} />
               <p className="sub">
                 {r.reporter ? t("rep.by", { who: `@${r.reporter.username}` }) : t("rep.byToki")}
@@ -223,4 +225,10 @@ function AiVerdict({ verdict, reason }: { verdict?: "remove" | "keep" | "unsure"
       {reason && <> · {reason}</>} <small className="sub">({t("rep.ai.note")})</small>
     </p>
   );
+}
+
+/** A reported message: its text, or the picture it was (moderators see reported pictures). */
+function ReportedBody({ body, from }: { body: string; from?: string }) {
+  const pic = parsePicture(body);
+  return pic ? <div className="report-picture"><ChatPicture pic={pic} from={from} /></div> : <blockquote>{body}</blockquote>;
 }

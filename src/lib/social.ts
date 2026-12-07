@@ -4,11 +4,12 @@ import { supabase } from "./supabase";
 import type { Role } from "./types";
 import { limitErrorKey, type LimitErrorKey } from "./limitValues";
 import { progressMaybeChanged } from "./cosmetics";
+import { PICTURE_BUCKET, pictureMessage } from "./chatPictures";
 
 /** An i18n key for what went wrong, from the server's error. */
 export type SocialErrorKey =
   | "soc.err.banned" | "mod.err.posting" | "mod.err.suspended" | "soc.err.blocked" | "soc.err.notFriends" | "soc.err.rateLimited"
-  | "soc.err.groupFull" | "soc.err.login" | "soc.err.badCode" | "soc.err.partyFull" | LimitErrorKey | "error";
+  | "soc.err.groupFull" | "soc.err.noPictures" | "soc.err.pictureUpload" | "soc.err.login" | "soc.err.badCode" | "soc.err.partyFull" | LimitErrorKey | "error";
 
 export class SocialError extends Error {
   constructor(readonly key: SocialErrorKey) {
@@ -25,6 +26,7 @@ export function socialErrorKey(error: { message?: string } | null | undefined): 
   if (m.includes("rate_limited")) return limitErrorKey(m) ?? "soc.err.rateLimited";
   if (m.includes("group_full")) return "soc.err.groupFull";
   if (m.includes("party_full")) return "soc.err.partyFull";
+  if (m.includes("no_pictures")) return "soc.err.noPictures";
   if (m.includes("login_required")) return "soc.err.login";
   if (m.includes("bad_code")) return "soc.err.badCode";
   return "error";
@@ -271,6 +273,49 @@ export async function sendMessage(chatId: string, body: string): Promise<Message
 export async function deleteMessage(id: number) {
   const { error } = await supabase.from("messages").delete().eq("id", id);
   if (error) throw fail(error);
+}
+
+// ---------- pictures in chats (see chatPictures.ts) ----------
+
+/** Uploads a picture made small by shrinkPicture and sends it as a message. */
+export async function sendPicture(chatId: string, me: string, pic: { blob: Blob; w: number; h: number; ext: string }): Promise<Message> {
+  const name = `${chatId}/${me}/${crypto.randomUUID()}.${pic.ext}`;
+  const { error } = await supabase.storage.from(PICTURE_BUCKET).upload(name, pic.blob, { contentType: pic.blob.type, upsert: false });
+  // Storage only says no (no pictures left today, not friends any more, banned, ...): the
+  // message itself would name the reason, so say it in general. A file that wasn't sent is
+  // deleted by the nightly cleanup.
+  if (error) throw new SocialError("soc.err.pictureUpload");
+  return sendMessage(chatId, pictureMessage({ name, w: pic.w, h: pic.h }));
+}
+
+// Links to pictures last an hour; the ones asked for at about the same time are made in one request.
+const pictureLinks = new Map<string, { url: string | null; until: number }>();
+let pictureQueue = new Map<string, ((url: string | null) => void)[]>();
+let pictureTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function makePictureLinks() {
+  const batch = pictureQueue;
+  pictureQueue = new Map();
+  pictureTimer = undefined;
+  const names = [...batch.keys()];
+  const { data } = await supabase.storage.from(PICTURE_BUCKET).createSignedUrls(names, 3600).catch(() => ({ data: null }));
+  for (const name of names) {
+    const item = data?.find((d) => d.path === name);
+    const url = item && !item.error && item.signedUrl ? item.signedUrl : null;
+    // A picture that's gone (or a network hiccup) is asked again a minute later.
+    pictureLinks.set(name, { url, until: Date.now() + (url ? 50 * 60_000 : 60_000) });
+    for (const done of batch.get(name) ?? []) done(url);
+  }
+}
+
+/** A link to show a chat picture, or null if it's gone or not to be seen. */
+export function pictureUrl(name: string): Promise<string | null> {
+  const known = pictureLinks.get(name);
+  if (known && known.until > Date.now()) return Promise.resolve(known.url);
+  return new Promise((resolve) => {
+    pictureQueue.set(name, [...(pictureQueue.get(name) ?? []), resolve]);
+    pictureTimer ??= setTimeout(makePictureLinks, 30);
+  });
 }
 
 // ---------- reports (admins) ----------
