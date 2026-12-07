@@ -42,6 +42,7 @@ export function ChatView({ chatId, kind, compact, unread }: {
 }) {
   const { t, lang } = useI18n();
   const { session, profile } = useAuth();
+  const signedIn = !!session;
   const location = useLocation();
   const [messages, setMessages] = useState<Message[] | null>(null);
   // The first message that was unread when the chat opened: a "New messages" line goes above it.
@@ -180,6 +181,18 @@ export function ChatView({ chatId, kind, compact, unread }: {
     const el = list.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  // The list gets smaller when the phone keyboard opens or the message box grows: keep the
+  // newest message in view then too.
+  useEffect(() => {
+    const el = list.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [signedIn]);
 
   const onScroll = () => {
     const el = list.current;
