@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { InviteToGame } from "../components/GameInvite";
 import { useAuth } from "../lib/auth";
@@ -16,6 +16,7 @@ import { useBadges } from "../lib/useBadges";
 import { useTitle } from "../lib/useTitle";
 import { limitShown } from "../lib/limitValues";
 import { messagePreview } from "../lib/chatPictures";
+import { useChatFit } from "../lib/useChatFit";
 
 /** /chat: the list of chats. /chat/toki: the public room. /chat/:id: one chat. /chat/new: a new group. */
 export function Chat() {
@@ -60,10 +61,13 @@ export function Chat() {
       : c.title ?? "";
   const summary = chat ? list?.find((c) => c.id === chat.id) : undefined;
   const open = !!id;
+  const layout = useRef<HTMLElement>(null);
+  // On phones an open chat fills what one can see (also above the keyboard).
+  useChatFit(layout, open);
   useTitle(chat ? title({ ...chat, other_username: summary?.other_username }) || t("nav.chat") : t("nav.chat"));
 
   return (
-    <section className={`chat-layout ${open ? "has-chat" : ""}`}>
+    <section ref={layout} className={`chat-layout ${open ? "has-chat" : ""}`}>
       <aside className="chat-list">
         <div className="sechead">
           <h1 className="h">{t("nav.chat")}</h1>

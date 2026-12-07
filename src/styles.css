@@ -706,6 +706,12 @@ a.author:hover { text-decoration: underline; color: var(--fg); }
   .chat-layout { grid-template-columns: minmax(0, 1fr); border-left: 0; border-right: 0; margin: -20px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 0; height: auto; }
   /* an open chat fills the space between the top bar and the tab bar */
   .chat-layout.has-chat { height: calc(100dvh - var(--top-h, 117px) - var(--party-h, 0px) - var(--tabbar-h, 64px)); min-height: 300px; }
+  /* pinned to what one can see (src/lib/useChatFit.ts); the page behind it doesn't scroll */
+  .chat-layout.has-chat[style*="--fit-h"] { position: fixed; z-index: 25; left: 0; right: 0; margin: 0; top: var(--fit-top); height: var(--fit-h); min-height: 0;
+    padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); overscroll-behavior: none; }
+  /* while typing it covers the top bar and reaches down to the keyboard */
+  .chat-layout.has-chat.typing { z-index: 35; }
+  html.chat-fit, html.chat-fit body { overflow: hidden; overscroll-behavior: none; }
   .content:has(> .chat-layout) { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .content:has(> .chat-layout.has-chat) { padding-bottom: var(--tabbar-h, 64px); }
   .content:has(> .chat-layout.has-chat) > .foot { display: none; }
