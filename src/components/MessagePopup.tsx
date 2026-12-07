@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
@@ -31,6 +31,10 @@ function remember(userId: string, id: number) {
  * over a game): pushes aren't sent then. It comes with Toki's regular check (ping), so it can
  * show up to two minutes after the message. Messages that were already unread when Toki opened
  * aren't shown, and neither is one from the chat that is open.
+ *
+ * It is shown as a popover, in the browser's top layer: that is the only way to be seen over a
+ * game in fullscreen (only the fullscreen element and the top layer are drawn then), also when the
+ * game puts itself into fullscreen, and it stays above the game filling a phone's screen.
  */
 export function MessagePopup() {
   const { t } = useI18n();
@@ -39,6 +43,7 @@ export function MessagePopup() {
   const { message } = useBadges();
   const { pathname } = useLocation();
   const [shown, setShown] = useState<ChatPreview | null>(null);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!me) return;
@@ -66,10 +71,33 @@ export function MessagePopup() {
     if (shown && pathname === `/chat/${shown.chat}`) setShown(null);
   }, [pathname, shown]);
 
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!shown || !el || typeof el.showPopover !== "function") return;
+    el.setAttribute("popover", "manual");
+    // Whatever goes into the top layer last is drawn on top: when a game goes into fullscreen
+    // while the pop-up is showing, it is put back on top.
+    const raise = () => {
+      try {
+        if (el.matches(":popover-open")) el.hidePopover();
+        el.showPopover();
+      } catch {
+        /* already gone */
+      }
+    };
+    raise();
+    document.addEventListener("fullscreenchange", raise);
+    document.addEventListener("webkitfullscreenchange", raise);
+    return () => {
+      document.removeEventListener("fullscreenchange", raise);
+      document.removeEventListener("webkitfullscreenchange", raise);
+    };
+  }, [shown]);
+
   if (!shown) return null;
   const who = `@${shown.from.username}`;
   return (
-    <div className="msgpop" role="status">
+    <div ref={box} className="msgpop" role="status">
       <Link to={`/chat/${shown.chat}`} className="msgpop-body" onClick={() => setShown(null)}>
         <Avatar person={shown.from} size={36} />
         <span>
