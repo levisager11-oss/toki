@@ -1852,7 +1852,10 @@ main.content:focus { outline: none; }
   .profile-actions > :first-child { flex: 1 1 auto; text-align: center; }
   .profile-id { grid-column: 1 / -1; }
   .profile-card > .avatar { grid-row: 1; }
-  .more-list { right: auto; left: 0; }
+  /* The menu opens under the whole row of buttons, at its right edge, so it always stays on screen. */
+  .profile-actions { position: relative; }
+  .profile-actions .more-menu { position: static; }
+  .more-list { right: 0; left: auto; max-width: 100%; }
 }
 
 /* The stats page: moments, sources, achievements, high-score lists */
