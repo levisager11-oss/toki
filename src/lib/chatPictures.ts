@@ -65,7 +65,13 @@ export class PictureError extends Error {}
  * so nothing a camera writes into a photo (like where it was taken) goes along. An animated GIF
  * becomes its first picture.
  */
-export async function shrinkPicture(file: Blob): Promise<{ blob: Blob; w: number; h: number; ext: "webp" | "jpg" }> {
+export async function shrinkPicture(
+  file: Blob,
+  /** for other uses than chats: the sides to try, largest first, and the largest file */
+  opts: { sides?: number[]; maxBytes?: number } = {},
+): Promise<{ blob: Blob; w: number; h: number; ext: "webp" | "jpg" }> {
+  const sides = opts.sides ?? [PICTURE_SIDE, 960, 640];
+  const maxBytes = opts.maxBytes ?? PICTURE_MAX_BYTES;
   if (!file.type.startsWith("image/")) throw new PictureError("not a picture");
   let bitmap: ImageBitmap;
   try {
@@ -74,7 +80,7 @@ export async function shrinkPicture(file: Blob): Promise<{ blob: Blob; w: number
     throw new PictureError("unreadable");
   }
   try {
-    for (const side of [PICTURE_SIDE, 960, 640]) {
+    for (const side of sides) {
       const { w, h } = fitPicture(bitmap.width, bitmap.height, side);
       const canvas = document.createElement("canvas");
       canvas.width = w;
@@ -88,10 +94,10 @@ export async function shrinkPicture(file: Blob): Promise<{ blob: Blob; w: number
       ctx.drawImage(bitmap, 0, 0, w, h);
       for (const quality of [0.82, 0.7]) {
         const webp = await toBlob(canvas, "image/webp", quality);
-        if (webp?.type === "image/webp" && webp.size <= PICTURE_MAX_BYTES) return { blob: webp, w, h, ext: "webp" };
+        if (webp?.type === "image/webp" && webp.size <= maxBytes) return { blob: webp, w, h, ext: "webp" };
         // Older Safari makes PNG when asked for WebP: JPEG then.
         const jpeg = webp?.type === "image/webp" ? null : await toBlob(canvas, "image/jpeg", quality);
-        if (jpeg && jpeg.size <= PICTURE_MAX_BYTES) return { blob: jpeg, w, h, ext: "jpg" };
+        if (jpeg && jpeg.size <= maxBytes) return { blob: jpeg, w, h, ext: "jpg" };
       }
     }
   } finally {

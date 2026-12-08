@@ -100,7 +100,7 @@ export async function deleteAccount(profile: { id: string; avatar_url?: string |
 // ---------- reports ----------
 
 /** game_ai: an answer of a game's AI (the target is the game; the answer goes with the reason) */
-export type ReportKind = "game" | "profile" | "feedback" | "idea" | "review" | "cosmetic" | "game_ai";
+export type ReportKind = "game" | "profile" | "feedback" | "idea" | "review" | "cosmetic" | "game_ai" | "creation";
 /** How much of an AI's answer goes with a report of it. */
 export const REPORT_QUOTE_MAX = 600;
 export const REPORT_CATEGORIES = ["danger", "illegal", "copyright", "harassment", "sexual", "spam", "other"] as const;

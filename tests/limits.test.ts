@@ -7,7 +7,7 @@ import { textKeys } from "./textUse";
 
 const ROOT = join(import.meta.dirname, "..");
 // The limits table and later migrations that add a row to it.
-const migration = ["20261130090000_admin_limits.sql", "20261206090000_ai_polish.sql", "20261212090000_toki_tokens.sql", "20261213090000_reviews_and_feed.sql", "20261216090000_gifts_and_counters.sql", "20261225090000_moderation.sql", "20261230090000_game_ai.sql", "20270107090000_wrapped.sql", "20270112090000_chat_pictures.sql"]
+const migration = ["20261130090000_admin_limits.sql", "20261206090000_ai_polish.sql", "20261212090000_toki_tokens.sql", "20261213090000_reviews_and_feed.sql", "20261216090000_gifts_and_counters.sql", "20261225090000_moderation.sql", "20261230090000_game_ai.sql", "20270107090000_wrapped.sql", "20270112090000_chat_pictures.sql", "20270113090000_creations.sql"]
   .map((f) => readFileSync(join(ROOT, "supabase", "migrations", f), "utf8"))
   .join("\n");
 const i18n = join(ROOT, "src", "lib", "i18n.tsx");
@@ -75,7 +75,7 @@ describe("limits match the database", () => {
         expect(admin.has(key), `${key} (${lang})`).toBe(true);
       }
       for (const k of Object.keys(DEFAULT_KEEP)) expect(admin.has(`lim.keep.${k}`), `lim.keep.${k} (${lang})`).toBe(true);
-      for (let g = 1; g <= 7; g++) expect(admin.has(`lim.group.${g}`), `lim.group.${g} (${lang})`).toBe(true);
+      for (let g = 1; g <= 8; g++) expect(admin.has(`lim.group.${g}`), `lim.group.${g} (${lang})`).toBe(true);
     }
   });
 });

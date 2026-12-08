@@ -7,6 +7,7 @@ const PARTS: { id: string; label: Key }[] = [
   { id: "about", label: "game.about" },
   { id: "scores", label: "score.title" },
   { id: "achievements", label: "ach.title" },
+  { id: "creations", label: "cre.title" },
   { id: "reviews", label: "rev.title" },
   { id: "updates", label: "rel.whatsNew" },
   { id: "chat", label: "chat.gameRoom" },

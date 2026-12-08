@@ -24,7 +24,7 @@ export interface GameUpdate {
    */
   since: string;
   /** The games it is for. */
-  applies: (game: Pick<Game, "multiplayer" | "ai">) => boolean;
+  applies: (game: Pick<Game, "multiplayer" | "ai" | "creations">) => boolean;
   /**
    * For the AI (Toki Connect's notes, and after the copied instructions): exactly what to add
    * for this update, as the end of "This time, add only …". Keep it short: the notes of a run
@@ -36,13 +36,22 @@ export interface GameUpdate {
 /** Newest first. */
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    topic: "creations",
+    feature: "creations",
+    // Set to the moment the app with creations went live.
+    since: "2026-12-08T12:00:00Z",
+    // Only games whose developer turned creations on (players make something in them).
+    applies: (g) => g.creations === true,
+    add: 'step 9: creations, from `toki.share` to `toki.onCreation`, a text if they fail.',
+  },
+  {
     topic: "ai",
     feature: "ai",
     // Games use it like an API since then: their instructions are in the code, not on Toki.
     since: "2026-12-04T15:00:00Z",
     // Only games that use AI (any game may, without asking: adding it is up to the developer).
     applies: (g) => g.ai === true,
-    add: 'step 8 now: `toki.ai` with who the AI is in `system` (Toki keeps none), `json` if the game reads answers, a text if it fails.',
+    add: 'step 8 now: `toki.ai` with who the AI is in `system` (Toki keeps none), `json` for answers it reads, a text if it fails.',
   },
   {
     topic: "events",
@@ -58,7 +67,7 @@ export const GAME_UPDATES: GameUpdate[] = [
     since: "2026-11-11T17:00:00Z",
     // Any game with a score can have more lists (one per level, mode or difficulty).
     applies: () => true,
-    add: '"More lists" from step 4: `toki.score(points, "id")` where the code knows which list a score is for, and still `toki.score(points)` for the main one. Without other lists on Toki yet, propose some as it says.',
+    add: '"More lists" from step 4: `toki.score(points, "id")` where the code knows the list, still `toki.score(points)` for the main one; without lists on Toki yet, propose some.',
   },
   {
     topic: "achievements",
@@ -66,7 +75,7 @@ export const GAME_UPDATES: GameUpdate[] = [
     since: "2026-11-11T15:53:00Z",
     // Every game can have achievements.
     applies: () => true,
-    add: 'step 6: `toki.achievement("id")` where the player earns the game\'s achievements on Toki; without any there yet, propose some as step 6 says.',
+    add: 'step 6: `toki.achievement("id")` where the player earns one; without any on Toki yet, propose some.',
   },
   {
     topic: "name",

@@ -50,6 +50,7 @@ build). Every field is optional:
   "score_format": "points",
   "multiplayer": true,
   "max_players": 4,
+  "creations": false,
   "isolation": false,
   "entry": "index.html",
   "folder": "build",
@@ -79,6 +80,8 @@ build). Every field is optional:
 - `multiplayer`: `true` only for games with online rooms that other players join with a code
   (see "Play together" below). `max_players`: how many can play in one room. `join_param`: the
   name of the room code in the game's invite links, when it isn't `room`.
+- `creations`: `true` when players can publish what they make in the game (see "Creations"
+  below).
 - `isolation`: only for games that need cross-origin isolation (Godot 4 with threads, some Unity
   builds). Leave it out otherwise.
 - `achievements`: badges players earn in the game (at most 30). `id`: what the game calls
@@ -128,6 +131,31 @@ they opened in the game:
   button does) and call `window.toki.room(code)` as always. Do nothing in `fn` if the player is
   in a room already.
 - Set `"multiplayer": true` in toki.json.
+
+### Creations (only games where players make something)
+
+Players can publish what they made in the game (a level, a castle, a drawing) and open what
+others published. Toki keeps them under the player's Toki account; the game only sends and reads
+them, and needs no server of its own. Every call returns a Promise that fails with an Error whose
+`code` is `not_in_toki`, `login`, `off`, `too_big`, `limit`, `name`, `gone`, `busy` or `error`:
+show the game's own short text then, and keep the game working.
+
+- `toki.share({ name, data, picture, remixOf })` publishes one and gives `{ id }`. `name`: 1 to
+  40 characters, chosen by the player. `data`: the game's own text to rebuild it (e.g.
+  `JSON.stringify(...)`, at most 100 000 characters). `picture`: a data URL of a picture of it
+  (`canvas.toDataURL("image/webp", 0.8)` or `image/jpeg`, at most 300 KB). `remixOf`: the id of
+  the creation it was built on, or `null`.
+- `toki.creations({ list: "new" | "friends" | "mine", after, limit })` gives
+  `{ items, next }`, newest first; pass `next` as `after` for the next page (`null` at the end).
+  Each item is `{ id, name, by, picture, remixOf, at, mine }` (`picture` is an address for an
+  `<img>`).
+- `toki.creation(id)` gives one with its `data`. `toki.unshare(id)` takes down one of the
+  player's own. `toki.report(id)` opens Toki's report window over the game.
+- `toki.onCreation(fn)`: Toki calls `fn(id)` when the game was opened to show a creation (from
+  Toki's page): load it with `toki.creation(id)` and show it.
+- `toki.onShare(fn)`: Toki calls `fn` with `"ready"`, `"login"` (browsing `"new"` still works)
+  or `"off"`; hide "Publish" unless it's `"ready"`.
+- Set `"creations": true` in toki.json.
 
 ## 4. Upload
 

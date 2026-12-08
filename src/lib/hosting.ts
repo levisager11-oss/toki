@@ -323,6 +323,8 @@ export interface Proposal {
   has_achievements?: boolean;
   /** The game sends scores to other lists already (toki.score(points, "id")) */
   has_boards?: boolean;
+  /** The game publishes creations already (toki.share), so they should be on for it */
+  creations?: boolean;
 }
 export interface ScanResult {
   proposal: Proposal;
@@ -366,5 +368,5 @@ export const scanRepo = (installation_id: number, repo: string, branch: string) 
  * Starts Toki Connect adding what the developer ticked when adding the game: saves, a
  * leaderboard, friend invites, all in one run (one new live version, or one pull request).
  */
-export const startAdditions = (p: { game_id: string; lang: string; features: ("saves" | "scores" | "multiplayer" | "achievements" | "boards" | "events" | "ai")[] } & ({ source: "upload" } | { source: "github"; installation_id: number; repo: string; branch: string })) =>
+export const startAdditions = (p: { game_id: string; lang: string; features: ("saves" | "scores" | "multiplayer" | "achievements" | "boards" | "events" | "ai" | "creations")[] } & ({ source: "upload" } | { source: "github"; installation_id: number; repo: string; branch: string })) =>
   api<{ job: { id: string } }>("/api/connect", { method: "POST", body: JSON.stringify({ action: "start", quick: true, ...p }) });

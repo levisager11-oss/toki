@@ -111,6 +111,8 @@ export function Notifications() {
         // An update for their games (src/lib/gameUpdates.ts) leads to its card, with the one-click update.
         // AI: the docs say how a game uses it.
         if (d.topic === "ai") return { line: t(updateKeys("ai").notif as Key), to: "/docs#game-ai" };
+        // Creations: most games don't have them yet; the docs say how to start.
+        if (d.topic === "creations") return { line: t(updateKeys("creations").notif as Key), to: "/docs#creations" };
         if (gameUpdate(d.topic)) return { line: t(updateKeys(d.topic!).notif as Key), to: `/my-games#update-${d.topic}` };
         return { line: t(d.topic === "multiplayer" ? "notif.devMultiplayer" : "notif.devNews"), to: "/my-games#toki-features" };
       case "moderation": {

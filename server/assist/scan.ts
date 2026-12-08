@@ -31,6 +31,8 @@ export interface Proposal {
   multiplayer: boolean;
   /** The game tells Toki its rooms already (toki.room), so friend invites work */
   has_rooms: boolean;
+  /** The game publishes creations (toki.share), so they should be on for it */
+  creations?: boolean;
   /**
    * The game keeps progress somewhere Toki's script doesn't see (IndexedDB, files, cookies), so
    * its saves need a copy in localStorage (step 3 of the guide) before Toki can keep them.
@@ -82,6 +84,7 @@ export function basics(files: ScanFile[], name: string): Proposal {
     // Only a sure sign: the game tells Toki its room already. The AI looks closer.
     multiplayer: /toki\??\.room\s*\(/.test(all),
     has_rooms: /toki\??\.room\s*\(/.test(all),
+    creations: /toki\??\.share\s*\(/.test(all),
     has_achievements: /toki\??\.achievement\s*\(/.test(all),
     // A score sent to one of the game's other lists: toki.score(points, "hard").
     has_boards: /toki\??\.score\s*\([^()]*(?:\([^()]*\)[^()]*)*,/.test(all),
@@ -117,6 +120,7 @@ export function withToki(p: Proposal, t: TokiJson): Proposal {
     score_format: t.score_format ?? p.score_format,
     isolation: t.isolation ?? p.isolation,
     multiplayer: t.multiplayer ?? p.multiplayer,
+    creations: t.creations ?? p.creations,
   };
 }
 
