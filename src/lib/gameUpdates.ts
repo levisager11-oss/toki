@@ -39,7 +39,7 @@ export const GAME_UPDATES: GameUpdate[] = [
     topic: "creations",
     feature: "creations",
     // Set to the moment the app with creations went live.
-    since: "2026-12-08T12:00:00Z",
+    since: "2026-12-09T07:15:00Z",
     // Only games whose developer turned creations on (players make something in them).
     applies: (g) => g.creations === true,
     add: 'step 9: creations, from `toki.share` to `toki.onCreation`, a text if they fail.',
