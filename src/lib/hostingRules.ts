@@ -134,6 +134,8 @@ export interface TokiJson {
   score_format?: "points" | "time";
   /** The game has multiplayer rooms friends can be invited into (see "Play together" in agents.md) */
   multiplayer?: boolean;
+  /** Players can publish what they make in the game (toki.share; see "Creations" in agents.md) */
+  creations?: boolean;
   /** How many can play together (2 to 64) */
   max_players?: number;
   /** The name of the room code in the game's invite links, when it isn't "room" */
@@ -195,6 +197,7 @@ export function readTokiJson(raw: unknown): TokiJson {
   if (o.score_order === "high" || o.score_order === "low") out.score_order = o.score_order;
   if (o.score_format === "points" || o.score_format === "time") out.score_format = o.score_format;
   if (typeof o.multiplayer === "boolean") out.multiplayer = o.multiplayer;
+  if (typeof o.creations === "boolean") out.creations = o.creations;
   if (Number.isInteger(o.max_players) && (o.max_players as number) >= 2 && (o.max_players as number) <= 64) out.max_players = o.max_players as number;
   const joinParam = text(o.join_param, 20);
   if (joinParam && JOIN_PARAM.test(joinParam)) out.join_param = joinParam;

@@ -6,14 +6,15 @@ import { listReports, type Report } from "../lib/social";
 import { listContentReports, REPORT_NOTE_MAX, type ContentReport } from "../lib/account";
 import { Avatar } from "../components/Avatar";
 import { ChatPicture } from "../components/ChatPicture";
+import { ModCreation } from "../components/Creations";
 import { parsePicture } from "../lib/chatPictures";
 import { assistError, checkReports, useAiFeature } from "../lib/assist";
 import { nextTermsApply, termsApply } from "../lib/terms";
 import { handleContent, handleMessage, LATER_KINDS, modChanged, modErrorKey, SANCTION_DAYS, SANCTION_KINDS, syncSites, type SanctionKind } from "../lib/moderation";
 
 /**
- * Moderators: reported chat messages, and reported games, profiles, feedback posts, ideas, reviews
- * and cosmetics (the "Reports" tab of /mod). Also what Toki's own checks found: blocked words and
+ * Moderators: reported chat messages, and reported games, profiles, feedback posts, ideas, reviews,
+ * cosmetics and creations (the "Reports" tab of /mod). Also what Toki's own checks found: blocked words and
  * the AI's look at new posts.
  */
 export function ReportsPanel() {
@@ -184,6 +185,7 @@ export function ReportsPanel() {
               {r.auto_hidden && open && <p className="check warn">{t("rep.autoHidden")}</p>}
               {r.reason && <blockquote>{r.reason}</blockquote>}
               {r.kind === "game_ai" && <small className="hint">{t("rep.aiQuote")}</small>}
+              {r.kind === "creation" && <ModCreation target={r.target} />}
               <AiVerdict verdict={r.ai_verdict} reason={r.ai_reason} />
               <p className="sub">
                 {r.reporter ? t("rep.by", { who: `@${r.reporter.username}` }) : t("rep.byToki")}

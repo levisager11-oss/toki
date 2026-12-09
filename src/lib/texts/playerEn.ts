@@ -598,6 +598,7 @@ export const playerEn = {
   "dec.what.review": "a review",
   "dec.what.cosmetic": "a game cosmetic",
   "dec.what.game_ai": "the AI in a game",
+  "dec.what.creation": "a creation",
   "dec.what.feedback_reply": "a reply to feedback",
   "dec.what.idea_reply": "a reply to an idea",
   "dec.liftWhat.mute": "the chat mute",

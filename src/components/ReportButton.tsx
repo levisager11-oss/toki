@@ -11,8 +11,10 @@ import { SocialError } from "../lib/social";
  * rules or the law. quote: what is reported when Toki keeps no copy of it (an answer of a game's
  * AI): it goes with the report, as the player saw it, from the moment the form opens.
  */
-export function ReportButton({ kind, target, className = "linkish", startOpen = false, quote, label }: {
+export function ReportButton({ kind, target, className = "linkish", startOpen = false, quote, label, onSent, onCancel }: {
   kind: ReportKind; target: string; className?: string; startOpen?: boolean; quote?: string; label?: string;
+  /** after the report was sent, and when the player closes the form without sending */
+  onSent?: () => void; onCancel?: () => void;
 }) {
   const { t } = useI18n();
   const { session } = useAuth();
@@ -57,6 +59,7 @@ export function ReportButton({ kind, target, className = "linkish", startOpen = 
     try {
       await reportContent(kind, target, category, withQuote(reason.trim()));
       setDone(true);
+      onSent?.();
       // Enough reports hide a game: its address goes dark with it.
       if (kind === "game") syncSites();
     } catch (e) {
@@ -85,7 +88,10 @@ export function ReportButton({ kind, target, className = "linkish", startOpen = 
       {err && <p className="error" role="alert">{err}</p>}
       <div className="actions">
         <button className="btn" disabled={busy}>{busy ? t("loading") : t("report.send")}</button>
-        <button type="button" className="btn" onClick={() => setOpen(false)}>{t("form.cancel")}</button>
+        <button type="button" className="btn" onClick={() => {
+          setOpen(false);
+          onCancel?.();
+        }}>{t("form.cancel")}</button>
       </div>
     </form>
   );

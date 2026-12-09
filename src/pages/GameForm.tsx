@@ -86,6 +86,7 @@ export function GameForm() {
   const [scoreFormat, setScoreFormat] = useState<"points" | "time">("points");
   // Play together: the game has rooms friends can be invited into (src/lib/invites.ts).
   const [multiplayer, setMultiplayer] = useState(false);
+  const [creations, setCreations] = useState(false);
   const [maxPlayers, setMaxPlayers] = useState("");
   const [joinParam, setJoinParam] = useState("room");
   // Who may play it (16+, 18+) and what to expect: shown on the game's page.
@@ -156,6 +157,7 @@ export function GameForm() {
       setScoreOrder(g.score_order ?? "high");
       setScoreFormat(g.score_format ?? "points");
       setMultiplayer(g.multiplayer === true);
+      setCreations(g.creations === true);
       setMaxPlayers(g.max_players ? String(g.max_players) : "");
       setJoinParam(g.join_param || "room");
       setMinAge(g.min_age ?? null);
@@ -211,6 +213,7 @@ export function GameForm() {
       setScoreOrder(p.score_order);
       setScoreFormat(p.score_format);
       setMultiplayer(p.multiplayer === true);
+      if (p.creations) setCreations(true);
       setIsolation(p.isolation);
       setDirty(true);
     }
@@ -301,6 +304,7 @@ export function GameForm() {
       score_order: scoreOrder,
       score_format: scoreFormat,
       multiplayer,
+      creations,
       max_players: players >= 2 && players <= 64 ? players : null,
       join_param: JOIN_PARAM.test(joinParam.trim()) ? joinParam.trim() : "room",
       min_age: minAge,
@@ -387,6 +391,7 @@ export function GameForm() {
       if (q.category !== "other") setCategory(q.category);
       if (q.isolation) setIsolation(true);
       if (q.multiplayer) setMultiplayer(true);
+      if (q.creations) setCreations(true);
       setScoreOrder(q.score_order);
       setScoreFormat(q.score_format);
     } catch {
@@ -410,6 +415,7 @@ export function GameForm() {
     if (d.toki?.score_order) setScoreOrder(d.toki.score_order);
     if (d.toki?.score_format) setScoreFormat(d.toki.score_format);
     if (d.toki?.multiplayer !== undefined) setMultiplayer(d.toki.multiplayer);
+    if (d.toki?.creations !== undefined) setCreations(d.toki.creations);
     if (d.toki?.max_players) setMaxPlayers(String(d.toki.max_players));
     if (d.toki?.join_param) setJoinParam(d.toki.join_param);
     if (d.play_url && !wasHosted) {
@@ -547,6 +553,12 @@ export function GameForm() {
               <MultiplayerSetup gameId={orig?.id} />
             </>
           )}
+
+          <label className="check">
+            <input id="creations" type="checkbox" checked={creations} onChange={(e) => setCreations(e.target.checked)} aria-describedby="creations-help" />
+            {t("form.creations")}
+          </label>
+          <small id="creations-help">{t("form.creationsHelp")} <Link to="/docs#creations">{t("form.creationsDocs")}</Link></small>
 
           <fieldset className="rating-pick">
             <legend>{t("form.rating")}</legend>

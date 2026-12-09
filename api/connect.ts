@@ -270,6 +270,10 @@ async function saveStep(ctx: Ctx, job: Row, result: StepResult): Promise<boolean
   if (rows.length && result.status === "done" && job.features.includes("multiplayer") && job.game_id) {
     await ctx.db.update("games", `id=eq.${job.game_id}`, { multiplayer: true }).catch(() => {});
   }
+  // The same for creations: the game can publish them once its new version is live.
+  if (rows.length && result.status === "done" && job.features.includes("creations") && job.game_id) {
+    await ctx.db.update("games", `id=eq.${job.game_id}`, { creations: true }).catch(() => {});
+  }
   // Achievements the AI proposed for a game that had none: the game has them on Toki now (only
   // ones it doesn't have yet are added, so nothing the developer set is changed).
   if (rows.length && result.status === "done" && result.achievements?.length && job.game_id) {

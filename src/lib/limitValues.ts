@@ -13,6 +13,7 @@ export const DEFAULT_LIMITS = {
   applications_month: 3,
   ai_translate: 120, ai_similar: 30, ai_suggest: 10, ai_help: 40, ai_game: 30, ai_game_all: 100, ai_release: 30, ai_describe: 30, ai_summary: 30, ai_learn: 10, ai_connect: 60, ai_moderate: 30,
   uploads_hour: 30, storage_mb: 1024,
+  creations_game: 12, creations_day: 10, creations_total_mb: 500,
 } as const;
 export const DEFAULT_KEEP = {
   chat_public: 7, chat_private: 30, chat_pictures: 7, notifications: 30, notifications_count: 100,

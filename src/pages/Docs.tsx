@@ -110,6 +110,42 @@ window.toki?.onAi((state) => {
 });
 // window.toki?.aiState has the same (null until Toki said).`,
   },
+  creations: {
+    lang: "js",
+    code: `// Publish what the player made (a name they chose, the game's own data, a picture of it):
+try {
+  const { id } = await window.toki.share({
+    name: "My sandcastle",
+    data: JSON.stringify(castle), // at most 100,000 characters
+    picture: canvas.toDataURL("image/webp", 0.8), // or "image/jpeg", at most 300 KB
+    remixOf: null, // or the id of the creation it was built on
+  });
+} catch (e) {
+  showMessage(e.code === "limit" ? "Too many for today" : "Couldn't publish it");
+}
+
+// Browse: "new" (everyone's), "friends" or "mine", newest first, 1 to 24 at a time.
+const page = await window.toki.creations({ list: "new", after: null, limit: 12 });
+for (const c of page.items) addCard(c.name, c.by, c.picture, c.id); // c.at, c.mine, c.remixOf too
+// page.next goes into "after" for the next page (null on the last one).
+
+// Open one, with its data:
+const c = await window.toki.creation(id);
+loadCastle(JSON.parse(c.data));
+
+// Toki's page opened the game to show a creation:
+window.toki?.onCreation(async (id) => loadCastle(JSON.parse((await window.toki.creation(id)).data)));
+
+// The player's own: take it down. Others': report it (Toki's window opens over the game).
+await window.toki.unshare(id);
+await window.toki.report(id);
+
+// Show "Publish" only when it works:
+window.toki?.onShare((state) => {
+  publishButton.hidden = state !== "ready"; // "ready", "login" or "off"
+});
+// window.toki?.shareState has the same (null until Toki said).`,
+  },
   host: {
     lang: "js",
     code: `// Let Toki open a room when the player invites friends before there is one:
@@ -146,6 +182,7 @@ window.toki?.onName((name) => setPlayerName(name));
   "screenshots": ["shots/1.png", "shots/2.png"],
   "score_order": "high",
   "score_format": "points",
+  "creations": true,
   "achievements": [
     { "id": "first-star", "name": "First star", "description": "Collect your first star.", "icon": "⭐" }
   ],

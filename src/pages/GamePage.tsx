@@ -26,6 +26,8 @@ import { useBoards } from "../lib/boards";
 import { AchievementList, AchievementToast } from "../components/Achievements";
 import { useAchievements } from "../lib/achievements";
 import { useAiBridge } from "../lib/gameAi";
+import { creationParam, useCreationsBridge } from "../lib/creations";
+import { CreationReport, CreationStrip } from "../components/Creations";
 import { setPlaying } from "../lib/useBadges";
 import { TranslateToggle, useTranslate } from "../components/AiBits";
 import { GameHelper } from "../components/GameHelper";
@@ -113,6 +115,18 @@ export function GamePage() {
   const [aiAnswer, setAiAnswer] = useState("");
   useEffect(() => setAiAnswer(""), [frameKey]);
   useAiBridge(gameFrame, game, userId, frameKey, setAiAnswer);
+  // Creations (toki.share and the rest): ?creation=<id> opens the game with one; the address keeps
+  // it (the game may read it too). Picking one on the page again shows it again.
+  const openCreation = creationParam(params.get("creation"));
+  const [creationPick, setCreationPick] = useState(0);
+  const creations = useCreationsBridge(gameFrame, game, userId, frameKey, openCreation, creationPick);
+  const showCreation = (id: string) => {
+    const next = new URLSearchParams(window.location.search);
+    next.set("creation", id);
+    setParams(next, { replace: true });
+    setCreationPick((n) => n + 1);
+    frameWrap.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const inviteFirst = game?.multiplayer && userId && /^[0-9a-f-]{36}$/i.test(params.get("invite") ?? "") ? params.get("invite") : null;
   const invites = useGameInvites(game, bridge, inviteFirst);
   usePartyOnGame({
@@ -329,6 +343,7 @@ export function GamePage() {
             }}
           />}
           <AchievementToast toast={achievements.toast} guest={!userId} onDone={achievements.next} />
+          <CreationReport ask={creations.report} />
         </div>
         <PartyChat />
         <div className="player-bar game-card">
@@ -415,6 +430,7 @@ export function GamePage() {
 
       <Leaderboard game={game} version={scores.version} last={scores.last} boards={boards} />
       <AchievementList rows={achievements.rows} viewer={!!userId || !!achievements.rows?.some((a) => a.mine)} />
+      <CreationStrip key={`creations-${game.id}`} game={game} onOpen={showCreation} />
       <Reviews key={game.id} game={game} />
       <GameUpdates game={game} />
       <GameChat game={game} />

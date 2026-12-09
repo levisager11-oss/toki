@@ -31,6 +31,7 @@ import { LevelBadge, Name, ThemeBand } from "../components/Looks";
 import { Collection } from "../components/Collection";
 import { AdminTokens } from "../components/AdminTokens";
 import { FollowNotify } from "../components/FollowNotify";
+import { ProfileCreations } from "../components/Creations";
 
 /** A player's page: /u/:username */
 export function Profile() {
@@ -281,6 +282,8 @@ export function Profile() {
           </ul>
         </section>
       )}
+
+      <ProfileCreations key={p.id} userId={p.id} self={p.relation === "self"} />
 
       {made.length > 0 && (
         <section>

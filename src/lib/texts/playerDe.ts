@@ -599,6 +599,7 @@ export const playerDe: Record<GroupKey["player"], string> = {
   "dec.what.review": "eine Bewertung",
   "dec.what.cosmetic": "eine Spiel-Kosmetik",
   "dec.what.game_ai": "die KI in einem Spiel",
+  "dec.what.creation": "eine Kreation",
   "dec.what.feedback_reply": "eine Antwort auf Feedback",
   "dec.what.idea_reply": "eine Antwort auf eine Idee",
   "dec.liftWhat.mute": "die Chatsperre",

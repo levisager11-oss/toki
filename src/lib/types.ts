@@ -45,6 +45,8 @@ export interface Game {
   needs_isolation?: boolean;
   /** The game has multiplayer rooms that friends can be invited into. */
   multiplayer?: boolean;
+  /** Players can publish what they make in the game for others to open (toki.share, src/lib/creations.ts). */
+  creations?: boolean;
   /** An admin approved AI for the game (toki.ai). Only filled in on "My games". */
   ai?: boolean;
   /** How many can play together, if the developer said. */

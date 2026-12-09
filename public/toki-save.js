@@ -1,4 +1,4 @@
-/* Toki save support v16. Put this in the game's HTML <head>, before the game's own scripts.
+/* Toki save support v17. Put this in the game's HTML <head>, before the game's own scripts.
    Inside Toki, it keeps a copy of everything the game stores in localStorage, so progress
    survives closing the app (iPhone deletes storage of games shown inside other sites) and
    follows logged-in players to other devices. Outside Toki it does nothing.
@@ -30,6 +30,26 @@
    "busy" or "error": show the game's own text then.
    toki.onAi(fn): Toki calls fn with "ready", "login" or "off", now and when it changes;
    toki.aiState has it too (null until Toki said).
+   Creations: things players make in the game (a level, a castle, a drawing), published on Toki
+   for others to open in the game. Turn them on in the game's form on Toki ("creations": true in
+   toki.json). Each call gives a Promise:
+   toki.share({ name, data, picture, remixOf }) publishes one and gives { id }. name: 1 to 40
+   characters. data: the game's own text to rebuild it (at most 100 000 characters). picture: a
+   data URL (image/jpeg or image/webp, at most 300 KB; Toki makes it smaller). remixOf: the id it
+   was built on, or null.
+   toki.creations({ list, after, limit }) gives { items, next }: list "new" (everyone's newest),
+   "friends" or "mine"; after: the next of the page before (or null); limit: 1 to 24. Each item is
+   { id, name, by, picture, remixOf, at, mine }: by is the maker's Toki name, picture an address,
+   at an ISO time, mine whether the player made it.
+   toki.creation(id) gives one with its data. toki.unshare(id) takes the player's own down (true).
+   toki.report(id) opens Toki's report window over the game (true if the player reported it).
+   toki.onCreation(fn): Toki calls fn(id) when the game was opened to show a creation (now if it
+   already was); open it with toki.creation(id).
+   toki.onShare(fn): Toki calls fn with "ready", "login" or "off", now and when it changes;
+   toki.shareState has it too (null until Toki said). Without an account, "new" still works.
+   If something can't be done, the Promise fails with an Error whose code is "not_in_toki",
+   "login", "off", "too_big", "limit" (too many today, or in this game: take one down), "name"
+   (not allowed), "gone" (taken down), "busy" or "error".
    On phones inside Toki, swipes and quick taps in the game don't scroll or zoom the Toki page
    around it (only where the game itself has nothing to scroll). While the game fills the
    screen, Toki's page can't move anyway, so taps are left alone there.
@@ -114,6 +134,56 @@
     if (inToki) top.postMessage({ toki: 1, type: "ai-state" }, origin);
     if (window.toki.aiState) try { fn(window.toki.aiState); } catch (err) { /* the game's own error */ }
   };
+  // Creations: each call waits for Toki's answer. Toki says right away that it heard the call (an
+  // older Toki doesn't), then answers when it's done; a report waits for the player.
+  var shareFns = [], openFns = [], madeWait = {}, madeNext = 0, opened = null;
+  window.toki.shareState = inToki ? null : "off";
+  var ID = /^[A-Za-z0-9]{1,20}$/;
+  function made(op, data, bad) {
+    return new Promise(function (resolve, reject) {
+      var fail = function (code) { var err = new Error("toki." + op + ": " + code); err.code = code; reject(err); };
+      if (!inToki) return fail("not_in_toki");
+      if (bad) return fail(bad);
+      var id = ++madeNext;
+      madeWait[id] = { resolve: resolve, fail: fail, op: op, heard: false };
+      try {
+        top.postMessage({ toki: 1, type: "creations", id: id, op: op, data: data }, origin);
+      } catch (err) { delete madeWait[id]; return fail("error"); }
+      setTimeout(function () { var w = madeWait[id]; if (w && !w.heard) { delete madeWait[id]; w.fail("busy"); } }, 15000);
+    });
+  }
+  window.toki.share = function (c) {
+    c = c || {};
+    var name = typeof c.name === "string" ? c.name.replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim() : "";
+    var pic = typeof c.picture === "string" ? c.picture : "";
+    var head = /^data:image\/(jpeg|webp);base64,/.exec(pic);
+    var bad = !name || name.length > 40 ? "name"
+      : typeof c.data !== "string" || !head ? "error"
+      : c.data.length > 100000 || (pic.length - head[0].length) * 3 / 4 > 300 * 1024 ? "too_big" : "";
+    return made("share", bad ? null : { name: name, data: c.data, picture: pic, remixOf: typeof c.remixOf === "string" && ID.test(c.remixOf) ? c.remixOf : null }, bad);
+  };
+  window.toki.creations = function (o) {
+    o = o || {};
+    var list = o.list == null ? "new" : o.list;
+    var limit = typeof o.limit === "number" && isFinite(o.limit) ? Math.max(1, Math.min(24, Math.floor(o.limit))) : 12;
+    return made("list", { list: list, after: typeof o.after === "string" ? o.after : null, limit: limit },
+      /^(new|friends|mine)$/.test(list) ? "" : "error");
+  };
+  window.toki.creation = function (id) { return made("get", { id: String(id) }, ID.test(id) ? "" : "gone"); };
+  window.toki.unshare = function (id) { return made("unshare", { id: String(id) }, ID.test(id) ? "" : "gone"); };
+  window.toki.report = function (id) { return made("report", { id: String(id) }, ID.test(id) ? "" : "gone"); };
+  window.toki.onCreation = function (fn) {
+    if (typeof fn !== "function") return;
+    openFns.push(fn);
+    if (inToki) top.postMessage({ toki: 1, type: "creation-open" }, origin);
+    if (opened) try { fn(opened); } catch (err) { /* the game's own error */ }
+  };
+  window.toki.onShare = function (fn) {
+    if (typeof fn !== "function") return;
+    shareFns.push(fn);
+    if (inToki) top.postMessage({ toki: 1, type: "share-state" }, origin);
+    if (window.toki.shareState) try { fn(window.toki.shareState); } catch (err) { /* the game's own error */ }
+  };
   if (!inToki) return;
   // Playtime only counts while someone plays: say that this game reports input, then that
   // there was some (at most every 20 seconds). A game left open with nobody at it stops counting.
@@ -193,6 +263,26 @@
     if (m.type === "ai-state" && /^(ready|login|off)$/.test(m.data) && m.data !== window.toki.aiState) {
       window.toki.aiState = m.data;
       for (var j = 0; j < aiFns.length; j++) try { aiFns[j](m.data); } catch (err) { /* the game's own error */ }
+    }
+    if (m.type === "creations" && madeWait[m.id]) {
+      var c = madeWait[m.id];
+      if (m.wait) {
+        // Toki heard it: now wait for the answer (a report as long as the player takes).
+        c.heard = true;
+        if (c.op !== "report") setTimeout(function () { if (madeWait[m.id] === c) { delete madeWait[m.id]; c.fail("busy"); } }, 120000);
+      } else {
+        delete madeWait[m.id];
+        if ("result" in m) c.resolve(m.result);
+        else c.fail(typeof m.error === "string" ? m.error : "error");
+      }
+    }
+    if (m.type === "share-state" && /^(ready|login|off)$/.test(m.data) && m.data !== window.toki.shareState) {
+      window.toki.shareState = m.data;
+      for (var s = 0; s < shareFns.length; s++) try { shareFns[s](m.data); } catch (err) { /* the game's own error */ }
+    }
+    if (m.type === "creation-open" && typeof m.data === "string" && ID.test(m.data) && (m.data !== opened || m.again)) {
+      opened = m.data;
+      for (var o = 0; o < openFns.length; o++) try { openFns[o](m.data); } catch (err) { /* the game's own error */ }
     }
     if (m.type === "name" && typeof m.data === "string") {
       var n = m.data.replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 20);
