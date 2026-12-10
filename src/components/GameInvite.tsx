@@ -8,6 +8,7 @@ import { useI18n } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
 import { HOST_MESSAGE, hostFromMessage, invitePath, joinPath, maxPlayers, NAME_MAX, nameMessage, namesFromMessage, roomCode, roomFromMessage } from "../lib/invites";
 import { usePlayerName } from "../lib/playerName";
+import { noteGameFeature } from "../lib/analytics";
 import { openParty } from "../lib/party";
 import { inviteToGame, isOnline, markNotificationsRead, myFriends, SocialError, type FriendRow, type Person } from "../lib/social";
 import { clearInvite, nudge, refreshBadges, setParty, useBadges } from "../lib/useBadges";
@@ -70,6 +71,14 @@ export function useRoomBridge(frame: RefObject<HTMLIFrameElement>, game: Game | 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [frame, origin, run]);
+  // Tells Toki the game has these updates, so its developer isn't asked to add them.
+  const gameId = game?.id;
+  useEffect(() => {
+    if (gameId && canHost) noteGameFeature(gameId, "host");
+  }, [gameId, canHost]);
+  useEffect(() => {
+    if (gameId && usesName) noteGameFeature(gameId, "name");
+  }, [gameId, usesName]);
   const askHost = useCallback(() => {
     if (origin) frame.current?.contentWindow?.postMessage(HOST_MESSAGE, origin);
   }, [frame, origin]);

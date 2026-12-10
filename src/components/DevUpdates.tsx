@@ -15,8 +15,10 @@ type Repos = Record<string, { repo: string; branch: string }>;
  * missing something gets one "Update with Toki Connect" (one click starts one run that adds
  * everything the game is missing) and "Copy instructions" with all of it for an AI agent.
  * Updates a game has (pull request merged, new version live, or had it already) don't count,
- * and neither do the ones the developer marked "Already done" (they added them themselves); a
- * game drops off once it has everything. Nothing while no game is missing anything.
+ * and neither do the ones marked done: by the developer ("Already done", they added them
+ * themselves) or by Toki once it saw the game use them (game_update_marks.seen, from players'
+ * unlocks, scores, moments, AI and creations, and toki.onHost / toki.onName); a game drops off
+ * once it has everything. Nothing while no game is missing anything.
  */
 export function DevUpdates({ games }: { games: Game[] }) {
   const { t } = useI18n();

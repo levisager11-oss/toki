@@ -156,8 +156,8 @@ export function updateState(update: GameUpdate, game: { id: string; repo?: strin
 export const markKey = (gameId: string, topic: string) => `${gameId}:${topic}`;
 
 /**
- * The updates the developer marked "Already done" for these games: they added them themselves,
- * outside Toki Connect. As markKey keys.
+ * The updates marked done for these games: by the developer ("Already done": they added them
+ * themselves, outside Toki Connect), or by Toki once it saw the game use them (seen). As markKey keys.
  */
 export async function updateMarks(gameIds: string[]): Promise<Set<string>> {
   if (!gameIds.length) return new Set();
