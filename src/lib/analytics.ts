@@ -146,6 +146,20 @@ export function useGameEvents(frame: RefObject<HTMLIFrameElement | null>, gameId
 }
 
 /** "12 min", "3 h 20 min", "140 h". Under a minute: "< 1 min". */
+// Games already told this browser's Toki they set toki.onHost / toki.onName ("<game>:<topic>").
+const noted = new Set<string>();
+
+/**
+ * The game set toki.onHost ("host") or toki.onName ("name"): Toki counts these updates as done
+ * for it (note_game_feature), so its developer isn't asked to add them. Once per game and page load.
+ */
+export function noteGameFeature(gameId: string, topic: "host" | "name") {
+  const key = `${gameId}:${topic}`;
+  if (noted.has(key)) return;
+  noted.add(key);
+  supabase.rpc("note_game_feature", { p_game: gameId, p_topic: topic }).then(() => {}, () => {});
+}
+
 export function formatDuration(seconds: number, lang: "en" | "de"): string {
   const min = lang === "de" ? "Min." : "min";
   const h = lang === "de" ? "Std." : "h";

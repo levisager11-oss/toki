@@ -59,3 +59,50 @@ describe("marking an update as already done", () => {
     expect(await stored(devGame.id)).toEqual([]);
   });
 });
+
+describe("updates Toki sees a game use", () => {
+  let g: { id: string };
+  const topics = (game: string) => t.admin<{ topic: string; seen: boolean }>("select topic, seen from game_update_marks where game_id = $1 order by topic", [game]);
+
+  beforeAll(async () => {
+    g = await t.game(dev);
+  });
+
+  it("marks achievements, lists and moments once players use them", async () => {
+    await t.admin("insert into game_achievements (game_id, id, position, name) values ($1, 'a', 0, 'A')", [g.id]);
+    await t.admin("insert into achievement_unlocks (user_id, game_id, achievement) values ($1, $2, 'a')", [player.id, g.id]);
+    // a score on the main list says nothing about other lists
+    await t.admin("insert into game_scores (game_id, board, user_id, score) values ($1, '', $2, 5)", [g.id, player.id]);
+    expect(await topics(g.id)).toEqual([{ topic: "achievements", seen: true }]);
+    await t.admin("insert into game_scores (game_id, board, user_id, score) values ($1, 'hard', $2, 5)", [g.id, player.id]);
+    await t.admin("insert into game_events (game_id, day, name, players) values ($1, current_date, 'won', 1)", [g.id]);
+    expect((await topics(g.id)).map((r) => r.topic)).toEqual(["achievements", "boards", "events"]);
+  });
+
+  it("keeps the developer's own mark as it is, and adds each update once", async () => {
+    const h = await t.game(dev);
+    await mark(dev, h.id, "events");
+    await t.admin("insert into game_events (game_id, day, name, players) values ($1, current_date, 'won', 1), ($1, current_date, 'lost', 1)", [h.id]);
+    expect(await topics(h.id)).toEqual([{ topic: "events", seen: false }]);
+  });
+
+  it("lets players' browsers say a multiplayer game uses onHost and onName, nothing else", async () => {
+    const solo = await t.game(dev);
+    const multi = await t.game(dev);
+    await t.admin("update games set multiplayer = true where id = $1", [multi.id]);
+    for (const who of [player, null]) {
+      await t.as(who, "select public.note_game_feature($1, 'host')", [multi.id]);
+      await t.as(who, "select public.note_game_feature($1, 'host')", [solo.id]);
+    }
+    await t.as(null, "select public.note_game_feature($1, 'name')", [multi.id]);
+    await expect(t.as(player, "select public.note_game_feature($1, 'achievements')", [multi.id])).rejects.toThrow();
+    await expect(t.as(player, "select public.mark_update_seen($1, 'boards')", [multi.id])).rejects.toThrow();
+    expect(await topics(multi.id)).toEqual([{ topic: "host", seen: true }, { topic: "name", seen: true }]);
+    expect(await topics(solo.id)).toEqual([]);
+  });
+
+  it("doesn't let developers set seen themselves", async () => {
+    const h = await t.game(dev);
+    await expect(t.as(dev, "insert into game_update_marks (game_id, topic, seen) values ($1, 'boards', true)", [h.id])).rejects.toThrow();
+  });
+});
