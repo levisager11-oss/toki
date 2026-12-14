@@ -9,9 +9,9 @@ import { PageHead, Seg } from "../components/PageHead";
 import { BarChart, CountList, Sources, Tile } from "../components/StatBits";
 
 const RANGES = [7, 30, 90, 365] as const;
-const MEASURES: Measure[] = ["players", "browsers", "accounts", "signups", "plays", "time", "games", "ai"];
+const MEASURES: Measure[] = ["players", "guests", "browsers", "accounts", "signups", "plays", "time", "games", "ai"];
 /** The daily counts that only exist since site_days began. */
-const TRACKED: Measure[] = ["players", "browsers", "accounts"];
+const TRACKED: Measure[] = ["players", "guests", "browsers", "accounts"];
 const AI_FEATURES = ["connect", "connect_quick", "connect_steps", "describe", "game", "game_all", "help", "learn", "moderate",
   "release", "similar", "suggest", "summary", "test", "translate"];
 /** Page views (visits without playing) are only in Vercel Web Analytics. */
@@ -70,7 +70,8 @@ export function AdminStats() {
           <div className="stat-tiles">
             <Tile label={t("ast.perDay")} value={sums.players[0] === null ? "–" : oneDecimal(sums.players[0])}
               now={sums.players[0] ?? undefined} before={sums.players[1] ?? undefined} hint={t("ast.perDayHint")} />
-            <Tile label={t("ast.players")} value={compact(data.active.period)} hint={t("ast.playersHint")} />
+            <Tile label={t("ast.guests")} value={sums.guests[0] === null ? "–" : oneDecimal(sums.guests[0])}
+              now={sums.guests[0] ?? undefined} before={sums.guests[1] ?? undefined} hint={t("ast.guestsHint")} />
             <Tile label={t("ast.signups")} value={compact(sums.signups[0])} now={sums.signups[0]} before={sums.signups[1]}
               hint={t("ast.signupsHint", { n: data.accounts.total })} />
             <Tile label={t("an.plays")} value={compact(sums.plays[0])} now={sums.plays[0]} before={sums.plays[1]} />
@@ -86,15 +87,15 @@ export function AdminStats() {
               options={MEASURES.map((m) => ({ key: m, label: t(`ast.s.${m}` as Key) }))} />
             <BarChart<SiteDay>
               days={sums.days}
-              value={(d) => d[COLUMN[measure]] as number | null}
+              value={(d) => (d[COLUMN[measure]] ?? null) as number | null}
               label={(v) => (measure === "plays" ? t("an.playsN", { n: v }) : shown(measure)(v))}
               axis={shown(measure)}
               releases={data.releases}
               locale={locale}
               t={t}
             />
-            {TRACKED.includes(measure) && data.tracked_since && (
-              <p className="hint">{t("ast.countedSince", { date: day(data.tracked_since) })}</p>
+            {TRACKED.includes(measure) && (measure === "guests" ? data.guests_since : data.tracked_since) && (
+              <p className="hint">{t("ast.countedSince", { date: day((measure === "guests" ? data.guests_since : data.tracked_since)!) })}</p>
             )}
             <details className="chart-table">
               <summary>{t("an.asTable")}</summary>
@@ -111,7 +112,7 @@ export function AdminStats() {
                       <tr key={d[0]}>
                         <td>{new Date(d[0]).toLocaleDateString(locale, { timeZone: "UTC" })}</td>
                         {MEASURES.map((m) => {
-                          const v = d[COLUMN[m]] as number | null;
+                          const v = (d[COLUMN[m]] ?? null) as number | null;
                           return <td key={m}>{v === null ? "–" : m === "time" ? dur(v) : m === "ai" ? usd(v) : v}</td>;
                         })}
                       </tr>
@@ -154,6 +155,7 @@ function PlayersSection({ data }: { data: Stats }) {
         <div><dt>{t("ast.r.admins")}</dt><dd>{compact(a.admins)}</dd></div>
       </dl>
       <dl className="stat-strip">
+        <div><dt>{t("ast.active.period")}</dt><dd>{compact(data.active.period)}</dd></div>
         <div><dt>{t("ast.active.day")}</dt><dd>{compact(data.active.day)}</dd></div>
         <div><dt>{t("ast.active.week")}</dt><dd>{compact(data.active.week)}</dd></div>
         <div><dt>{t("ast.active.month")}</dt><dd>{compact(data.active.month)}</dd></div>
