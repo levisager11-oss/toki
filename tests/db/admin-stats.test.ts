@@ -11,9 +11,10 @@ beforeAll(async () => {
   dev = await t.user("creator");
 }, 60_000);
 
-type Today = { browsers: number; players: number; accounts: number };
+type Today = { browsers: number; players: number; accounts: number; guests: number };
 const today = async (): Promise<Today> =>
-  (await t.admin<Today>("select browsers, players, accounts from site_days where day = current_date"))[0] ?? { browsers: 0, players: 0, accounts: 0 };
+  (await t.admin<Today>("select browsers, players, accounts, coalesce(guests, 0) as guests from site_days where day = current_date"))[0] ??
+  { browsers: 0, players: 0, accounts: 0, guests: 0 };
 const play = (who: Who, g: string, visitor: string) => t.as(who, "select public.record_play($1::uuid, $2::uuid)", [g, visitor]);
 const time = (who: Who, g: string, visitor: string, seconds: number) =>
   t.as(who, "select public.record_playtime($1::uuid, $2::uuid, $3::integer)", [g, visitor, seconds]);
@@ -23,7 +24,8 @@ type Stats = {
   online: number;
   active: { day: number; week: number; month: number; period: number };
   tracked_since: string | null;
-  days: [string, number, number, number, number | null, number | null, number | null, number, number][];
+  guests_since: string | null;
+  days: [string, number, number, number, number | null, number | null, number | null, number, number, number | null][];
   months: [string, number, number, number][];
   retention: { after: number; accounts: number; kept: number }[];
   top_games: { id: string; plays: number; seconds: number; before: number }[];
@@ -55,7 +57,23 @@ describe("admin stats", () => {
     await play(null, g1.id, v); // the same game again: no new play
     await play(null, g2.id, v); // another game: a play, but the same browser
     await play(null, g2.id, crypto.randomUUID()); // another browser
-    expect((await today()).browsers - before.browsers).toBe(2);
+    const after = await today();
+    expect(after.browsers - before.browsers).toBe(2);
+    // Both without an account: guests.
+    expect(after.guests - before.guests).toBe(2);
+  });
+
+  it("count a browser that plays logged in as a device, not as a guest", async () => {
+    const g = await t.game(dev);
+    const a = await t.user();
+    const before = await today();
+    await play(a, g.id, crypto.randomUUID());
+    const after = await today();
+    expect(after.browsers - before.browsers).toBe(1);
+    expect(after.guests - before.guests).toBe(0);
+    const s = await stats(admin);
+    expect(s.days.at(-1)![9]).toBe(after.guests);
+    expect(s.guests_since).toBe(s.days.at(-1)![0]);
   });
 
   it("count an account that played once a day, and one on Toki once a day", async () => {
@@ -98,6 +116,7 @@ describe("admin stats", () => {
     expect(last[5]).toBeGreaterThanOrEqual(1); // accounts that played
     // Before the counting began: no numbers, not zeros.
     expect(s.days[0][4]).toBeNull();
+    expect(s.days[0][9]).toBeNull();
     expect(s.tracked_since).toBe(last[0]);
 
     expect(s.top_games.find((x) => x.id === g.id)).toMatchObject({ plays: 1, seconds: 60, before: 0 });

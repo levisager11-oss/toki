@@ -4,10 +4,11 @@ import { supabase } from "./supabase";
 
 /**
  * One day: [date "YYYY-MM-DD", sign-ups, plays, seconds played, devices that played, accounts
- * that played, accounts on Toki, new games, AI cost in US dollars]. The three counts in the
- * middle are null before Toki began counting them.
+ * that played, accounts on Toki, new games, AI cost in US dollars, devices that played without
+ * an account (guests)]. The daily counts of devices, accounts and guests are null before Toki
+ * began counting them.
  */
-export type SiteDay = [string, number, number, number, number | null, number | null, number | null, number, number];
+export type SiteDay = [string, number, number, number, number | null, number | null, number | null, number, number, (number | null)?];
 
 /** [this period, the period before] */
 export type Pair = [number, number];
@@ -20,8 +21,9 @@ export interface AdminStats {
   /** Accounts that played lately, each once. */
   active: { day: number; week: number; month: number; period: number };
   games: { total: number; hidden: number; played: number };
-  /** The first day the daily counts were kept. */
+  /** The first day the daily counts were kept, and the first day guests were. */
   tracked_since: string | null;
+  guests_since?: string | null;
   /** Twice the period, oldest first: the period before, then the period itself. */
   days: SiteDay[];
   /** The last 12 months: [first day of the month, accounts that played, seconds, sign-ups]. */
@@ -48,12 +50,12 @@ export async function adminStats(days: number): Promise<AdminStats> {
 }
 
 /** Which number of a day a chart shows. */
-export const COLUMN = { signups: 1, plays: 2, time: 3, browsers: 4, players: 5, accounts: 6, games: 7, ai: 8 } as const;
+export const COLUMN = { signups: 1, plays: 2, time: 3, browsers: 4, players: 5, accounts: 6, games: 7, ai: 8, guests: 9 } as const;
 export type Measure = keyof typeof COLUMN;
 
 /**
  * The period and the one before: the days of the period, the sums of each number, and for the
- * counts per day (players, devices, accounts) the average of a day. An average leaves out days
+ * counts per day (players, guests, devices, accounts) the average of a day. An average leaves out days
  * that weren't counted and, when there are others, today, which isn't over yet.
  */
 export function periodNumbers(all: SiteDay[], range: number) {
@@ -77,6 +79,7 @@ export function periodNumbers(all: SiteDay[], range: number) {
     games: pair(COLUMN.games),
     ai: pair(COLUMN.ai),
     players: avgPair(COLUMN.players),
+    guests: avgPair(COLUMN.guests),
     browsers: avgPair(COLUMN.browsers),
     accounts: avgPair(COLUMN.accounts),
   };
