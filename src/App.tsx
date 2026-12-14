@@ -42,6 +42,7 @@ const Admin = page(() => import("./pages/Admin").then((m) => ({ default: m.Admin
 const AiAdmin = page(() => import("./pages/AiAdmin").then((m) => ({ default: m.AiAdmin })), "player", "dev");
 const HostingAdmin = page(() => import("./pages/HostingAdmin").then((m) => ({ default: m.HostingAdmin })), "player", "dev");
 const GameAiAdmin = page(() => import("./pages/GameAiAdmin").then((m) => ({ default: m.GameAiAdmin })), "player", "dev");
+const AdminStats = page(() => import("./pages/AdminStats").then((m) => ({ default: m.AdminStats })), "player", "dev");
 const LimitsAdmin = page(() => import("./pages/LimitsAdmin").then((m) => ({ default: m.LimitsAdmin })), "player", "dev");
 const Connect = page(() => import("./pages/Connect").then((m) => ({ default: m.Connect })), "player", "dev");
 const ConnectJob = page(() => import("./pages/ConnectJob").then((m) => ({ default: m.ConnectJob })), "player", "dev");
@@ -139,6 +140,7 @@ export function App() {
           <Route path="admin/ai" element={<RequireMember admin><Later><AiAdmin /></Later></RequireMember>} />
           <Route path="admin/hosting" element={<RequireMember admin><Later><HostingAdmin /></Later></RequireMember>} />
           <Route path="admin/game-ai" element={<RequireMember admin><Later><GameAiAdmin /></Later></RequireMember>} />
+          <Route path="admin/stats" element={<RequireMember admin><Later><AdminStats /></Later></RequireMember>} />
           <Route path="admin/limits" element={<RequireMember admin><Later><LimitsAdmin /></Later></RequireMember>} />
           <Route path="connect" element={<RequireMember><Later><Connect /></Later></RequireMember>} />
           <Route path="connect/github" element={<RequireMember><Later><ConnectGitHub /></Later></RequireMember>} />

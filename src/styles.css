@@ -1258,6 +1258,11 @@ main.content:focus { outline: none; }
 .bars .bar.zero i { height: 1px; background: var(--line); }
 .bars .bar.on i { background: var(--accent); outline: 1px solid var(--accent-ink); }
 .bars .bar.on::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.bars .bar.none i { display: none; }
+.table-scroll { overflow-x: auto; }
+.admin-stats .stat-strip + .stat-strip { border-top: 0; }
+.admin-stats section > .stat-strip + .sechead, .admin-stats section > .note + .sechead { margin-top: 22px; }
+.table-scroll td, .table-scroll th { white-space: nowrap; }
 .release-mark { display: inline-block; width: 8px; height: 8px; background: var(--accent); border: 1px solid var(--accent-ink); }
 .bars .release-mark { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 7px; height: 7px; }
 .bars-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding-top: 6px; }
