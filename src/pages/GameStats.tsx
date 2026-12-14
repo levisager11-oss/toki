@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useI18n, type Key } from "../lib/i18n";
+import { useI18n } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
 import { compact, findGame } from "../lib/games";
 import { formatDuration, gameAnalytics, resetBoard, setBoardLimits, type BoardNumbers, type Day, type GameAnalytics } from "../lib/analytics";
@@ -10,6 +10,7 @@ import type { Game } from "../lib/types";
 import { useTitle } from "../lib/useTitle";
 import { NotFound } from "./NotFound";
 import { PageHead, Seg } from "../components/PageHead";
+import { BarChart, CountList, Sources, Tile } from "../components/StatBits";
 
 const RANGES = [7, 30, 90, 365] as const;
 type Measure = "plays" | "time";
@@ -115,7 +116,7 @@ export function GameStats() {
           </section>
 
           {data.events && <Moments events={data.events} plays={sums.plays} />}
-          {data.sources && <Sources sources={data.sources} />}
+          {data.sources && <Sources sources={data.sources} note={t("an.sourcesNote")} />}
           {!!data.achievements?.length && <AchievementNumbers list={data.achievements} players={data.players} />}
           {data.main && <BoardSection game={game} data={data} onChanged={() => setReload((n) => n + 1)} />}
 
@@ -151,89 +152,6 @@ export function GameStats() {
   );
 }
 
-function Tile({ label, value, now, before, hint }: { label: string; value: string; now?: number; before?: number; hint?: string }) {
-  const { t } = useI18n();
-  let change: string | null = null;
-  if (now !== undefined && before !== undefined) {
-    if (before > 0) {
-      const pct = Math.round(((now - before) / before) * 100);
-      change = pct === 0 ? t("an.same") : `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)}%`;
-    } else if (now > 0) change = t("an.new");
-  }
-  return (
-    <div className="tile">
-      <span className="label">{label}</span>
-      <b>{value}</b>
-      {change && <span className="sub">{t("an.vsBefore", { change })}</span>}
-      {hint && <span className="sub">{hint}</span>}
-    </div>
-  );
-}
-
-function BarChart({ days, value, label, axis, releases, locale, t }: {
-  days: Day[];
-  value: (d: Day) => number;
-  label: (v: number) => string;
-  axis: (v: number) => string;
-  releases: { version: string; day: string }[];
-  locale: string;
-  t: (key: Key, vars?: Record<string, string | number>) => string;
-}) {
-  const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...days.map(value));
-  const byDay = new Map<string, string[]>();
-  for (const r of releases) byDay.set(r.day, [...(byDay.get(r.day) ?? []), r.version]);
-  const fmt = (d: string, long = false) =>
-    new Date(d).toLocaleDateString(locale, { timeZone: "UTC", day: "numeric", month: "short", ...(long ? { weekday: "short" } : {}) });
-  const shown = hover !== null ? days[hover] : null;
-  const total = days.reduce((a, d) => a + value(d), 0);
-
-  return (
-    <div className="bars-wrap">
-      <p className="bars-readout" aria-live="polite">
-        {shown ? (
-          <>
-            <b>{fmt(shown[0], true)}</b> · {label(value(shown))}
-            {byDay.has(shown[0]) && <> · {t("an.update", { version: byDay.get(shown[0])!.join(", ") })}</>}
-          </>
-        ) : (
-          <>{t("an.total")}: <b>{label(total)}</b></>
-        )}
-      </p>
-      <div className="bars-plot">
-        <span className="bars-max" aria-hidden="true">{axis(max)}</span>
-        <div
-          className="bars"
-          role="img"
-          aria-label={`${t("an.total")}: ${label(total)}`}
-          onPointerLeave={() => setHover(null)}
-          onPointerMove={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            const i = Math.floor(((e.clientX - r.left) / r.width) * days.length);
-            setHover(Math.min(days.length - 1, Math.max(0, i)));
-          }}
-        >
-          {days.map((d, i) => {
-            const v = value(d);
-            return (
-              <span key={d[0]} className={`bar${hover === i ? " on" : ""}${v ? "" : " zero"}`}>
-                <i style={{ height: v ? `${Math.max(2, (v / max) * 100)}%` : undefined }} />
-                {byDay.has(d[0]) && <em className="release-mark" />}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-      <div className="bars-axis" aria-hidden="true">
-        <span>{fmt(days[0][0])}</span>
-        {days.length > 2 && <span>{fmt(days[Math.floor(days.length / 2)][0])}</span>}
-        <span>{fmt(days[days.length - 1][0])}</span>
-      </div>
-      {releases.length > 0 && <p className="hint legend"><em className="release-mark" /> {t("an.releaseLegend")}</p>}
-    </div>
-  );
-}
-
 /** Splits the days into this period and the one before, and finds the best day and weekday. */
 function summarize(all: Day[], range: number) {
   const days = all.slice(-range);
@@ -262,21 +180,6 @@ function weekdayName(day: number, locale: string): string {
   return new Date(Date.UTC(1970, 0, 4 + day)).toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
 }
 
-/** Bars for a list of counts, the longest one full width. */
-function CountList({ rows, label }: { rows: { key: string; icon?: string; name: string; value: string; share: number }[]; label: string }) {
-  return (
-    <ul className="count-list" aria-label={label}>
-      {rows.map((r) => (
-        <li key={r.key}>
-          <span className="count-name">{r.icon && <span aria-hidden="true">{r.icon} </span>}{r.name}</span>
-          <span className="count-value">{r.value}</span>
-          <span className="count-bar" aria-hidden="true"><i style={{ width: `${Math.max(1, Math.min(100, r.share * 100))}%` }} /></span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** toki.event() names: how many players got to each moment, of the plays in the period. */
 function Moments({ events, plays }: { events: { name: string; players: number }[]; plays: number }) {
   const { t } = useI18n();
@@ -298,29 +201,6 @@ function Moments({ events, plays }: { events: { name: string; players: number }[
           <p className="note">{t("an.momentsNote")}</p>
         </>
       )}
-    </section>
-  );
-}
-
-/** What led to the plays in the period. */
-function Sources({ sources }: { sources: { source: string; plays: number }[] }) {
-  const { t } = useI18n();
-  if (!sources.length) return null;
-  const total = sources.reduce((a, s) => a + s.plays, 0) || 1;
-  return (
-    <section>
-      <div className="sechead"><h2>{t("an.sources")}</h2></div>
-      <CountList
-        label={t("an.sources")}
-        rows={sources.map((s) => {
-          const key = sourceKey(s.source);
-          return {
-            key: s.source, name: key ? t(key as Key) : s.source.slice(4), share: s.plays / total,
-            value: t("an.sourceShare", { count: compact(s.plays), pct: Math.round((s.plays / total) * 100) }),
-          };
-        })}
-      />
-      <p className="note">{t("an.sourcesNote")}</p>
     </section>
   );
 }
@@ -446,12 +326,4 @@ function BoardControls({ gameId, board, onChanged }: { gameId: string; board: Bo
       {msg && <p className="note" role="status">{msg}</p>}
     </div>
   );
-}
-
-/** The text key for a source on the stats page, or null for a website (shown by its name). */
-export function sourceKey(source: string): string | null {
-  if (source.startsWith("web:")) return null;
-  const known = ["toki:home", "toki:search", "toki:game", "toki:profile", "toki:feed", "toki:top", "toki:favorites",
-    "toki:friends", "toki:updates", "toki:dev", "toki:other", "search", "invite", "direct"];
-  return known.includes(source) ? `src.${source.replace("toki:", "toki_")}` : "src.other";
 }

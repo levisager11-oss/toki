@@ -12,6 +12,7 @@ import { PageHead } from "../components/PageHead";
 
 // The admin pages, in one place, so the sidebar needs only one link for them.
 const PAGES = [
+  { to: "/admin/stats", key: "analytics" },
   { to: "/applications", key: "applications" },
   { to: "/mod", key: "mod" },
   { to: "/invites", key: "invites" },
