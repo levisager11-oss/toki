@@ -12,6 +12,7 @@ import { refreshProgress } from "../lib/cosmetics";
 import {
   GROUND, H, PAGE, TOKEN_POINTS, W, loadBest, newRun, press, release, saveBest, score, step, type Run, type Thing,
 } from "../lib/secretRunner";
+import { LEGS, PAGE_BODY, PAGE_DEAD_EYES } from "../lib/lostPage";
 import { CloseIcon } from "./icons";
 
 const SCALE = 6;
@@ -23,26 +24,6 @@ const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
 type Phase = "ready" | "run" | "paused" | "over";
 
 // Sprites as rows of letters: # the outline, . paper, r link, y token, k ink, w wings.
-const PAGE_BODY = [
-  "#########   ",
-  "#.......##  ",
-  "#.......#.# ",
-  "#.......#..#",
-  "#.......####",
-  "#..........#",
-  "#..k....k..#",
-  "#..k....k..#",
-  "#..........#",
-  "#....kk....#",
-  "#..........#",
-  "############",
-];
-const PAGE_DEAD_EYES = ["#.k.k..k.k.#", "#..k....k..#", "#.k.k..k.k.#"];
-const LEGS = {
-  a: ["   #    #   ", "   ##   ##  "],
-  b: ["    #  #    ", "    ## ##   "],
-  air: ["  #      #  ", "            "],
-};
 const LINK = [
   " rrr    ",
   "r   r   ",

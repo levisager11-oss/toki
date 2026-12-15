@@ -15,6 +15,7 @@ import { useLatestUpdates } from "../lib/releases";
 import { Avatar } from "../components/Avatar";
 import { isOnline, myFriends, type FriendRow } from "../lib/social";
 import { IdeaBanner } from "../components/IdeaBits";
+import { LostPeek } from "../components/LostPeek";
 import { DailyCard, DailySkeleton } from "../components/DailyCard";
 import type { Category, Game } from "../lib/types";
 import { useNewWrapped } from "../lib/wrapped";
@@ -172,7 +173,11 @@ export function Home() {
         ) : (
           <div className="msg">
             <p>{t("home.noMatch")}</p>
-            <Link to="/" className="btn">{t("home.showAll")}</Link>
+            <div className="msg-actions">
+              <Link to="/" className="btn">{t("home.showAll")}</Link>
+              {/* A secret: the lost page peeks out of a search that found nothing. */}
+              {q && <LostPeek />}
+            </div>
           </div>
         )}
       </section>

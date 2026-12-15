@@ -72,6 +72,7 @@ const en = {
   "notFound.text": "The link may be old, or the page has moved.",
   // The secret game on the "page not found" page (src/components/SecretRunner.tsx).
   "secret.open": "A secret?",
+  "secret.peek": "A lost page",
   "secret.title": "The lost page",
   "secret.intro": "This page got lost. Help it run home and jump over the broken links!",
   "secret.how": "Space, ↑ or tap to jump. Hold to jump higher.",
@@ -973,6 +974,7 @@ const de: Record<FirstKey, string> = {
   "notFound": "Seite nicht gefunden.",
   "notFound.text": "Der Link ist vielleicht veraltet, oder die Seite ist umgezogen.",
   "secret.open": "Ein Geheimnis?",
+  "secret.peek": "Eine verlorene Seite",
   "secret.title": "Die verlorene Seite",
   "secret.intro": "Diese Seite hat sich verlaufen. Hilf ihr, nach Hause zu rennen, und spring über die kaputten Links!",
   "secret.how": "Leertaste, ↑ oder Tippen zum Springen. Gedrückt halten springt höher.",
