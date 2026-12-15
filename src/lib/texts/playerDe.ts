@@ -459,6 +459,7 @@ export const playerDe: Record<GroupKey["player"], string> = {
   "shop.why.trade": "bei einem Tausch",
   "shop.why.admin": "von Toki geändert",
   "shop.why.start": "für alles, was du vor Toki 2.0 gespielt hast",
+  "shop.why.secret": "für ein gefundenes Geheimnis",
   "shop.admin.title": "Tokens und Kosmetik (Admins)",
   "shop.admin.lead": "Für Fehler und für erschummelte Tokens. Der Spieler sieht die Änderung in seinem Verlauf.",
   "shop.admin.amount": "Tokens geben (oder mit Minus wegnehmen)",

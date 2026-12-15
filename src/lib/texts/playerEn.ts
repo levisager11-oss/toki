@@ -457,6 +457,7 @@ export const playerEn = {
   "shop.why.trade": "in a trade",
   "shop.why.admin": "changed by Toki",
   "shop.why.start": "for what you played before Toki 2.0",
+  "shop.why.secret": "for finding a secret",
   "shop.admin.title": "Tokens and cosmetics (admins)",
   "shop.admin.lead": "For mistakes and for tokens won by cheating. The player sees the change in their history.",
   "shop.admin.amount": "Tokens to give (or take, with a minus)",
