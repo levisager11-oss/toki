@@ -907,6 +907,34 @@ a.author:hover { text-decoration: underline; color: var(--fg); }
 .lost { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px 0; }
 .lost-code { font-family: var(--f-px); font-size: clamp(56px, 12vw, 96px); line-height: 1; color: var(--fg); text-shadow: 4px 4px 0 var(--accent); }
 .lost p { margin: 0; color: var(--muted); max-width: 50ch; }
+.lost-zero { font: inherit; color: inherit; text-shadow: inherit; line-height: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; display: inline-block; }
+.lost-zero:hover { animation: lost-wobble .5s ease-in-out; }
+.lost-zero.popped { animation: lost-pop .38s ease-in forwards; }
+@keyframes lost-wobble { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+@keyframes lost-pop { 45% { transform: translateY(-16px) scale(1.2) rotate(-14deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lost-zero:hover, .lost-zero.popped { animation: none; } }
+/* the lost page peeking out of an empty search (src/components/LostPeek.tsx) */
+.msg-actions { display: flex; align-items: flex-end; gap: 16px; }
+.lost-peek { display: block; color: var(--fg); line-height: 0; transform-origin: 50% 100%; animation: lost-peek 4s ease-in-out infinite; }
+.lost-peek svg { display: block; }
+@keyframes lost-peek { 0%, 70%, 100% { transform: none; } 76% { transform: translateY(-5px) rotate(-8deg); } 82% { transform: translateY(0) rotate(6deg); } 88% { transform: translateY(-3px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .lost-peek { animation: none; } }
+/* the secret game behind the 0 (src/components/SecretRunner.tsx) */
+.secret-pop { width: min(640px, calc(100vw - 24px)); }
+.secret-box { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.secret-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.secret-head h2 { margin: 0; font-family: var(--f-px); font-weight: 400; font-size: 18px; }
+.secret-head .icon-btn { cursor: pointer; }
+.secret-stage { position: relative; border: 1px solid var(--fg); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.secret-stage:focus { outline: none; }
+.secret-stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 208 / 100; image-rendering: pixelated; }
+.secret-over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; text-align: center; background: color-mix(in srgb, var(--surface) 72%, transparent); }
+.secret-over p { margin: 0; max-width: 42ch; }
+.secret-over .big { font-family: var(--f-px); font-size: 20px; }
+.secret-over .btn { margin: 0; }
+.secret-note { margin: 0; color: var(--muted); font-size: 13px; }
+.secret-note a { white-space: nowrap; }
+.secret-reward { margin: 0; font-weight: 700; }
 
 /* AI helpers (free AI): translate links, drafts and summaries, suggestions */
 .ai-translate { display: inline-block; font-size: 13px; margin: 2px 0 6px; }
