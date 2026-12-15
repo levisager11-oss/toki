@@ -29,6 +29,7 @@ import { useAiBridge } from "../lib/gameAi";
 import { creationParam, useCreationsBridge } from "../lib/creations";
 import { CreationReport, CreationStrip } from "../components/Creations";
 import { setPlaying } from "../lib/useBadges";
+import { notePlayed } from "../lib/install";
 import { TranslateToggle, useTranslate } from "../components/AiBits";
 import { GameHelper } from "../components/GameHelper";
 import { Screenshots } from "../components/ShotViewer";
@@ -167,10 +168,14 @@ export function GamePage() {
       invited: /[?&](room|party)=/.test(window.location.search),
     });
     // A play of Today's game counts for the streak: the home page's card asks again.
-    const id = setTimeout(() => recordPlay(gameId, visitorId(), source).then(() => {
-      dailyChanged(gameId);
-      setPlayCounted(gameId);
-    }, () => {}), PLAY_AFTER_MS);
+    const id = setTimeout(() => {
+      // After the first game, Toki offers to be installed as an app (src/components/InstallApp.tsx).
+      notePlayed();
+      recordPlay(gameId, visitorId(), source).then(() => {
+        dailyChanged(gameId);
+        setPlayCounted(gameId);
+      }, () => {});
+    }, PLAY_AFTER_MS);
     return () => clearTimeout(id);
   }, [gameId]);
 

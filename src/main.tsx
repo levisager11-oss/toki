@@ -5,6 +5,7 @@ import { App } from "./App";
 import { AuthProvider } from "./lib/auth";
 import { I18nProvider } from "./lib/i18n";
 import { reloadOnce } from "./lib/reload";
+import { listenForInstall } from "./lib/install";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./styles.css";
 
@@ -12,6 +13,9 @@ import "./styles.css";
 window.addEventListener("vite:preloadError", (e) => {
   if (reloadOnce()) e.preventDefault();
 });
+
+// The browser's own "install Toki" question can come right away: keep it for the install popup.
+listenForInstall();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
