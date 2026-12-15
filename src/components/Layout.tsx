@@ -16,6 +16,7 @@ import { useAiStatus } from "../lib/assist";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { InvitePopup } from "./GameInvite";
 import { MessagePopup } from "./MessagePopup";
+import { InstallLink, InstallPopup } from "./InstallApp";
 import { PartyBar } from "./Party";
 import { AgeGate } from "./AgeGate";
 import { keepPush } from "../lib/push";
@@ -323,6 +324,7 @@ export function Layout() {
           <footer className="foot mobile-only">
             <Link to="/updates">{t("nav.updates")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</Link>
             <Link to="/feedback">{t("nav.tokiFeedback")}</Link>
+            <InstallLink />
             {support && <Link to="/support">{t("support.nav")}</Link>}
             {profile && <Link to="/ideas">{t(canCreate(profile) ? "idea.title" : "idea.mine")}</Link>}
             <Link to="/terms">{t("nav.terms")}</Link>
@@ -335,6 +337,7 @@ export function Layout() {
       {profile && <InvitePopup />}
       {profile && <LevelUpToast />}
       {profile && <MessagePopup />}
+      <InstallPopup />
 
       <nav ref={tabbarRef} className="tabbar" aria-label="Toki">
         <NavLink to="/" end><HomeIcon /><span>{t("nav.discover")}</span></NavLink>

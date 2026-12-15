@@ -516,7 +516,7 @@ label.check input[type="checkbox"] { flex: none; width: 18px; height: 18px; marg
   :where(details > summary:not(.btn)) { padding-block: 9px; margin-block: -9px; }
   .people .person, .board .person { padding-block: 8px; margin-block: -8px; }
   .foot { row-gap: 0; }
-  .foot a { padding-block: 10px; }
+  .foot a, .foot .foot-link { padding-block: 10px; }
   .shot-remove { width: 32px; height: 32px; }
   .vote { width: 52px; min-height: 56px; }
   .fb-reply-actions .linkish { padding: 8px 0; }
@@ -1140,6 +1140,22 @@ main.content:focus { outline: none; }
 .invite-box .check, .invite-box .msg, .invite-box .note, .invite-box .error { margin: 0; }
 .invite-box .msg { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .invite-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+/* "Play Toki as an app": the popup on phones and tablets (src/components/InstallApp.tsx). */
+.install-pop { width: min(380px, calc(100vw - 32px)); }
+.install-box { position: relative; padding: 24px 20px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.install-box .install-x { position: absolute; top: 8px; right: 8px; cursor: pointer; }
+.install-icon { width: 64px; height: 64px; image-rendering: pixelated; }
+.install-box .h { margin: 0; font-size: 20px; font-weight: 800; }
+.install-why, .install-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; text-align: left; font-size: 15px; width: 100%; }
+.install-why li { display: flex; align-items: flex-start; gap: 12px; }
+.install-why svg { flex: none; margin-top: 1px; }
+.install-steps { counter-reset: step; }
+.install-steps li { counter-increment: step; position: relative; padding-left: 36px; min-height: 26px; }
+.install-steps li::before { content: counter(step); position: absolute; left: 0; top: -2px; width: 26px; height: 26px; display: grid; place-items: center; font-weight: 800; font-size: 14px; background: var(--accent); color: #101317; border: 1px solid var(--fg); }
+.install-share { display: inline-flex; vertical-align: -3px; margin-right: 6px; }
+.install-box .actions { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 4px; }
+.install-box .actions .btn { width: 100%; justify-content: center; margin: 0; }
+.foot .foot-link { font: inherit; color: inherit; }
 .invite-code .row { display: flex; gap: 8px; }
 .invite-code .row input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; letter-spacing: .12em; }
 .invite-code .row input::placeholder { font-weight: 400; }
