@@ -2,6 +2,9 @@
 // be stored or downloaded. A pack is a cosmetic ("stickers.<pack>", bought in the shop); a
 // message "[sticker:<pack>/<name>]" shows as the sticker, and the database lets only players who
 // have the pack send one (messages_stickers in supabase/migrations/20261212090000_toki_tokens.sql).
+// The pack "holiday" isn't in the shop: everyone can send it during the holiday season
+// (src/lib/season.ts; the database checks in 20270118090000_holidays.sql).
+import type { Season } from "./season";
 
 const PALETTE: Record<string, string> = {
   R: "#e8384f", W: "#f6f6f6", Y: "#ffc531", K: "#1b1b1f", B: "#4fb3ff", P: "#9a7bff",
@@ -158,7 +161,63 @@ export const STICKER_PACKS: Record<string, Record<string, string[]>> = {
       "..........",
     ],
   },
+  holiday: {
+    tree: [
+      "....YY....",
+      "....GG....",
+      "...GGGG...",
+      "..GGRGGG..",
+      "...GGGG...",
+      "..GYGGGG..",
+      ".GGGGGRGG.",
+      "GGRGGYGGGG",
+      "....DD....",
+      "....DD....",
+    ],
+    present: [
+      "..YY..YY..",
+      "..YYYYYY..",
+      "....YY....",
+      "RRRRYYRRRR",
+      "RRRRYYRRRR",
+      "YYYYYYYYYY",
+      "RRRRYYRRRR",
+      "RRRRYYRRRR",
+      "RRRRYYRRRR",
+      "..........",
+    ],
+    snowman: [
+      "...KKKK...",
+      "...KKKK...",
+      "..KKKKKK..",
+      "...WWWW...",
+      "...KWWK...",
+      "...WOOW...",
+      "..RRRRRR..",
+      ".WWWKWRWW.",
+      ".WWWWWRWW.",
+      "..WWKWWW..",
+    ],
+    rocket: [
+      "....RR....",
+      "...RRRR...",
+      "...WWWW...",
+      "...WBBW...",
+      "...WBBW...",
+      "...WWWW...",
+      "..RWWWWR..",
+      ".RRWWWWRR.",
+      "....OO....",
+      "...YOOY...",
+    ],
+  },
 };
+
+/** The packs a player can send: the holiday season's own one, and those of their collection. */
+export function stickerPacks(owned: ({ kind: string; style: { pack?: string } } | undefined)[], season: Season | null): string[] {
+  const own = owned.flatMap((c) => (c?.kind === "stickers" && c.style.pack ? [c.style.pack] : []));
+  return season ? ["holiday", ...own] : own;
+}
 
 /** The cells of a sticker to draw, or null for one that doesn't exist. */
 export function stickerCells(pack: string, name: string): { x: number; y: number; color: string }[] | null {

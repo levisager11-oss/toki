@@ -1,3 +1,4 @@
+import { parseSticker, STICKER_PACKS, stickerMessage, stickerPacks } from "../src/lib/stickers";
 import { describe, expect, it } from "vitest";
 import { pixelAvatar } from "../src/lib/avatar";
 import { formatScore, isOnline, socialErrorKey, validScore } from "../src/lib/social";
@@ -47,5 +48,23 @@ describe("isOnline", () => {
     expect(isOnline("2026-11-10T11:57:00Z", now)).toBe(true);
     expect(isOnline("2026-11-10T11:50:00Z", now)).toBe(false);
     expect(isOnline(null, now)).toBe(false);
+  });
+});
+
+describe("the holiday stickers", () => {
+  it("are complete pictures in known colors, and can be sent", () => {
+    expect(Object.keys(STICKER_PACKS.holiday)).toEqual(["tree", "present", "snowman", "rocket"]);
+    for (const [name, grid] of Object.entries(STICKER_PACKS.holiday)) {
+      expect(grid.length, name).toBe(10);
+      for (const row of grid) expect(row, name).toMatch(/^[.RWYKBPOGDSN]{10}$/);
+      expect(parseSticker(stickerMessage("holiday", name))).toEqual({ pack: "holiday", name });
+    }
+    expect(parseSticker("[sticker:holiday/egg]")).toBeNull();
+  });
+  it("are for everyone while a season runs, next to the packs a player has", () => {
+    const own = [{ kind: "stickers", style: { pack: "pals" } }, { kind: "frame", style: {} }, undefined];
+    expect(stickerPacks(own, null)).toEqual(["pals"]);
+    expect(stickerPacks(own, { part: "christmas", year: 2026 })).toEqual(["holiday", "pals"]);
+    expect(stickerPacks([], { part: "newyear", year: 2026 })).toEqual(["holiday"]);
   });
 });

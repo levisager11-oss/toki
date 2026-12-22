@@ -12,7 +12,8 @@ import {
 import { TranslateToggle, useTranslate } from "./AiBits";
 import { Avatar } from "./Avatar";
 import { Name, Sticker } from "./Looks";
-import { parseSticker, STICKER_PACKS, stickerMessage } from "../lib/stickers";
+import { useSeason } from "../lib/season";
+import { parseSticker, STICKER_PACKS, stickerMessage, stickerPacks } from "../lib/stickers";
 import { useCatalog, useCollection } from "../lib/cosmetics";
 import { Linkify } from "./Linkify";
 import { useDraft } from "../lib/useDraft";
@@ -62,10 +63,11 @@ export function ChatView({ chatId, kind, compact, unread }: {
   const stick = useRef(true); // keep showing the newest message while the list is scrolled to the bottom
   const people = useRef(new Map<string, Person>());
   const me = session?.user.id;
-  // Sticker packs the player has (bought in the shop).
+  // Sticker packs the player has (bought in the shop), and the holiday season's own one.
+  const season = useSeason();
   const catalog = useCatalog();
   const owned = useCollection(me);
-  const packs = [...(owned.ids ?? [])].map((id) => catalog?.get(id)).filter((c) => c?.kind === "stickers" && c.style.pack).map((c) => c!.style.pack!);
+  const packs = stickerPacks([...(owned.ids ?? [])].map((id) => catalog?.get(id)), season);
   // What's open above the message box.
   const [panel, setPanel] = useState<"stickers" | "emoji" | null>(null);
   // A ":code" being typed, the emoji suggestion picked with the arrow keys, and a ":code" the
