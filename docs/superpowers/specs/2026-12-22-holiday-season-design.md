@@ -159,7 +159,10 @@ December". The home page card is gone.
 
 - On December 31 the card counts down the hours, minutes and seconds to midnight.
 - At midnight, fireworks fill the screen for about 15 seconds over whatever page is open, with
-  "Happy New Year 2027!". A tap closes them. Only once per device.
+  "Happy New Year 2027!". A tap closes them.
+- Toki is small, so perhaps nobody is there at that very moment. Whoever wasn't gets the same
+  greeting the first time they open Toki on January 1, but only about 5 seconds of it. From
+  January 2 on it no longer comes. Only once per device and year.
 - On a game page there is only the line at the edge of the screen, so nobody's round is ruined.
 - With "reduce motion" on or the holiday look off: only the line.
 
@@ -197,8 +200,11 @@ Stickers already sent stay visible. It isn't in the shop or in anyone's collecti
 4. Fireworks timing, the New Year look, New Year's Eve.
 5. Pictures of both looks (light and dark, phone and computer) and both games for the owner.
 
-If time runs short, 1 to 3 can go live as Christmas on their own, with 4 following before
-December 26. The live database, the notifications and the update are only touched after the yes.
+The plan is one round of pictures, one yes and one release with both parts. If time runs short, 1 to
+3 go live first as Christmas, with their own pictures and yes, and 4 follows the same way. In that
+case the Christmas release doesn't contain New Year at all: the update doesn't promise it, its
+notification isn't scheduled, and Toki simply looks normal from December 26 until New Year is
+released. The live database, the notifications and the update are only touched after a yes.
 
 ## Left to the builder
 
@@ -212,4 +218,5 @@ smooth on an older phone.
 - Final top threes stay visible until the next season; all other scores go on January 31.
 - No snow on game pages, and only a small line there at midnight.
 - The holiday look is on for everyone at first, with a switch.
-- The message at midnight comes once per device, by the player's own clock.
+- The midnight fireworks also greet those who first open Toki on January 1, in a shorter version.
+- If New Year isn't approved by December 26, Toki looks normal until it is.
