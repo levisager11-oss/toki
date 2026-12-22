@@ -1,0 +1,26 @@
+/* The holiday game's card on the home page (SeasonCard.tsx). It has its own colors, so it also
+   looks right with the holiday look switched off. */
+.season-card { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); border: 1px solid var(--fg); color: #f3f7ff; background: #14224a; }
+.season-card.newyear { background: #131340; }
+.season-card-pic { display: block; border-right: 1px solid var(--fg); min-width: 0; background: #111c40; }
+.season-card-pic canvas { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; image-rendering: pixelated; }
+.season-card-txt { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 28px; min-width: 0; }
+.season-card .label { color: #ffd23f; }
+.season-card h2 { margin: 0; font-size: clamp(28px, 3.6vw, 42px); line-height: 1; font-weight: 800; letter-spacing: -.02em; }
+.season-card h2 a { text-decoration: none; }
+.season-card h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.season-card p { margin: 0; color: #c6d2ee; }
+.season-card-first { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.season-card-first a { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #f3f7ff; }
+.season-card-first a:hover .name { text-decoration: underline; }
+.season-card-first > b { font-family: var(--f-px); font-weight: 400; color: #ffd23f; }
+.season-card-count b { font-family: var(--f-px); font-weight: 400; font-size: 26px; color: #ffd23f; margin-left: 6px; white-space: nowrap; }
+.season-card .btn.primary { box-shadow: 3px 3px 0 rgb(0 0 0 / .45); }
+.season-card :focus-visible { outline-color: #f3f7ff; }
+@media (max-width: 860px) {
+  .season-card { grid-template-columns: minmax(0, 1fr); }
+  .season-card-pic { border-right: 0; border-bottom: 1px solid var(--fg); }
+  .season-card-pic canvas { aspect-ratio: 16 / 10; height: auto; }
+  .season-card-txt { padding: 16px; gap: 10px; }
+  .season-card .actions .btn { flex: 1; padding-block: 12px; }
+}

@@ -1,6 +1,11 @@
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { pixelAvatar } from "../lib/avatar";
+import { useSeasonLook } from "../lib/season";
+import { decor } from "../lib/decor";
 import { FrameRing, useFrameStyle } from "./Looks";
+
+// Everybody wears a hat during the holiday season (src/lib/season.ts).
+const SeasonHat = decor(() => import("./SeasonHat"));
 
 /** A player's picture: their upload, or their pixel avatar, in the frame they wear. */
 export function Avatar({
@@ -19,6 +24,7 @@ export function Avatar({
   const seed = person?.avatar_seed || person?.username || "";
   const px = useMemo(() => pixelAvatar(seed), [seed]);
   const frame = useFrameStyle(person?.id ?? person?.user_id ?? null, frameId);
+  const season = useSeasonLook();
   const style = { width: size, height: size };
   return (
     <span className={`avatar${frame ? " framed" : ""}`} style={style} aria-hidden="true">
@@ -31,6 +37,7 @@ export function Avatar({
         </svg>
       )}
       <FrameRing style={frame} />
+      {season && size >= 20 && <Suspense fallback={null}><SeasonHat part={season.part} size={size} /></Suspense>}
       {online && <i className="online-dot" />}
     </span>
   );

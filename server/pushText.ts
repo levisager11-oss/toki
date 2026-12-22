@@ -71,6 +71,8 @@ const en = {
   appealAccepted: "Your appeal (“{title}”) was accepted",
   appealRejected: "Your appeal (“{title}”) was turned down",
   reportDone: "Toki handled your report",
+  christmas: "Christmas on Toki: play Sleigh drop and get 25 Toki Tokens",
+  newyear: "New Year on Toki: play Fireworks timing and get 25 Toki Tokens",
   other: "Something new on Toki",
 };
 
@@ -119,6 +121,8 @@ const de: Record<keyof typeof en, string> = {
   appealAccepted: "Dein Einspruch („{title}“) wurde angenommen",
   appealRejected: "Dein Einspruch („{title}“) wurde abgelehnt",
   reportDone: "Toki hat deine Meldung bearbeitet",
+  christmas: "Weihnachten auf Toki: Spiel „Geschenkeflug“ und hol dir 25 Toki-Tokens",
+  newyear: "Neujahr auf Toki: Spiel „Feuerwerk-Timing“ und hol dir 25 Toki-Tokens",
   other: "Etwas Neues auf Toki",
 };
 
@@ -210,6 +214,9 @@ export function pushMessage(p: QueuedPush, lang: string): PushMessage {
       if (/^\d{4}$/.test(period)) return msg(line("wrappedYear", { year: period }), `/wrapped/${period}`);
       return msg(T.other, "/notifications");
     }
+    case "holiday":
+      if (d.part !== "christmas" && d.part !== "newyear") return msg(T.other, "/notifications");
+      return msg(line(d.part), "/holidays");
     case "follow_news":
       return d.version
         ? msg(line("followUpdate", { v: str(d.version) }), slug ? `/game/${slug}/updates` : "/notifications")

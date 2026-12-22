@@ -31,6 +31,7 @@ const FeedbackInbox = page(() => import("./pages/FeedbackInbox").then((m) => ({ 
 const Support = page(() => import("./pages/Support").then((m) => ({ default: m.Support })));
 const Releases = page(() => import("./pages/Releases").then((m) => ({ default: m.Releases })), "player");
 const Profile = page(() => import("./pages/Profile").then((m) => ({ default: m.Profile })), "player");
+const Holidays = page(() => import("./pages/Holidays").then((m) => ({ default: m.Holidays })), "player");
 const Friends = page(() => import("./pages/Friends").then((m) => ({ default: m.Friends })), "player");
 const Chat = page(() => import("./pages/Chat").then((m) => ({ default: m.Chat })), "player");
 const Notifications = page(() => import("./pages/Notifications").then((m) => ({ default: m.Notifications })), "player");
@@ -116,6 +117,7 @@ export function App() {
           <Route path="edit/:slug" element={<RequireMember><Later><GameForm /></Later></RequireMember>} />
           <Route path="account" element={<RequireMember player><Later><Account /></Later></RequireMember>} />
           <Route path="u/:username" element={<Later><Profile /></Later>} />
+          <Route path="holidays" element={<Later><Holidays /></Later>} />
           <Route path="friends" element={<RequireMember player><Later><Friends /></Later></RequireMember>} />
           <Route path="chat" element={<RequireMember player><Later><Chat /></Later></RequireMember>} />
           <Route path="chat/:id" element={<RequireMember player><Later><Chat /></Later></RequireMember>} />

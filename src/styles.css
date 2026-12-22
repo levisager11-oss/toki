@@ -19,12 +19,36 @@
   }
 }
 
+/* The holiday season (src/lib/season.ts sets data-season on <html>): Toki's colors as a winter
+   night, then midnight blue and gold. --sky is the top bar and the head of the sidebar. The lights,
+   the snow and the rest are in src/components/SeasonLook.css, loaded only then.
+   tests/holiday-look.test.ts checks that text stays readable. */
+html[data-season="christmas"] { --bg: #d6e2f0; --fg: #0f1a2e; --muted: #48566a; --line: #b6c6d9; --sky: #14224a; --sky-fg: #f3f7ff; }
+@media (prefers-color-scheme: dark) {
+  html[data-season="christmas"] { --bg: #0a1022; --surface: #131c33; --fg: #e9eefa; --muted: #95a4c0; --line: #28354f; --sky: #0e1937; --sky-fg: #f3f7ff; }
+}
+html[data-season="newyear"] { --bg: #dddeee; --fg: #12122c; --muted: #525369; --line: #bfc0d8; --sky: #131340; --sky-fg: #fff3cf; }
+@media (prefers-color-scheme: dark) {
+  html[data-season="newyear"] { --bg: #09091a; --surface: #13132b; --fg: #efedf8; --muted: #9c9cba; --line: #2b2b4b; --sky: #0d0d30; --sky-fg: #fff3cf; }
+}
+html[data-season] .top { position: relative; background: var(--sky); border-bottom-color: var(--sky); }
+html[data-season] .top .btn.primary { box-shadow: 3px 3px 0 rgb(0 0 0 / .45); }
+html[data-season] .side { padding-top: 0; }
+html[data-season] .side .logo { flex: none; margin: 0 -14px; padding: 20px 22px 16px; background: var(--sky); }
+html[data-season] :is(.top, .side) .logo { color: var(--sky-fg); }
+html[data-season] :is(.top, .side .logo) :focus-visible, html[data-season] .side .logo:focus-visible { outline-color: var(--sky-fg); }
+@media (max-width: 860px) { html[data-season] .top { position: sticky; } }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { background: var(--bg); color: var(--fg); font-family: var(--f-ui); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 html.no-scroll, html.no-scroll body { overflow: hidden; overscroll-behavior: none; }
 .logo-mark { display: block; image-rendering: pixelated; }
+.logo-pic { position: relative; flex: none; display: block; }
+/* A pixel hat over the top left corner of a picture (src/components/SeasonHat.tsx). */
+.season-hat { position: absolute; z-index: 2; pointer-events: none; display: block; }
+.avatar svg.season-hat { width: auto; height: auto; }
 .mobile-only, .tabbar { display: none; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -2126,7 +2150,7 @@ section:has(> .page-hero, > .page-head) > :is(.lead, .note, .hint, .msg, .check,
 @media (max-width: 860px) {
   .tabbar a.active { border-top: 3px solid var(--accent); margin-top: -1px; padding-top: 7px; font-weight: 700; background: linear-gradient(var(--bg), var(--surface)); }
   .tabbar a { border-top-width: 3px; }
-  .tabbar .tab-me .avatar { width: 22px; height: 22px; }
+  .tabbar .tab-me .avatar { width: 22px; height: 22px; overflow: visible; }
   .tabbar .tab-me.active .avatar { outline: 2px solid var(--accent); }
 }
 .me-card .me-out { width: 30px; }
