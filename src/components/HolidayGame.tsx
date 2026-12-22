@@ -8,7 +8,9 @@ import { refreshProgress } from "../lib/cosmetics";
 import { H, W, type HolidayGameId, type HolidayRun } from "../lib/holidayGame";
 import { finishRound, HOLIDAY_TOKENS, loadHolidayBoards, localBest, roundError, saveLocalBest, startRound, type RoundResult } from "../lib/holidays";
 import { muted, playSound, setMuted, wakeSound } from "../lib/holidaySounds";
+import { newFireworks, stepFireworks, tapFireworks, type FireworksRun } from "../lib/fireworksTiming";
 import { newSleigh, stepSleigh, tapSleigh, type SleighRun } from "../lib/sleighDrop";
+import { drawFireworksGame } from "../pixel/fireworksTiming";
 import { drawSleighGame, type DrawOptions } from "../pixel/sleighDrop";
 
 const SCALE = 5;
@@ -22,8 +24,9 @@ export interface HolidayGameKit<R extends HolidayRun> {
   draw(ctx: CanvasRenderingContext2D, r: R, o: DrawOptions): void;
 }
 const sleigh: HolidayGameKit<SleighRun> = { create: newSleigh, tap: tapSleigh, step: stepSleigh, draw: drawSleighGame };
+const fireworks: HolidayGameKit<FireworksRun> = { create: newFireworks, tap: tapFireworks, step: stepFireworks, draw: drawFireworksGame };
 // Each game only ever gets the rounds it made itself.
-const KITS = { sleigh } as unknown as Record<HolidayGameId, HolidayGameKit<HolidayRun>>;
+const KITS = { sleigh, fireworks } as unknown as Record<HolidayGameId, HolidayGameKit<HolidayRun>>;
 
 type Phase = "ready" | "run" | "paused" | "over";
 interface Result { score: number; best: number; newBest: boolean }
@@ -114,7 +117,10 @@ export function HolidayGame({ game, year, current, onBusy }: { game: HolidayGame
       const r = run.current;
       if (phaseRef.current === "run") {
         kit.step(r, dt);
-        for (const e of r.events.splice(0)) playSound(e);
+        for (const e of r.events.splice(0)) {
+          if (game === "fireworks" && (e === "hit" || e === "perfect")) playSound("burst");
+          playSound(e);
+        }
         if (r.over) live.current.finish();
       } else if (!calm.matches) idle += Math.min(dt, 0.1);
       ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -122,7 +128,7 @@ export function HolidayGame({ game, year, current, onBusy }: { game: HolidayGame
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [kit, t]);
+  }, [game, kit, t]);
 
   // Leaving the tab pauses the round.
   useEffect(() => {

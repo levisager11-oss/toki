@@ -7,7 +7,9 @@ import { useI18n } from "../lib/i18n";
 import { GAME_OF, H, W, type HolidayGameId } from "../lib/holidayGame";
 import { useHolidayBoards } from "../lib/holidays";
 import type { Season } from "../lib/season";
+import { due, newFireworks, stepFireworks, tapFireworks } from "../lib/fireworksTiming";
 import { aim, newSleigh, stepSleigh, tapSleigh } from "../lib/sleighDrop";
+import { drawFireworksGame } from "../pixel/fireworksTiming";
 import { drawSleighGame, type DrawOptions } from "../pixel/sleighDrop";
 import { Avatar } from "./Avatar";
 import { PlayIcon } from "./icons";
@@ -18,14 +20,15 @@ const SCALE = 3;
 /** The preview starts again before it gets hectic. */
 const PREVIEW_SECONDS = 40;
 
-/** A game that plays itself, perfectly. */
-interface Preview { move(dt: number): void; draw(ctx: CanvasRenderingContext2D, o: DrawOptions): void; seconds(): number }
-const PREVIEWS: Partial<Record<HolidayGameId, () => Preview>> = {
+/** A game that plays itself, perfectly. `nice`: a good moment for a picture. */
+interface Preview { move(dt: number): void; draw(ctx: CanvasRenderingContext2D, o: DrawOptions): void; seconds(): number; nice(): boolean }
+const PREVIEWS: Record<HolidayGameId, () => Preview> = {
   sleigh: () => {
     const r = newSleigh();
     let done = -1;
     return {
       seconds: () => r.t,
+      nice: () => r.pops.some((p) => p.left < 0.7),
       move: (dt) => {
         const a = aim(r);
         if (a && a.house !== done && a.off <= 1) {
@@ -36,6 +39,20 @@ const PREVIEWS: Partial<Record<HolidayGameId, () => Preview>> = {
         r.events.length = 0;
       },
       draw: (ctx, o) => drawSleighGame(ctx, r, o),
+    };
+  },
+  fireworks: () => {
+    const r = newFireworks();
+    return {
+      seconds: () => r.t,
+      nice: () => r.t > 5 && r.bursts.some((b) => r.t - b.at > 0.3) && r.rockets.some((k) => k.launchAt < r.t - 0.4),
+      move: (dt) => {
+        const k = due(r);
+        if (k && k.ringAt - r.t <= dt / 2) tapFireworks(r);
+        stepFireworks(r, dt);
+        r.events.length = 0;
+      },
+      draw: (ctx, o) => drawFireworksGame(ctx, r, o),
     };
   },
 };
@@ -74,14 +91,14 @@ function PreviewArt({ game }: { game: HolidayGameId }) {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     const make = PREVIEWS[game];
-    if (!canvas || !ctx || !make) return;
+    if (!canvas || !ctx) return;
     let p = make();
     const draw = () => {
       ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
       p.draw(ctx, { hud: false, idle: 0, best: 0, bestLabel: "" });
     };
     // Starts in the middle of it, with something to see; with "reduce motion" it stays there.
-    for (let i = 0; i < 95; i++) p.move(1 / 30);
+    for (let i = 0; i < 900 && !p.nice(); i++) p.move(1 / 30);
     draw();
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
     let seen = true;
