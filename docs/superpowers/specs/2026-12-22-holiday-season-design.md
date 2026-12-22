@@ -1,6 +1,6 @@
 # Toki's holiday season: Christmas and New Year
 
-Written 2026-12-22. Status: waiting for the owner's approval.
+Written 2026-12-22. Status: approved by the owner on 2026-12-22.
 
 ## Intent and why
 
