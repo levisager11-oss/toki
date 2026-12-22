@@ -150,7 +150,7 @@ describe("what a push says", () => {
   it("has a line and a page for every kind of notification, in both languages", () => {
     const kinds = ["fb_reply", "fb_status", "friend_request", "friend_accept", "group_add", "score_beaten", "game_invite", "dev_news",
       "game_idea", "moderation", "report_done", "application", "level_up", "trade", "review", "review_reply", "follow_news",
-      "appeal_answer", "game_ai", "wrapped", "chat"];
+      "appeal_answer", "game_ai", "wrapped", "holiday", "chat"];
     for (const lang of ["en", "de"]) {
       for (const kind of kinds) {
         const m = say(kind, { title: "Apex", chat: "c1", post: "p1", idea: "i1", slug: "apex", period: "2026-11", body: "hi" }, "mia", lang);
@@ -160,6 +160,14 @@ describe("what a push says", () => {
       }
     }
     expect(say("something_new").body).toBe("Something new on Toki");
+  });
+
+  it("calls players to the holiday games", () => {
+    expect(say("holiday", { part: "christmas", year: 2026 }, null)).toEqual({ title: "Toki", body: "Christmas on Toki: play Sleigh drop and get 25 Toki Tokens", url: "/holidays", tag: "n:holiday" });
+    expect(say("holiday", { part: "christmas", year: 2026 }, null, "de").body).toBe("Weihnachten auf Toki: Spiel „Geschenkeflug“ und hol dir 25 Toki-Tokens");
+    expect(say("holiday", { part: "newyear", year: 2026 }, null)).toMatchObject({ body: "New Year on Toki: play Fireworks timing and get 25 Toki Tokens", url: "/holidays" });
+    expect(say("holiday", { part: "newyear", year: 2026 }, null, "de").body).toBe("Neujahr auf Toki: Spiel „Feuerwerk-Timing“ und hol dir 25 Toki-Tokens");
+    expect(say("holiday", { part: "easter" }, null)).toMatchObject({ body: "Something new on Toki", url: "/notifications" });
   });
 
   it("reads like the notifications page", () => {

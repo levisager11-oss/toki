@@ -372,7 +372,9 @@ export type NotificationKind =
   /** AI in a game: a developer asks for it (to admins), the admin's answer, or the month's limit reached (to the developer) */
   | "game_ai"
   /** Toki Wrapped: the recap of a year or a month is ready */
-  | "wrapped";
+  | "wrapped"
+  /** the holiday season has started, with its mini game */
+  | "holiday";
 
 export interface Notification {
   id: number;
@@ -392,6 +394,8 @@ export interface Notification {
     idea?: string;
     event?: "new" | "reply" | "claimed" | "released" | "done" | "question" | "answer" | "offer" | "declined" | "failed"
       | "request" | "changed" | "approved" | "denied" | "stopped" | "allowed" | "dev_stopped" | "dev_allowed" | "limit" | "rules" | "game_rules" | "credit" | "refund";
+    /** holiday: which part of the season has started */
+    part?: "christmas" | "newyear";
     /** level_up: the level and its tokens. review: the stars */
     level?: number;
     tokens?: number;

@@ -217,6 +217,8 @@ export function Notifications() {
           to: periodKind(period) === "month" ? `/stats?p=${period}` : `/wrapped/${period}`,
         };
       }
+      case "holiday":
+        return d.part === "christmas" || d.part === "newyear" ? { line: t(`notif.holiday.${d.part}`), to: "/holidays" } : { line: t("notif.other"), to: "/updates" };
       default:
         // A kind this version of Toki doesn't know yet.
         return { line: t("notif.other"), to: "/updates" };

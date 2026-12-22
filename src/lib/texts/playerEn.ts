@@ -834,6 +834,8 @@ export const playerEn = {
   "wr.hub.all": "All recaps",
   "wr.profile.open": "Watch",
   "account.wrappedHelp": "A look back at your year on Toki. Here in December only.",
+  "notif.holiday.christmas": "It's Christmas on Toki! Play Sleigh drop: your first round gives you 25 Toki Tokens.",
+  "notif.holiday.newyear": "It's almost New Year on Toki! Play Fireworks timing: your first round gives you 25 Toki Tokens.",
   "notif.wrapped.year": "Your Toki Wrapped {year} is here. Look back at your year.",
   "notif.wrapped.month": "Your stats for {month} are ready.",
   "wr.hub.stats": "Looking for a single month? It's in your stats.",
