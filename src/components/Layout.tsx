@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
@@ -26,6 +26,12 @@ import { LevelBadge, ThemeBand, TokenCoin, Tokens } from "./Looks";
 import { notePath } from "../lib/sources";
 import { lasts, modChanged, screenPosts, syncSites, useModCounts, useStanding, type ModCounts } from "../lib/moderation";
 import { termsApply } from "../lib/terms";
+import { setLook, useSeason, useSeasonLook } from "../lib/season";
+import { decor } from "../lib/decor";
+
+// The holiday season's lights, snow and hats, only loaded while it is on.
+const SeasonLook = decor(() => import("./SeasonLook"));
+const SeasonHat = decor(() => import("./SeasonHat"));
 
 // The admin pages, all reached through "Admin" in the sidebar.
 const ADMIN_PAGE = /^\/(admin|applications|invites)(\/|$)/;
@@ -77,6 +83,7 @@ const GAME_PAGE = /^\/game\/[^/]+\/?$/;
 export function Layout() {
   const { t, lang, setLang } = useI18n();
   const { profile, signOut } = useAuth();
+  const season = useSeasonLook();
   const badges = useBadges();
   const newUpdate = useNewUpdate();
   // "Support Toki" only once a Ko-fi page is set and the terms about it apply.
@@ -208,8 +215,17 @@ export function Layout() {
     </div>
   );
 
+  const logo = (
+    <span className="logo-pic">
+      <LogoMark />
+      {season && <Suspense fallback={null}><SeasonHat part={season.part} size={24} /></Suspense>}
+    </span>
+  );
+
   return (
     <div className="app">
+      {/* On a game's page nothing falls or moves: the device's power is the game's. */}
+      {season && <Suspense fallback={null}><SeasonLook part={season.part} still={GAME_PAGE.test(location.pathname)} /></Suspense>}
       <a
         href="#main"
         className="skip-link"
@@ -221,7 +237,7 @@ export function Layout() {
         {t("nav.skip")}
       </a>
       <aside className="side">
-        <Link to="/" className="logo"><LogoMark />toki</Link>
+        <Link to="/" className="logo">{logo}toki</Link>
         {profile && <MeCard profile={profile} lv={lv} tokens={progress?.tokens} onSignOut={() => signOut().then(() => navigate("/"))} />}
         <nav className="navgroup" aria-label={t("nav.play")}>
           <h4>{t("nav.play")}</h4>
@@ -279,6 +295,7 @@ export function Layout() {
             <NavLink to="/feedback" end>{t("nav.feedback")}</NavLink>
             {support && <NavLink to="/support">{t("support.nav")}</NavLink>}
             {profile && !canCreate(profile) && <NavLink to="/ideas">{t("idea.mine")}</NavLink>}
+            <LookSwitch />
           </nav>
           {!profile && (            <div className="me-guest">
               <NavLink to="/login" className="btn">{t("nav.login")}</NavLink>
@@ -290,7 +307,7 @@ export function Layout() {
 
       <div className="main">
         <header className="top" ref={topRef}>
-          <Link to="/" className="logo mobile-only"><LogoMark />toki</Link>
+          <Link to="/" className="logo mobile-only">{logo}toki</Link>
           <form className="search" role="search" onSubmit={onSearch}>
             <SearchIcon />
             <input ref={searchRef} id="search" type="search" enterKeyHint="search" value={q} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => e.key === "Escape" && q && (e.preventDefault(), onType(""))} placeholder={t("search.placeholder")} aria-label={t("search.placeholder")} />
@@ -330,6 +347,7 @@ export function Layout() {
             <Link to="/terms">{t("nav.terms")}</Link>
             <Link to="/privacy">{t("nav.privacy")}</Link>
             <Link to="/imprint">{t("nav.imprint")}</Link>
+            <LookSwitch />
           </footer>
         </main>
       </div>
@@ -361,6 +379,15 @@ export function Layout() {
       </nav>
     </div>
   );
+}
+
+/** Switches the holiday look off and on again. Only there during the season. */
+function LookSwitch() {
+  const { t } = useI18n();
+  const season = useSeason();
+  const look = useSeasonLook();
+  if (!season) return null;
+  return <button type="button" className="linkish foot-link look-switch" onClick={() => setLook(!look)}>{t(look ? "season.lookOn" : "season.lookOff")}</button>;
 }
 
 /** What a suspended account sees instead of Toki's pages. */

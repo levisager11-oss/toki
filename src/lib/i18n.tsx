@@ -584,6 +584,8 @@ const en = {
   "nav.privacy": "Privacy",
   // Age, reports, your data, legal notice
   "nav.imprint": "Contact",
+  "season.lookOn": "Holiday look: on",
+  "season.lookOff": "Holiday look: off",
   "age.question": "When were you born?",
   "age.month": "Month",
   "age.year": "Year",
@@ -1486,6 +1488,8 @@ const de: Record<FirstKey, string> = {
   "nav.privacy": "Datenschutz",
   // Age, reports, your data, legal notice
   "nav.imprint": "Kontakt",
+  "season.lookOn": "Festtagslook: an",
+  "season.lookOff": "Festtagslook: aus",
   "age.question": "Wann bist du geboren?",
   "age.month": "Monat",
   "age.year": "Jahr",

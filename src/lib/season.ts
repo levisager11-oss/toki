@@ -121,6 +121,6 @@ function subscribe(l: () => void) {
 }
 
 /** The season right now, whether or not the look is switched off. */
-export const useSeason = (): Season | null => useSyncExternalStore(subscribe, () => season);
+export const useSeason = (): Season | null => useSyncExternalStore(subscribe, () => season, () => null);
 /** The season whose look Toki wears right now (null: none, or switched off). */
-export const useSeasonLook = (): Season | null => useSyncExternalStore(subscribe, () => look);
+export const useSeasonLook = (): Season | null => useSyncExternalStore(subscribe, () => look, () => null);
