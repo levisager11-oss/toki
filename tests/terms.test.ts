@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { comingTerms, nextTermsApply, TERMS_CHANGES, TERMS_NEXT_DATE, termsApply, termsDate } from "../src/lib/terms";
+import { PRIVACY_DATE } from "../src/lib/policy";
 import { legalDe } from "../src/lib/texts/legalDe";
 import { legalEn } from "../src/lib/texts/legalEn";
 
@@ -74,6 +75,19 @@ describe("the rules for Toki Tokens", () => {
   it("trading waits for them in the database too", () => {
     const sql = readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", "20261212090000_toki_tokens.sql"), "utf8");
     expect(sql).toContain("'2026-12-05 00:00:00+01'");
+  });
+});
+
+describe("the privacy policy on the holiday games", () => {
+  it("says what is kept, who sees it and for how long, in both languages", () => {
+    const en = (legalEn as Record<string, string>)["legal.privacy.body"];
+    const de = (legalDe as Record<string, string>)["legal.privacy.body"];
+    for (const [t, words] of [
+      [en, ["your best score in the holiday games", "Scores in the holiday games", "until January 31", "until the next season starts in December", "your best scores in the holiday games", "whether you switched the holiday look off"]],
+      [de, ["dein Rekord in den Festtagsspielen", "Punkte in den Festtagsspielen", "bis zum 31. Januar", "bis im Dezember die nächste Saison beginnt", "deine Rekorde in den Festtagsspielen", "ob du den Festtagslook ausgeschaltet hast"]],
+    ] as [string, string[]][])
+      for (const w of words) expect(t).toContain(w);
+    expect(PRIVACY_DATE).toBe("2026-12-22");
   });
 });
 
