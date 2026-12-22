@@ -107,7 +107,7 @@ const SNOWMAN = [
 export function drawSleigh(put: Put, x: number, y: number, t: number, deer = 1) {
   const bob = Math.round(Math.sin(t / 5));
   sprite(put, SLEIGH, x, y + bob);
-  const legs = LEGS[Math.floor(t / 2) % 2];
+  const legs = LEGS[Math.floor(t / 2) & 1];
   for (let i = 0; i < deer; i++) {
     const dx = x + 18 + i * 12;
     const dy = y + Math.round(Math.sin(t / 5 - (i + 1) * 0.8));

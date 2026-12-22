@@ -19,12 +19,13 @@ import { LostPeek } from "../components/LostPeek";
 import { DailyCard, DailySkeleton } from "../components/DailyCard";
 import type { Category, Game } from "../lib/types";
 import { useNewWrapped } from "../lib/wrapped";
-import { useSeasonLook } from "../lib/season";
+import { useSeason, useSeasonLook } from "../lib/season";
 import { decor } from "../lib/decor";
 
 // Only loaded while a recap is new for the player.
 const WrappedBanner = lazy(() => import("../components/WrappedBanner"));
 // Only loaded during the holiday season.
+const SeasonCard = decor(() => import("../components/SeasonCard"));
 const SeasonVillage = decor(() => import("../components/SeasonVillage"));
 
 const ROTATE_MS = 8000;
@@ -45,7 +46,8 @@ export function Home() {
   const { games, error } = useGames();
   const { profile } = useAuth();
   const newWrapped = useNewWrapped(profile?.id);
-  const season = useSeasonLook();
+  const season = useSeason();
+  const look = useSeasonLook();
   const recentSlugs = useRecent();
   const [params, setParams] = useSearchParams();
   const q = (params.get("q") ?? "").trim();
@@ -101,10 +103,14 @@ export function Home() {
     [games, cat, multi, q, t, sort, updates],
   );
 
+  // The holiday season's mini game, above everything else.
+  const card = !q && season && <Suspense fallback={null}><SeasonCard season={season} /></Suspense>;
+
   if (error) return <p className="msg">{t("error")}</p>;
   if (!games)
     return (
       <>
+        {card}
         {!q && <DailySkeleton />}
         <section className="feature skel" aria-busy="true" aria-label={t("loading")}>
           <div className="cover" />
@@ -123,6 +129,8 @@ export function Home() {
 
   return (
     <>
+      {card}
+
       {/* One game a day for everyone, with today's high scores and the player's streak. */}
       {!q && <DailyCard games={games} />}
 
@@ -189,7 +197,7 @@ export function Home() {
 
       {q && <IdeaBanner />}
 
-      {!q && season && <Suspense fallback={null}><SeasonVillage part={season.part} /></Suspense>}
+      {!q && look && <Suspense fallback={null}><SeasonVillage part={look.part} /></Suspense>}
     </>
   );
 }

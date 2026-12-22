@@ -224,8 +224,8 @@ export function Layout() {
 
   return (
     <div className="app">
-      {/* On a game's page nothing falls or moves: the device's power is the game's. */}
-      {season && <Suspense fallback={null}><SeasonLook part={season.part} still={GAME_PAGE.test(location.pathname)} /></Suspense>}
+      {/* Next to a game nothing falls or moves: the device's power is the game's. */}
+      {season && <Suspense fallback={null}><SeasonLook part={season.part} still={GAME_PAGE.test(location.pathname) ? "game" : location.pathname.startsWith("/holidays") ? "page" : null} /></Suspense>}
       <a
         href="#main"
         className="skip-link"

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { burstCounter, nearestFlake } from "../src/lib/snowSecret";
-import { HATS, paintVillage } from "../src/pixel/holiday";
+import { drawSleigh, HATS, paintVillage } from "../src/pixel/holiday";
 
 const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
@@ -56,6 +56,12 @@ describe("the village", () => {
       return list.join(" ");
     };
     expect(calls(3)).not.toBe(calls(9));
+  });
+});
+
+describe("the sleigh", () => {
+  it("can be drawn at any time, also a moment before the first frame", () => {
+    for (const t of [-3, -1, 0, 0.5, 7]) expect(() => drawSleigh(() => {}, 0, 0, t, 2), `at ${t}`).not.toThrow();
   });
 });
 

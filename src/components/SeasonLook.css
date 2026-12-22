@@ -33,7 +33,7 @@ html[data-season] .card:nth-child(3n)::before { background-position-x: -62px; }
 
 /* A game's page: nothing moves, and on phones nothing hangs over the game. */
 html[data-season-still] .top::after { animation: none; }
-@media (max-width: 860px) { html[data-season-still] .top::after { display: none; } }
+@media (max-width: 860px) { html[data-season-still="game"] .top::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { html[data-season] .top::after { animation: none; } }
 
 /* The switch in the sidebar looks like the links above it. */

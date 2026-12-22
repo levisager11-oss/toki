@@ -24,7 +24,7 @@ const pen = (ctx: CanvasRenderingContext2D): Put => (x, y, w, h, c) => {
   ctx.fillRect(x, y, w, h);
 };
 
-export default function SeasonLook({ part, still }: { part: SeasonPart; still: boolean }) {
+export default function SeasonLook({ part, still }: { part: SeasonPart; still: "game" | "page" | null }) {
   const calm = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [visit, setVisit] = useState(0);
 
@@ -37,7 +37,7 @@ export default function SeasonLook({ part, still }: { part: SeasonPart; still: b
   }, [part]);
   useEffect(() => {
     const root = document.documentElement;
-    if (still) root.dataset.seasonStill = "";
+    if (still) root.dataset.seasonStill = still;
     return () => void delete root.dataset.seasonStill;
   }, [still]);
 
