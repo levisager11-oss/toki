@@ -104,6 +104,15 @@ describe("when the games are open", () => {
 });
 
 describe("the high scores", () => {
+  it("leave out a round without a point, which still gives its tokens", async () => {
+    const p = await t.user();
+    expect(await play(p, "sleigh", 0)).toEqual({ best: 0, is_new: false, tokens: 25, rank: null });
+    expect((await boards(p)).sleigh).toEqual([]);
+    expect(await play(p, "sleigh", 10)).toEqual({ best: 10, is_new: true, tokens: 0, rank: 1 });
+    expect(await play(p, "sleigh", 0)).toEqual({ best: 10, is_new: false, tokens: 0, rank: 1 });
+    expect((await boards(p)).sleigh.map((r) => r.score)).toEqual([10]);
+  });
+
   it("show the top 10 and one's own place, with shared places", async () => {
     const players = [];
     for (let i = 0; i < 12; i++) {

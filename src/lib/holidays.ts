@@ -10,7 +10,13 @@ export const HOLIDAY_TOKENS = 25;
 
 export interface HolidayRow { rank: number; user_id: string; username: string; avatar_url: string | null; avatar_seed: string | null; score: number }
 export interface HolidayBoards { season: number | null; sleigh: HolidayRow[]; fireworks: HolidayRow[] }
-export interface RoundResult { best: number; is_new: boolean; tokens: number; rank: number }
+/** `rank`: null as long as somebody has no point, because then they aren't on the list. */
+export interface RoundResult { best: number; is_new: boolean; tokens: number; rank: number | null }
+
+export interface ShownResult { score: number; best: number; newBest: boolean }
+/** The server may know a better round, from another device. */
+export const resultAfterSaving = (shown: ShownResult, saved: RoundResult): ShownResult =>
+  saved.best > shown.best ? { score: shown.score, best: saved.best, newBest: false } : shown;
 
 /** The game the page shows. A round that is being played is never taken away, also when the season changes. */
 export const pageGame = (opened: HolidayGameId | null, season: Season | null, running: boolean): HolidayGameId | null =>

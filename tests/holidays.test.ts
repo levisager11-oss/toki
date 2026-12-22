@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("../src/lib/supabase", () => ({ supabase: { rpc } }));
-import { boardsState, loadHolidayBoards, localBest, pageGame, roundError, saveLocalBest } from "../src/lib/holidays";
+import { stagePress } from "../src/lib/holidayGame";
+import { boardsState, loadHolidayBoards, localBest, pageGame, resultAfterSaving, roundError, saveLocalBest } from "../src/lib/holidays";
 import { muted, playSound, setMuted } from "../src/lib/holidaySounds";
 
 function storage() {
@@ -43,6 +44,31 @@ describe("a round the server refuses", () => {
     expect(roundError("no_round")).toBe("failed");
     expect(roundError("TypeError: Failed to fetch")).toBe("failed");
     expect(roundError("connection closed unexpectedly")).toBe("failed");
+  });
+});
+
+describe("the result of a round", () => {
+  const newBest = { score: 80, best: 80, newBest: true };
+  const answer = { is_new: true, tokens: 0, rank: 2 };
+  it("isn't a new best when the server knows a better round from another device", () => {
+    expect(resultAfterSaving(newBest, { ...answer, best: 300, is_new: false })).toEqual({ score: 80, best: 300, newBest: false });
+  });
+  it("stays as it was otherwise", () => {
+    expect(resultAfterSaving(newBest, { ...answer, best: 80 })).toEqual(newBest);
+    expect(resultAfterSaving({ score: 50, best: 120, newBest: false }, { ...answer, best: 120, is_new: false })).toEqual({ score: 50, best: 120, newBest: false });
+  });
+});
+
+describe("a press on the game", () => {
+  it("counts at once during a round, and only once", () => {
+    expect(stagePress("run", "pointerdown")).toBe("tap");
+    expect(stagePress("run", "click")).toBeNull();
+  });
+  it("starts a round only as a click, so swiping past the game doesn't", () => {
+    for (const phase of ["ready", "paused", "over"] as const) {
+      expect(stagePress(phase, "pointerdown")).toBeNull();
+      expect(stagePress(phase, "click")).toBe("start");
+    }
   });
 });
 

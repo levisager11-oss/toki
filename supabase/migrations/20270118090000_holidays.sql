@@ -32,7 +32,7 @@ create table public.holiday_scores (
   game text not null check (game in ('sleigh', 'fireworks')),
   user_id uuid not null references public.profiles(id) on delete cascade,
   score integer not null default 0 check (score between 0 and 100000),
-  -- when the best score was reached; null until a round was finished
+  -- when the best score was reached; null until a round brought a point
   achieved_at timestamptz,
   -- when the round that is being played began; null between rounds
   round_at timestamptz,
@@ -95,7 +95,8 @@ begin
     or p_score > 200 + 130 * extract(epoch from public.holiday_now() - r.round_at) then
     raise exception 'bad_score' using errcode = 'P0001';
   end if;
-  v_new := r.achieved_at is null or p_score > r.score;
+  -- Without a point nobody gets on the list (achieved_at stays empty).
+  v_new := p_score > r.score;
   if r.tokens_at is null then
     v_given := v_tokens;
     insert into public.player_progress (user_id, day) values (v_me, public.utc_today()) on conflict do nothing;
@@ -110,8 +111,8 @@ begin
   where season = v_season and game = p_game and user_id = v_me
   returning * into r;
   return jsonb_build_object('best', r.score, 'is_new', v_new, 'tokens', v_given,
-    'rank', 1 + (select count(*) from public.holiday_scores o
-      where o.season = v_season and o.game = p_game and o.achieved_at is not null and o.score > r.score));
+    'rank', case when r.achieved_at is not null then 1 + (select count(*) from public.holiday_scores o
+      where o.season = v_season and o.game = p_game and o.achieved_at is not null and o.score > r.score) end);
 end $$;
 revoke execute on function public.finish_holiday_round(text, integer) from public, anon;
 grant execute on function public.finish_holiday_round(text, integer) to authenticated;

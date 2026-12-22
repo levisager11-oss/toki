@@ -1,12 +1,12 @@
 // The stage of the holiday games on /holidays: draws them, listens to taps, plays their sounds and
 // sends finished rounds. The rules are in src/lib/sleighDrop.ts and src/lib/fireworksTiming.ts.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { refreshProgress } from "../lib/cosmetics";
-import { H, W, type HolidayGameId, type HolidayRun } from "../lib/holidayGame";
-import { finishRound, HOLIDAY_TOKENS, loadHolidayBoards, localBest, roundError, saveLocalBest, startRound, type RoundResult } from "../lib/holidays";
+import { H, stagePress, W, type HolidayGameId, type HolidayPhase, type HolidayRun } from "../lib/holidayGame";
+import { finishRound, HOLIDAY_TOKENS, loadHolidayBoards, localBest, resultAfterSaving, roundError, saveLocalBest, startRound, type RoundResult, type ShownResult } from "../lib/holidays";
 import { muted, playSound, setMuted, wakeSound } from "../lib/holidaySounds";
 import { newFireworks, stepFireworks, tapFireworks, type FireworksRun } from "../lib/fireworksTiming";
 import { newSleigh, stepSleigh, tapSleigh, type SleighRun } from "../lib/sleighDrop";
@@ -28,8 +28,6 @@ const fireworks: HolidayGameKit<FireworksRun> = { create: newFireworks, tap: tap
 // Each game only ever gets the rounds it made itself.
 const KITS = { sleigh, fireworks } as unknown as Record<HolidayGameId, HolidayGameKit<HolidayRun>>;
 
-type Phase = "ready" | "run" | "paused" | "over";
-interface Result { score: number; best: number; newBest: boolean }
 type Saved = { state: "guest" | "saving" | "closed" | "failed" } | ({ state: "saved" } & RoundResult);
 
 /**
@@ -44,19 +42,22 @@ export function HolidayGame({ game, year, current, onBusy }: { game: HolidayGame
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const run = useRef<HolidayRun>(kit.create());
-  const phaseRef = useRef<Phase>("ready");
+  const phaseRef = useRef<HolidayPhase>("ready");
   const best = useRef(localBest(game, year));
   const overAt = useRef(0);
-  const [phase, setPhaseState] = useState<Phase>("ready");
-  const [result, setResult] = useState<Result | null>(null);
+  const [phase, setPhaseState] = useState<HolidayPhase>("ready");
+  const [result, setResult] = useState<ShownResult | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [quiet, setQuiet] = useState(muted);
 
-  const setPhase = (p: Phase) => {
+  const setPhase = (p: HolidayPhase) => {
     phaseRef.current = p;
     setPhaseState(p);
     onBusy(true);
   };
+
+  // With the focus on the game, the space bar plays.
+  const toStage = () => stage.current?.focus({ preventScroll: true });
 
   const start = () => {
     if (phaseRef.current === "over" && Date.now() - overAt.current < RESTART_PAUSE) return;
@@ -69,7 +70,8 @@ export function HolidayGame({ game, year, current, onBusy }: { game: HolidayGame
       if (userId) startRound(game).catch(() => {});
     }
     setPhase("run");
-    stage.current?.focus({ preventScroll: true });
+    toStage();
+    stage.current?.scrollIntoView({ block: "nearest" }); // the whole game, also on a phone held sideways
   };
 
   const finish = () => {
@@ -80,12 +82,17 @@ export function HolidayGame({ game, year, current, onBusy }: { game: HolidayGame
       saveLocalBest(game, year, score);
     }
     overAt.current = Date.now();
-    setResult({ score, best: best.current, newBest });
+    const shown = { score, best: best.current, newBest };
+    setResult(shown);
     setPhase("over");
     if (!userId) return setSaved({ state: "guest" });
     setSaved({ state: "saving" });
     const mine = run.current;
-    const say = (s: Saved) => run.current === mine && setSaved(s);
+    const say = (s: Saved) => {
+      if (run.current !== mine) return;
+      setSaved(s);
+      if (s.state === "saved") setResult(resultAfterSaving(shown, s));
+    };
     finishRound(game, score).then(
       (r) => {
         if (r.best > best.current) best.current = r.best;
@@ -151,20 +158,25 @@ export function HolidayGame({ game, year, current, onBusy }: { game: HolidayGame
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const onPointerDown = (e: ReactPointerEvent) => {
+  const onPress = (event: "pointerdown" | "click") => (e: ReactPointerEvent | ReactMouseEvent) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button, a")) return;
+    const what = stagePress(phaseRef.current, event);
+    if (what === "start") start();
+    if (what !== "tap") return;
     e.preventDefault();
-    act();
+    toStage();
+    kit.tap(run.current);
   };
-  const toggleSound = () => {
+  const toggleSound = (e: ReactMouseEvent) => {
     setMuted(!quiet);
     setQuiet(!quiet);
     if (quiet) wakeSound();
+    if (e.detail > 0) toStage(); // a click, not the keyboard: the space bar goes on playing
   };
 
   return (
     <section className="holi-game" aria-label={t(`season.${game}`)}>
-      <div ref={stage} className="holi-stage" tabIndex={-1} onPointerDown={onPointerDown} onContextMenu={(e) => e.preventDefault()}>
+      <div ref={stage} className="holi-stage" tabIndex={-1} onPointerDown={onPress("pointerdown")} onClick={onPress("click")} onContextMenu={(e) => e.preventDefault()}>
         <canvas ref={canvas} width={W * SCALE} height={H * SCALE} role="img" aria-label={t(`holi.${game}.picture`)} />
         {phase !== "run" && (
           <div className="holi-over">
@@ -175,7 +187,7 @@ export function HolidayGame({ game, year, current, onBusy }: { game: HolidayGame
                 <p className="big">{result.newBest ? t("holi.newBest") : t("holi.over")}</p>
                 <p className="holi-score">{t("holi.points", { n: result.score })}{!result.newBest && result.best > result.score && <span> · {t("holi.best", { n: result.best })}</span>}</p>
                 {saved?.state === "saved" && saved.tokens > 0 && <p className="holi-gift">{t("holi.tokens", { n: saved.tokens })}</p>}
-                {saved?.state === "saved" && <p>{t("holi.rank", { n: saved.rank })}</p>}
+                {saved?.state === "saved" && saved.rank !== null && <p>{t("holi.rank", { n: saved.rank })}</p>}
                 {saved?.state === "closed" && <p>{t("holi.lateRound")}</p>}
                 {saved?.state === "failed" && <p>{t("holi.notSaved")}</p>}
                 {saved?.state === "guest" && (

@@ -11,6 +11,14 @@ export const H = 120;
 /** With this many misses the round is over. */
 export const MISSES = 3;
 
+export type HolidayPhase = "ready" | "run" | "paused" | "over";
+/**
+ * What a press on the picture does. During a round every press counts the moment it happens.
+ * Starting one waits for the click, which doesn't come when somebody swipes past the game.
+ */
+export const stagePress = (phase: HolidayPhase, event: "pointerdown" | "click"): "tap" | "start" | null =>
+  phase === "run" ? (event === "pointerdown" ? "tap" : null) : event === "click" ? "start" : null;
+
 /** What happened since it was last looked at, for the sounds. */
 export type HolidayEvent = "drop" | "hit" | "perfect" | "miss" | "over";
 

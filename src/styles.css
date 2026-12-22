@@ -2150,7 +2150,7 @@ section:has(> .page-hero, > .page-head) > :is(.lead, .note, .hint, .msg, .check,
 @media (max-width: 860px) {
   .tabbar a.active { border-top: 3px solid var(--accent); margin-top: -1px; padding-top: 7px; font-weight: 700; background: linear-gradient(var(--bg), var(--surface)); }
   .tabbar a { border-top-width: 3px; }
-  .tabbar .tab-me .avatar { width: 22px; height: 22px; }
+  .tabbar .tab-me .avatar { width: 22px; height: 22px; overflow: visible; }
   .tabbar .tab-me.active .avatar { outline: 2px solid var(--accent); }
 }
 .me-card .me-out { width: 30px; }

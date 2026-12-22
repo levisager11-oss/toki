@@ -22,6 +22,22 @@ export function isChunkError(e: unknown): boolean {
   return /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Unable to preload CSS/i.test(msg);
 }
 
+// Errors of files Toki can do without (src/lib/decor.ts).
+const harmless = new WeakSet<object>();
+export function dontReloadFor(e: unknown) {
+  if (typeof e === "object" && e) harmless.add(e);
+}
+
+/**
+ * Vite reports a file that couldn't be loaded, before the import fails with the same error: loads
+ * Toki again, unless whoever wanted the file can do without it.
+ */
+export function reloadForMissing(e: unknown) {
+  setTimeout(() => {
+    if (typeof e !== "object" || !e || !harmless.has(e)) reloadOnce();
+  });
+}
+
 /** Loads a page on demand; if its file is gone because Toki was updated, loads Toki again. */
 export function loadPage<T>(load: () => Promise<T>): () => Promise<T> {
   return () =>
