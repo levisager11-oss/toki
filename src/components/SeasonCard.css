@@ -14,6 +14,7 @@
 .season-card-first a { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #f3f7ff; }
 .season-card-first a:hover .name { text-decoration: underline; }
 .season-card-first > b { font-family: var(--f-px); font-weight: 400; color: #ffd23f; }
+.season-card-count b { font-family: var(--f-px); font-weight: 400; font-size: 26px; color: #ffd23f; margin-left: 6px; white-space: nowrap; }
 .season-card .btn.primary { box-shadow: 3px 3px 0 rgb(0 0 0 / .45); }
 .season-card :focus-visible { outline-color: #f3f7ff; }
 @media (max-width: 860px) {

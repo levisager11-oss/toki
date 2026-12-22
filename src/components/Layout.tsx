@@ -31,6 +31,7 @@ import { decor } from "../lib/decor";
 
 // The holiday season's lights, snow and hats, only loaded while it is on.
 const SeasonLook = decor(() => import("./SeasonLook"));
+const NewYearMoment = decor(() => import("./NewYearMoment"));
 const SeasonHat = decor(() => import("./SeasonHat"));
 
 // The admin pages, all reached through "Admin" in the sidebar.
@@ -84,6 +85,8 @@ export function Layout() {
   const { t, lang, setLang } = useI18n();
   const { profile, signOut } = useAuth();
   const season = useSeasonLook();
+  // From December 26 on, also with the look switched off: it only shows a line then.
+  const newYear = useSeason()?.part === "newyear";
   const badges = useBadges();
   const newUpdate = useNewUpdate();
   // "Support Toki" only once a Ko-fi page is set and the terms about it apply.
@@ -96,6 +99,7 @@ export function Layout() {
   const [q, setQ] = useState(params.get("q") ?? "");
   const navigate = useNavigate();
   const location = useLocation();
+  const onGame = GAME_PAGE.test(location.pathname) ? "game" : location.pathname.startsWith("/holidays") ? "page" : null;
   const navType = useNavigationType();
   // Which page led to a game, for its stats (src/lib/sources.ts).
   useEffect(() => notePath(location.pathname + location.search), [location.pathname, location.search]);
@@ -225,7 +229,8 @@ export function Layout() {
   return (
     <div className="app">
       {/* Next to a game nothing falls or moves: the device's power is the game's. */}
-      {season && <Suspense fallback={null}><SeasonLook part={season.part} still={GAME_PAGE.test(location.pathname) ? "game" : location.pathname.startsWith("/holidays") ? "page" : null} /></Suspense>}
+      {season && <Suspense fallback={null}><SeasonLook part={season.part} still={onGame} /></Suspense>}
+      {newYear && <Suspense fallback={null}><NewYearMoment gamePage={!!onGame} /></Suspense>}
       <a
         href="#main"
         className="skip-link"

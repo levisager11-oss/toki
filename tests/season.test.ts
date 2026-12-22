@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { lastSeasonYear, lookOn, msUntilMidnight, newYearGreeting, seasonAt, setLook } from "../src/lib/season";
+import { lastSeasonYear, lookOn, msUntilMidnight, seasonAt, setLook } from "../src/lib/season";
+import { countdown, greetedYear, greetingStyle, newYearGreeting, setGreeted, showShots } from "../src/lib/newYear";
 
 // Always the device's own clock: these are local times.
 const at = (y: number, m: number, d: number, h = 12, min = 0, s = 0) => new Date(y, m - 1, d, h, min, s);
@@ -47,6 +48,53 @@ describe("the New Year greeting", () => {
     expect(newYearGreeting(at(2027, 1, 2, 0, 5), null, false)).toBeNull();
     // A device that slept through midnight and wakes up on January 2.
     expect(newYearGreeting(at(2027, 1, 2, 8), null, true)).toBeNull();
+  });
+});
+
+describe("New Year's Eve", () => {
+  it("counts down in hours, minutes and seconds, down to zero at midnight", () => {
+    expect(countdown(3_723_000)).toBe("1:02:03");
+    expect(countdown(43_200_000)).toBe("12:00:00");
+    expect(countdown(600_000)).toBe("10:00");
+    expect(countdown(9_000)).toBe("0:09");
+    expect(countdown(8_001)).toBe("0:09");
+    expect(countdown(0)).toBe("0:00");
+    expect(countdown(-5)).toBe("0:00");
+  });
+
+  it("fills the screen, except where that would be in the way", () => {
+    expect(greetingStyle({ gamePage: false, look: true, still: false })).toBe("sky");
+    expect(greetingStyle({ gamePage: true, look: true, still: false })).toBe("line");
+    expect(greetingStyle({ gamePage: false, look: false, still: false })).toBe("line");
+    expect(greetingStyle({ gamePage: false, look: true, still: true })).toBe("line");
+  });
+
+  it("remembers the year it greeted for, and says when the browser can't", () => {
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } });
+    // Without a memory the short greeting would come on every visit that day.
+    expect(newYearGreeting(at(2027, 1, 1, 12), greetedYear(), false)).toBeNull();
+    expect(newYearGreeting(at(2027, 1, 1, 0, 0, 0), greetedYear(), true)).toBe("full");
+    setGreeted(2027);
+    expect(newYearGreeting(at(2027, 1, 1, 0, 0, 5), greetedYear(), true)).toBeNull();
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    expect(greetedYear()).toBeNull();
+    setGreeted(2027);
+    expect(greetedYear()).toBe("2027");
+  });
+
+  it("has fireworks from the start to the end, inside the screen", () => {
+    for (const length of [5, 15]) {
+      const shots = showShots(length);
+      expect(shots[0].burstAt).toBeLessThan(1);
+      expect(shots.length).toBeGreaterThan(length * 1.5);
+      for (let t = 1; t < length - 1; t += 0.5) expect(shots.some((s) => s.burstAt <= t && s.burstAt > t - 1.2), `at ${t}`).toBe(true);
+      for (const s of shots) {
+        expect(s.burstAt + 1).toBeLessThanOrEqual(length + 0.6);
+        expect(s.x).toBeGreaterThan(0.04);
+        expect(s.x).toBeLessThan(0.96);
+      }
+    }
   });
 });
 

@@ -1,12 +1,13 @@
 // The card at the top of the home page that leads to the holiday season's mini game: a preview
 // that plays itself, and who is in front.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { GAME_OF, H, W, type HolidayGameId } from "../lib/holidayGame";
 import { useHolidayBoards } from "../lib/holidays";
-import type { Season } from "../lib/season";
+import { countdown } from "../lib/newYear";
+import { msUntilMidnight, now, type Season } from "../lib/season";
 import { due, newFireworks, stepFireworks, tapFireworks } from "../lib/fireworksTiming";
 import { aim, newSleigh, stepSleigh, tapSleigh } from "../lib/sleighDrop";
 import { drawFireworksGame } from "../pixel/fireworksTiming";
@@ -70,6 +71,7 @@ export default function SeasonCard({ season }: { season: Season }) {
         <span className="label">{t(`season.${season.part}`)}</span>
         <h2 id="season-card-h"><Link to="/holidays">{t(`season.${game}`)}</Link></h2>
         <p>{t(`season.${game}.ask`)}</p>
+        {season.part === "newyear" && <Countdown />}
         {first ? (
           <p className="season-card-first">
             <span>{t("season.leads")}</span>
@@ -83,6 +85,19 @@ export default function SeasonCard({ season }: { season: Season }) {
       </div>
     </section>
   );
+}
+
+const eve = (d: Date) => (d.getMonth() === 11 && d.getDate() === 31 ? countdown(msUntilMidnight(d)) : null);
+
+/** On December 31: how long until midnight. */
+function Countdown() {
+  const { t } = useI18n();
+  const [left, setLeft] = useState(() => eve(now()));
+  useEffect(() => {
+    const id = setInterval(() => setLeft(eve(now())), 250); // four times, so no second is skipped
+    return () => clearInterval(id);
+  }, []);
+  return left && <p className="season-card-count"><span>{t("season.newYearIn")}</span> <b role="timer">{left}</b></p>;
 }
 
 function PreviewArt({ game }: { game: HolidayGameId }) {

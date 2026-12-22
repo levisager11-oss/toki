@@ -29,15 +29,6 @@ export const lastSeasonYear = (d: Date): number => (d.getMonth() === 11 ? d.getF
 
 export const msUntilMidnight = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - d.getTime();
 
-/**
- * "Happy New Year!": the full greeting for whoever has Toki open at midnight (`crossed`), a short
- * one for the first visit on January 1. `seen` is the year this device was last greeted for.
- */
-export function newYearGreeting(d: Date, seen: string | null, crossed: boolean): "full" | "short" | null {
-  if (d.getMonth() !== 0 || d.getDate() !== 1 || seen === String(d.getFullYear())) return null;
-  return crossed ? "full" : "short";
-}
-
 // ---------- the clock ----------
 
 const FAKE_KEY = "toki.fakeNow";
