@@ -21,9 +21,9 @@ import { CosmeticsSetup } from "../components/CosmeticsSetup";
 import { assistError, describeGame, useAiFeature } from "../lib/assist";
 import { useTitle } from "../lib/useTitle";
 import { removeGameImages } from "../lib/gameImages";
-import { HostedUpload, type Picked } from "../components/HostedUpload";
+import { HostedUpload, hostErrorText, type Picked } from "../components/HostedUpload";
 import { ImportFromLink } from "../components/ImportFromLink";
-import { gitConnect, gitDisconnect, hostError, scanSample, scanUpload, unhostGame, uploadGame, uploadName, useHosting, type GitChoice, type GitRow, type Imported } from "../lib/hosting";
+import { gitConnect, gitDisconnect, scanSample, scanUpload, unhostGame, uploadGame, uploadName, useHosting, type GitChoice, type GitRow, type Imported } from "../lib/hosting";
 import { GitHubFollow, gitFailed } from "../components/GitHubFollow";
 import { QuickAdd, type QuickCarry } from "../components/QuickAdd";
 import { AddStart, type AddStartChoice } from "../components/AddStart";
@@ -51,7 +51,7 @@ const rememberStart = (c: AddStartChoice | null) => {
     /* only a convenience */
   }
 };
-import { isOnToki, JOIN_PARAM, siteFor, siteUrl } from "../lib/hostingRules";
+import { isOnToki, JOIN_PARAM, maxGameBytes, siteFor, siteUrl } from "../lib/hostingRules";
 import { PageHead } from "../components/PageHead";
 
 
@@ -340,7 +340,7 @@ export function GameForm() {
         }
         if (r.error === "needs_build" && orig) loadGit(orig.id);
       } catch (e) {
-        msg = t(`host.err.${hostError(e)}`, { mb: "100 MB" });
+        msg = hostErrorText(t, e, maxGameBytes(orig));
       }
       setProgress(null);
       if (msg) {
@@ -361,7 +361,7 @@ export function GameForm() {
         setProgress(null);
         setBusy(false);
         invalidateGames();
-        const msg = t(`host.err.${hostError(e)}`, { mb: "100 MB" });
+        const msg = hostErrorText(t, e, maxGameBytes(orig));
         // A new game exists now: carry on on its edit page.
         if (!orig) return navigate(`/edit/${row.slug}`, { replace: true, state: { uploadError: msg } });
         return setErr(msg);
@@ -472,7 +472,7 @@ export function GameForm() {
               {fromGit ? (
                 <GitHubFollow gameId={orig?.id} row={git} choice={gitChoice} onChoice={(c) => { setGitChoice(c); setDirty(true); }} onChanged={() => orig && loadGit(orig.id)} />
               ) : (
-                <HostedUpload picked={picked} onPick={(p) => { setPicked(p); setDirty(true); if (p) fillFromFiles(p); }} gameId={orig?.id} hosted={wasHosted ? orig!.play_url : null} progress={progress} />
+                <HostedUpload picked={picked} onPick={(p) => { setPicked(p); setDirty(true); if (p) fillFromFiles(p); }} gameId={orig?.id} hosted={wasHosted ? orig!.play_url : null} progress={progress} maxBytes={maxGameBytes(orig)} />
               )}
               {fromGit && git && wasHosted && <p className="sub"><a href={orig!.play_url} target="_blank" rel="noreferrer">{orig!.play_url.replace(/^https:\/\//, "")}</a></p>}
             </>
@@ -484,7 +484,7 @@ export function GameForm() {
               {wasHosted && <p className="check warn">{t("host.leaveWarn")}</p>}
               <LinkCheck url={url.trim()} isolation={isolation} />
               {orig && !wasHosted && canHost && url.trim() === orig.play_url && (
-                <MoveToToki gameId={orig.id} slug={orig.slug} url={orig.play_url} onMoved={(m) => { setMoved(m); reloadWhere(orig.slug); }} />
+                <MoveToToki gameId={orig.id} slug={orig.slug} url={orig.play_url} maxBytes={maxGameBytes(orig)} onMoved={(m) => { setMoved(m); reloadWhere(orig.slug); }} />
               )}
             </>
           )}

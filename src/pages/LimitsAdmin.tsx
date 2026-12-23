@@ -6,8 +6,11 @@ import {
   adminLimits, findAccount, setKeepTime, setLimit, setLimitOverride,
   type AdminLimits, type KeepRow, type LimitKey, type LimitRow,
 } from "../lib/limits";
+import { setGameSizeLimit } from "../lib/games";
+import { MOST_GAME_MB, USUAL_GAME_MB } from "../lib/hostingRules";
+import { invalidateGames, useGames } from "../lib/useGames";
 
-/** Admins: every limit for players and developers, accounts with their own, and deletion times (/admin/limits). */
+/** Admins: every limit for players and developers, accounts and games with their own, and deletion times (/admin/limits). */
 export function LimitsAdmin() {
   const { t } = useI18n();
   useTitle(t("nav.limits"));
@@ -53,6 +56,7 @@ export function LimitsAdmin() {
       </section>
 
       <Overrides data={data} onChange={() => setReload((n) => n + 1)} />
+      <GameSizes />
 
       <section className="ai-card" aria-labelledby="keep-h">
         <h2 id="keep-h">{t("lim.keep")}</h2>
@@ -257,6 +261,81 @@ function Overrides({ data, onChange }: { data: AdminLimits; onChange: () => void
           placeholder={chosen && usual(chosen) !== null ? String(usual(chosen)) : undefined} onChange={(e) => setValue(e.target.value)} />
         {err && <p className="error" role="alert">{err}</p>}
         <button type="submit" className="btn primary" disabled={busy}>{t("lim.own.add")}</button>
+      </form>
+    </section>
+  );
+}
+
+/** Games that may be bigger (or only smaller) than the usual size on Toki. */
+function GameSizes() {
+  const { t, lang } = useI18n();
+  const { games, error } = useGames({ all: true });
+  const [id, setId] = useState("");
+  const [value, setValue] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const sorted = [...(games ?? [])].sort((a, b) => a.title.localeCompare(b.title, lang));
+  const own = sorted.filter((g) => g.max_mb != null);
+
+  const save = async (gameId: string, mb: number | null) => {
+    setBusy(true);
+    setErr("");
+    try {
+      await setGameSizeLimit(gameId, mb);
+      setId("");
+      setValue("");
+      invalidateGames();
+    } catch {
+      setErr(t("error"));
+    }
+    setBusy(false);
+  };
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const v = Number(value);
+    if (value.trim() === "" || !Number.isInteger(v) || v < 1 || v > MOST_GAME_MB) return setErr(t("lim.range", { min: 1, max: MOST_GAME_MB }));
+    save(id, v);
+  };
+
+  return (
+    <section className="ai-card" aria-labelledby="lim-size-h">
+      <h2 id="lim-size-h">{t("lim.size")}</h2>
+      <p className="hint">{t("lim.sizeHelp", { n: USUAL_GAME_MB })}</p>
+      {own.length > 0 && (
+        <div className="ai-table-wrap">
+          <table className="ai-table limit-table">
+            <thead>
+              <tr><th>{t("lim.size.game")}</th><th>{t("lim.size.mb")}</th><th><span className="sr-only">{t("lim.own.remove")}</span></th></tr>
+            </thead>
+            <tbody>
+              {own.map((g) => (
+                <tr key={g.id}>
+                  <td className="what">{g.title}{g.author && <span className="sub"> · @{g.author.username}</span>}</td>
+                  <td className="num">{g.max_mb}<span className="sub"> ({t("lim.own.usual", { n: USUAL_GAME_MB })})</span></td>
+                  <td><button type="button" className="btn ghost-danger" disabled={busy} aria-label={`${t("lim.own.remove")}: ${g.title}`} onClick={() => save(g.id, null)}>{t("lim.own.remove")}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <form className="form limit-own-form" onSubmit={add}>
+        <div className="pair">
+          <div>
+            <label htmlFor="lim-size-game">{t("lim.size.game")}</label>
+            <select id="lim-size-game" value={id} required onChange={(e) => setId(e.target.value)}>
+              <option value="">{t("lim.size.pick")}</option>
+              {sorted.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="lim-size-mb">{t("lim.size.mb")}</label>
+            <input id="lim-size-mb" type="number" min={1} max={MOST_GAME_MB} step="1" inputMode="numeric" required value={value}
+              placeholder={String(USUAL_GAME_MB)} onChange={(e) => setValue(e.target.value)} />
+          </div>
+        </div>
+        {(err || error) && <p className="error" role="alert">{err || t("error")}</p>}
+        <button type="submit" className="btn primary" disabled={busy}>{t("lim.size.add")}</button>
       </form>
     </section>
   );

@@ -64,7 +64,7 @@ const HINTS = {
   no_game: "No game to upload to: put a \"title\" in toki.json, or pass --game <slug>.",
   no_files: "The folder has no files to upload.",
   no_entry: "No index.html found. Upload the folder of the web export (the one with index.html), or set \"entry\" in toki.json.",
-  too_big: "The game is bigger than 100 MB.",
+  too_big: "The game is bigger than Toki allows (100 MB, unless an admin gave it its own limit).",
   too_many_files: "The game has more than 3000 files.",
   account_full: "Your games on Toki use 1 GB already. Delete an old game first.",
   storage_full: "Toki's game storage is full right now. Please tell Toki's admins.",

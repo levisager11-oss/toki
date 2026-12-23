@@ -139,7 +139,7 @@ must be built first (`npm run build`, engine exports) use the GitHub Action show
 - Each upload replaces the game right away. The version before is kept for **30 days** so the
   developer can roll back; older versions, unfinished uploads and the files of deleted games are
   deleted every night (Vercel cron → `/api/hosting?action=sweep`) and after each upload.
-- Per game: 100 MB, 3000 files. Per developer: 1 GB. All games: 9.5 GB.
+- Per game: 100 MB (admins can give a single game its own limit, up to 500 MB, on `/admin/limits`), 3000 files. Per developer: 1 GB. All games: 9.5 GB.
 - Worker free plan: 100,000 requests a day. A game loads roughly 5 to 50 files, so that's about
   2,000 to 20,000 plays a day. If Toki outgrows it, the Workers paid plan is $5 a month.
 - Files up to 50 MB are also kept in Cloudflare's cache for a day (a build's files never change),

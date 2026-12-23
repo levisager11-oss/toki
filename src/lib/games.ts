@@ -15,6 +15,13 @@ export async function getGame(slug: string): Promise<Game | null> {
   return data as Game | null;
 }
 
+/** Admins: how big one game may be on Toki, in MB (null: the usual limit again). */
+export async function setGameSizeLimit(gameId: string, mb: number | null): Promise<void> {
+  // single(): an update the database's rules don't allow changes no row and must not look saved.
+  const { error } = await supabase.from("games").update({ max_mb: mb }).eq("id", gameId).select("id").single();
+  if (error) throw error;
+}
+
 /** Counts a play (once per browser, game and day), with what led to it (src/lib/sources.ts). */
 export async function recordPlay(gameId: string, visitor: string, source?: string) {
   await supabase.rpc("record_play", { p_game: gameId, p_visitor: visitor, ...(source ? { p_source: source } : {}) });

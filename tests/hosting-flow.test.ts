@@ -150,6 +150,23 @@ describe("hosting a game", () => {
     await expect(finishUpload(deps, DEV, { build_id: s.build_id })).rejects.toThrow("too_big");
   });
 
+  it("follows the size limit an admin gave the game", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const mb = (n: number) => [{ path: "index.html", size: n * 1024 ** 2 }];
+    await expect(startUpload(deps, DEV, { game_id: id, files: mb(150) })).rejects.toMatchObject({ code: "too_big", status: 413 });
+    game().max_mb = 200;
+    const s = await startUpload(deps, DEV, { game_id: id, files: mb(150) });
+    uploadAll(s);
+    expect(await finishUpload(deps, DEV, { build_id: s.build_id })).toMatchObject({ bytes: 150 * 1024 ** 2 });
+    // By its slug too (upload script); smaller than usual works the same way.
+    await expect(startUpload(deps, DEV, { slug: "snake", files: mb(201) })).rejects.toMatchObject({ code: "too_big" });
+    game().max_mb = 10;
+    await expect(startUpload(deps, DEV, { slug: "snake", files: mb(11) })).rejects.toMatchObject({ code: "too_big" });
+    // A new game has the usual limit, and isn't created when it is too big.
+    await expect(startUpload(deps, DEV, { slug: "brand-new", files: mb(150) })).rejects.toMatchObject({ code: "too_big" });
+    expect(tables.games).toHaveLength(1);
+  });
+
   it("keeps the version before for 30 days, rolls back, and deletes what is due", async () => {
     const one = await startUpload(deps, DEV, { game_id: "11111111-1111-4111-8111-111111111111", files: FILES });
     uploadAll(one);

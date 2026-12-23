@@ -24,7 +24,7 @@ developer in plain words what you did.
 | Construct 3 | Export → Web (HTML5). |
 | PICO-8 | `export game.html`, then rename it to `index.html`. |
 
-Limits: at most **100 MB** and **3000 files** per game. Don't upload source files, `.git`,
+Limits: at most **100 MB** (unless a Toki admin gave the game its own limit) and **3000 files** per game. Don't upload source files, `.git`,
 `node_modules` or big unused assets.
 
 ## 2. Add a toki.json (recommended)
@@ -235,7 +235,7 @@ To put the version before back, the developer uses "Roll back" on the game's edi
 | `not_allowed` | The account isn't a developer on Toki, or the game belongs to someone else. |
 | `slug_taken` | Another developer has a game with this slug: pick another `slug`. |
 | `no_entry` | No `index.html` in the folder: upload the web export folder, or set `entry`. |
-| `too_big` / `too_many_files` | Over 100 MB or 3000 files: remove unused files, compress assets. |
+| `too_big` / `too_many_files` | Over the game's size limit (usually 100 MB) or 3000 files: remove unused files, compress assets. |
 | `account_full` | The developer's games use 1 GB already. |
 | `rate_limited` | Too many uploads this hour: wait. |
 | `hosting_off` | Toki's admins haven't set up uploads yet. |

@@ -32,6 +32,10 @@ async function droppedFiles(e: DragEvent): Promise<File[]> {
 
 export const mbText = mb;
 
+/** Why an upload failed. "Too big" names how big this game may be (maxGameBytes; a new game: the usual size). */
+export const hostErrorText = (t: ReturnType<typeof useI18n>["t"], e: unknown, maxBytes = MAX_GAME_BYTES) =>
+  t(`host.err.${hostError(e)}`, { mb: mb(maxBytes) });
+
 export interface Picked {
   files: PickedFile[];
   entry: string;
@@ -42,7 +46,7 @@ export interface Picked {
  * "Upload to Toki" in the game form: pick or drop a ZIP, a folder or one HTML file. The upload
  * itself happens when the form is saved (GameForm), so a new game gets its row first.
  */
-export function HostedUpload({ picked, onPick, gameId, hosted, progress }: {
+export function HostedUpload({ picked, onPick, gameId, hosted, progress, maxBytes = MAX_GAME_BYTES }: {
   picked: Picked | null;
   onPick: (p: Picked | null) => void;
   gameId?: string;
@@ -50,6 +54,8 @@ export function HostedUpload({ picked, onPick, gameId, hosted, progress }: {
   hosted: string | null;
   /** 0–1 while uploading */
   progress: number | null;
+  /** How big this game may be (maxGameBytes); a new game: the usual size */
+  maxBytes?: number;
 }) {
   const { t } = useI18n();
   const [err, setErr] = useState("");
@@ -62,13 +68,13 @@ export function HostedUpload({ picked, onPick, gameId, hosted, progress }: {
     setReading(true);
     try {
       const files = await readPicked(list);
-      const plan = planFiles(files);
+      const plan = planFiles(files, null, maxBytes);
       if ("error" in plan) {
         onPick(null);
-        setErr(t(`host.err.${plan.error}`, { mb: mb(MAX_GAME_BYTES) }));
+        setErr(t(`host.err.${plan.error}`, { mb: mb(maxBytes) }));
       } else onPick({ files, entry: plan.entry, bytes: plan.bytes });
     } catch (e) {
-      setErr(t(`host.err.${hostError(e)}`, { mb: mb(MAX_GAME_BYTES) }));
+      setErr(hostErrorText(t, e, maxBytes));
     }
     setReading(false);
   };
@@ -97,7 +103,7 @@ export function HostedUpload({ picked, onPick, gameId, hosted, progress }: {
             <input type="file" {...{ webkitdirectory: "", directory: "" }} multiple onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; take(f); }} />
           </label>
         </div>
-        <small>{t("host.dropHelp", { mb: mb(MAX_GAME_BYTES) })}</small>
+        <small>{t("host.dropHelp", { mb: mb(maxBytes) })}</small>
       </div>
       {reading && <p className="check" aria-live="polite">{t("host.reading")}</p>}
       {picked && (
@@ -152,7 +158,7 @@ function Versions({ gameId }: { gameId: string }) {
       setMsg(t("host.rolledBack"));
       await load();
     } catch (e) {
-      setMsg(t(`host.err.${hostError(e)}`, { mb: mb(MAX_GAME_BYTES) }));
+      setMsg(hostErrorText(t, e));
     }
     setBusy(false);
   };

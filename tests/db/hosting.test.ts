@@ -33,6 +33,27 @@ describe("hosted games", () => {
     expect(added.hosted_site).toBeNull();
   });
 
+  it("only lets admins give a game its own size limit", async () => {
+    const g = await t.game(dev);
+    const limit = async () => (await t.admin<{ max_mb: number | null }>("select max_mb from games where id = $1", [g.id]))[0].max_mb;
+    expect(await limit()).toBeNull();
+    await t.as(dev, "update games set max_mb = 500 where id = $1", [g.id]);
+    expect(await limit()).toBeNull();
+    expect(await t.as(admin, "update games set max_mb = 250 where id = $1 returning id", [g.id])).toHaveLength(1);
+    expect(await limit()).toBe(250);
+    // The developer can't change or remove it, and their own changes keep it.
+    await t.as(dev, "update games set max_mb = null where id = $1", [g.id]);
+    await t.as(dev, "update games set title = 'New name' where id = $1", [g.id]);
+    expect(await limit()).toBe(250);
+    await expect(t.as(admin, "update games set max_mb = 501 where id = $1", [g.id])).rejects.toThrow(/check constraint/);
+    await expect(t.as(admin, "update games set max_mb = 0 where id = $1", [g.id])).rejects.toThrow(/check constraint/);
+    await t.as(admin, "update games set max_mb = null where id = $1", [g.id]);
+    expect(await limit()).toBeNull();
+    const [added] = await t.as<{ max_mb: number | null }>(
+      dev, "insert into games (slug, title, category, play_url, max_mb) values ('big-try', 'X', 'arcade', 'https://example.com', 500) returning max_mb");
+    expect(added.max_mb).toBeNull();
+  });
+
   it("shows a game's versions to its developer and admins only", async () => {
     const g = await t.game(dev);
     await build(g.id, dev.id);

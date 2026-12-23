@@ -35,7 +35,7 @@ import { deployCommit, type GitRow } from "./gitDeploy.js";
 import { buildKind, manualBuildLink, setUpBuild, type BuildSetup, type NoBuild } from "./gitBuild.js";
 import type { GitHubClient } from "./github.js";
 import { gameFolder, isSourcePage } from "./assist/scan.js";
-import { cleanPath, MAX_GAME_BYTES, MAX_GAME_FILES, pagesRepos, plainName as plain, readTokiJson, siteName, type TokiJson } from "../src/lib/hostingRules.js";
+import { cleanPath, MAX_GAME_BYTES, MAX_GAME_FILES, maxGameBytes, pagesRepos, plainName as plain, readTokiJson, siteName, type TokiJson } from "../src/lib/hostingRules.js";
 export { pagesRepos, siteName };
 
 /** The whole download may take this long (Vercel stops the request at 300 s). */
@@ -78,6 +78,8 @@ export interface CrawlOptions {
   maxTries?: number;
   /** More names to ask the site for: the files in the game's repository (repoCandidates) */
   extra?: string[];
+  /** How big the game may be (maxGameBytes) */
+  maxBytes?: number;
 }
 
 const dnsLookup: Lookup = async (host) => (await lookup(host, { all: true })).map((a) => a.address);
@@ -147,6 +149,7 @@ export async function crawlGame(playUrl: string, o: CrawlOptions = {}): Promise<
   const now = o.now ?? Date.now;
   const deadline = now() + (o.deadline ?? CRAWL_MS);
   const maxTries = o.maxTries ?? MAX_TRIES;
+  const maxBytes = o.maxBytes ?? MAX_GAME_BYTES;
   const resolve = o.resolve ?? dnsLookup;
   const hosts = new Map<string, Promise<boolean>>();
   const isPublic = (url: string) => {
@@ -179,7 +182,7 @@ export async function crawlGame(playUrl: string, o: CrawlOptions = {}): Promise<
           return null;
         }
         if (!res.ok) throw new Error(`status ${res.status}`);
-        const data = await readAll(res, MAX_GAME_BYTES - total + 1);
+        const data = await readAll(res, maxBytes - total + 1);
         return { url: at, data: recompress(url, res, data), type: res.headers.get("content-type") ?? "" };
       } catch (e) {
         if (e instanceof HostingError) throw e;
@@ -322,7 +325,7 @@ export async function crawlGame(playUrl: string, o: CrawlOptions = {}): Promise<
           if (!got) continue;
           if (files.size >= MAX_GAME_FILES) throw new HostingError("too_many_files", 413);
           total += got.data.length;
-          if (total > MAX_GAME_BYTES) throw new HostingError("too_big", 413);
+          if (total > maxBytes) throw new HostingError("too_big", 413);
           files.set(path, got.data);
           const dir = path.slice(0, path.lastIndexOf("/") + 1);
           if (dir && dirs.size < 50) dirs.add(dir);
@@ -639,10 +642,11 @@ interface MoveGame {
   created_by: string | null;
   hosted_site: string | null;
   needs_isolation: boolean;
+  max_mb?: number | null;
 }
 
 async function movable(deps: Deps, user: HostUser, gameId: string): Promise<MoveGame> {
-  const [g] = await deps.db.select<MoveGame>("games", `id=eq.${gameId}&select=id,slug,play_url,created_by,hosted_site,needs_isolation`);
+  const [g] = await deps.db.select<MoveGame>("games", `id=eq.${gameId}&select=id,slug,play_url,created_by,hosted_site,needs_isolation,max_mb`);
   if (!g) throw new HostingError("no_game", 404);
   if (user.role !== "admin" && g.created_by !== user.id) throw new HostingError("not_allowed", 403);
   const host = hostOf(g.play_url);
@@ -655,7 +659,7 @@ async function movable(deps: Deps, user: HostUser, gameId: string): Promise<Move
 async function look(deps: Deps, g: MoveGame, o: CrawlOptions): Promise<{ got: Crawled | null; verdict: SavesVerdict }> {
   let got: Crawled | null = null;
   try {
-    got = await crawlGame(g.play_url, o);
+    got = await crawlGame(g.play_url, { ...o, maxBytes: maxGameBytes(g) });
   } catch (e) {
     if (!(e instanceof HostingError) || e.code !== "move_unreachable") throw e;
   }

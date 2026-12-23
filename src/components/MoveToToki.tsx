@@ -137,7 +137,7 @@ function SiteProof({ url, code }: { url: string; code: string }) {
  * progress comes along by itself when the game hands it to Toki's save script at its old address
  * (src/lib/movedSaves.ts); Toki stops and asks first when it would stay behind.
  */
-export function MoveToToki({ gameId, slug, url, onMoved }: { gameId: string; slug: string; url: string; onMoved: (m: Moved) => void }) {
+export function MoveToToki({ gameId, slug, url, maxBytes, onMoved }: { gameId: string; slug: string; url: string; maxBytes: number; onMoved: (m: Moved) => void }) {
   const { t } = useI18n();
   const [github, reloadGitHub, loaded] = useGitHub();
   const pagesRepo = pagesRepos(url)[0]?.repo ?? null;
@@ -171,7 +171,7 @@ export function MoveToToki({ gameId, slug, url, onMoved }: { gameId: string; slu
       else if (code === "move_engine_saves") setProblem("engine_storage");
       else if (code === "github_required") reloadGitHub();
       else if (code === "site_not_proven" && e instanceof ApiError && e.detail) setProof(e.detail);
-      else setErr(t(`host.err.${code}`, { mb: mbText(MAX_GAME_BYTES), repo: repo.repo }));
+      else setErr(t(`host.err.${code}`, { mb: mbText(maxBytes), repo: repo.repo }));
     }
     setBusy(false);
   };
