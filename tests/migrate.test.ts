@@ -112,6 +112,8 @@ describe("downloading a game from where it runs", () => {
     const big = new Uint8Array(101 * 1024 * 1024);
     const { fetchImpl } = web({ [ROOT]: { body: '<script src="big.js"></script>' }, [`${ROOT}big.js`]: { body: big, type: "text/javascript" } });
     await expect(crawlGame(ROOT, { fetch: fetchImpl, resolve: publicDns })).rejects.toMatchObject({ code: "too_big" });
+    // A game an admin allowed more
+    expect((await crawlGame(ROOT, { fetch: fetchImpl, resolve: publicDns, maxBytes: 120 * 1024 * 1024 })).bytes).toBeGreaterThan(big.length);
   });
 
   it("finds file names in pages, styles and scripts", () => {

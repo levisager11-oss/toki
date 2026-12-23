@@ -101,9 +101,10 @@ describe("deploying a commit", () => {
 
 describe("a repository that holds the game's source", () => {
   const db = {
-    select: async (table: string) => (table === "games" ? [{ id: "g", created_by: "dev" }] : table === "profiles" ? [{ id: "dev", role: "creator" }] : []),
+    select: async (table: string) => (table === "games" ? [{ id: "g", created_by: "dev", max_mb: maxMb }] : table === "profiles" ? [{ id: "dev", role: "creator" }] : []),
     update: async () => [],
   } as unknown as Db;
+  let maxMb: number | null = null;
   const deploy = (files: Record<string, string>, folder = "") => {
     const tarball = gzipSync(tar(files));
     const gh = { repo: async () => ({ name: async () => "lu/moon-hop", tarball: async () => tarball, head: async () => ({ sha: "b".repeat(40), message: "x" }) }) } as unknown as GitHubClient;
@@ -121,6 +122,12 @@ describe("a repository that holds the game's source", () => {
   it("has to be built first when the whole repository is a project without a page (e.g. Godot)", async () => {
     expect(await deploy({ "project.godot": "", "player.gd": "extends Node" })).toEqual({ ok: false, error: "needs_build" });
     expect(await deploy({ "package.json": '{"scripts":{"build":"vite build"}}', "src/main.ts": "go()" })).toEqual({ ok: false, error: "needs_build" });
+  });
+
+  it("is checked against the game's own size limit", async () => {
+    maxMb = 1;
+    expect(await deploy({ "index.html": "x".repeat(1024 ** 2 + 1) })).toEqual({ ok: false, error: "too_big" });
+    maxMb = null;
   });
 
   it("isn't offered when nothing in the repository could build the folder", async () => {

@@ -9,10 +9,10 @@ import type { Db } from "./db.js";
 import { GitHubError, type GitHubClient, type RepoClient } from "./github.js";
 import { allows } from "./githubAccess.js";
 import { finishUpload, HostingError, startUpload, type Deps, type HostUser } from "./hosting.js";
-import { cleanPath, MAX_GAME_BYTES, readTokiJson } from "../src/lib/hostingRules.js";
+import { cleanPath, maxGameBytes, readTokiJson } from "../src/lib/hostingRules.js";
 import { isSourcePage } from "./assist/scan.js";
 
-/** Repositories with more than this (packed) can't follow; a game is at most 100 MB anyway. */
+/** Repositories with more than this (packed) can't follow, unless the game itself may be bigger. */
 export const MAX_TARBALL = 250 * 1024 * 1024;
 
 export interface TarFile {
@@ -157,7 +157,7 @@ export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, co
   const { db } = deps;
   const mark = (patch: Record<string, unknown>) => db.update("game_git", `game_id=eq.${row.game_id}`, { ...patch, updated_at: new Date().toISOString() }).catch(() => {});
   try {
-    const user = await owner(db, row);
+    const { user, maxBytes } = await owner(db, row);
     const repo = await openRepo(db, gh, row, user.id);
     const head =
       commit ??
@@ -165,7 +165,7 @@ export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, co
         throw e instanceof GitHubError && (e.status === 404 || e.status === 422) ? new HostingError("no_branch") : e;
       }));
     await mark({ status: "deploying", last_sha: head.sha, last_message: head.message || null, error: null });
-    const all = readTar(gunzipSync(await repo.tarball(head.sha, MAX_TARBALL), { maxOutputLength: 1024 ** 3 }));
+    const all = readTar(gunzipSync(await repo.tarball(head.sha, Math.max(MAX_TARBALL, maxBytes)), { maxOutputLength: 1024 ** 3 }));
     // toki.json at the top of the repository may name the folder ("folder": "build").
     let folder = row.folder;
     const rootToki = filesIn(all, "").find((f) => f.path === "toki.json");
@@ -175,7 +175,7 @@ export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, co
     // build puts the game ("dist", "build"). It has to be built first, like below.
     if (!files.length && folder && isSource(filesIn(all, ""))) throw new HostingError("needs_build");
     const total = files.reduce((n, f) => n + f.data.length, 0);
-    if (total > MAX_GAME_BYTES) throw new HostingError("too_big");
+    if (total > maxBytes) throw new HostingError("too_big");
     const tokiFile = files.find((f) => f.path === "toki.json") ?? rootToki;
     const toki = tokiFile ? readTokiJson(new TextDecoder().decode(tokiFile.data)) : {};
     // The game's source instead of the finished game (its page loads ./src/main.ts): it would
@@ -212,14 +212,14 @@ export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, co
   }
 }
 
-/** The game's developer, who must still be a developer for it to deploy. */
-async function owner(db: Db, row: GitRow): Promise<HostUser> {
-  const [g] = await db.select<{ created_by: string | null }>("games", `id=eq.${row.game_id}&select=created_by`);
+/** The game's developer, who must still be a developer for it to deploy, and how big the game may be. */
+async function owner(db: Db, row: GitRow): Promise<{ user: HostUser; maxBytes: number }> {
+  const [g] = await db.select<{ created_by: string | null; max_mb?: number | null }>("games", `id=eq.${row.game_id}&select=created_by,max_mb`);
   const id = g?.created_by;
   if (!id) throw new HostingError("no_game");
   const [p] = await db.select<HostUser>("profiles", `id=eq.${id}&select=id,role`);
   if (!p || p.role === "player") throw new HostingError("not_allowed");
-  return p;
+  return { user: p, maxBytes: maxGameBytes(g) };
 }
 
 /** Whether a webhook really comes from GitHub (signed with the app's webhook secret). */

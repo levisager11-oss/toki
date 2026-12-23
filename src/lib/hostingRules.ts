@@ -4,7 +4,14 @@ import { CATEGORIES, type Category } from "./types.js";
 import { readAchievements, type Achievement } from "./achievementRules.js";
 import { readBoards, type BoardInput } from "./boardRules.js";
 
-export const MAX_GAME_BYTES = 100 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** How big a game may be, unless an admin gave it its own limit (games.max_mb, on /admin/limits). */
+export const USUAL_GAME_MB = 100;
+export const MAX_GAME_BYTES = USUAL_GAME_MB * MB;
+/** The most an admin can allow a single game (the database checks it too). */
+export const MOST_GAME_MB = 500;
+/** How big this game may be, in bytes: its own limit, else the usual one (also for a new game). */
+export const maxGameBytes = (g?: { max_mb?: number | null } | null) => (g?.max_mb ?? USUAL_GAME_MB) * MB;
 export const MAX_GAME_FILES = 3000;
 /** How long the version before the newest one is kept, to roll back. */
 export const KEEP_PREVIOUS_DAYS = 30;
@@ -43,8 +50,9 @@ export type PlanError = "no_files" | "too_many_files" | "too_big" | "bad_file" |
 /**
  * Which files go up and under which names. A ZIP of a folder (everything inside one folder and no
  * index.html outside it) loses that folder, so the game's index.html is at the top.
+ * `maxBytes`: how big this game may be (maxGameBytes).
  */
-export function planFiles(files: { path: string; size: number }[], entryWanted?: string | null): { files: PlannedFile[]; entry: string; bytes: number } | { error: PlanError } {
+export function planFiles(files: { path: string; size: number }[], entryWanted?: string | null, maxBytes = MAX_GAME_BYTES): { files: PlannedFile[]; entry: string; bytes: number } | { error: PlanError } {
   const kept: PlannedFile[] = [];
   const seen = new Set<string>();
   for (const f of files) {
@@ -64,7 +72,7 @@ export function planFiles(files: { path: string; size: number }[], entryWanted?:
   }
   if (kept.length > MAX_GAME_FILES) return { error: "too_many_files" };
   const bytes = kept.reduce((n, f) => n + f.size, 0);
-  if (bytes > MAX_GAME_BYTES) return { error: "too_big" };
+  if (bytes > maxBytes) return { error: "too_big" };
   const paths = new Set(kept.map((f) => f.path));
   let entry = entryWanted && cleanPath(entryWanted);
   if (entry && !paths.has(entry)) entry = null;

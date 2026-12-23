@@ -9,7 +9,7 @@ import type { Db } from "./db.js";
 import { decrypt } from "./secrets.js";
 import { r2, r2Configured, UPLOAD_LINK_S, type R2, type R2Config } from "./r2.js";
 import {
-  isHostedUrl, isSmallVersion, KEEP_PREVIOUS_DAYS, MAX_GAME_BYTES, planFiles, readTokiJson, siteFor, siteUrl, type PlanError, type TokiJson,
+  isHostedUrl, isSmallVersion, KEEP_PREVIOUS_DAYS, maxGameBytes, planFiles, readTokiJson, siteFor, siteUrl, type PlanError, type TokiJson,
 } from "../src/lib/hostingRules.js";
 
 /** All games together stay below Cloudflare's free 10 GB. */
@@ -89,8 +89,10 @@ interface GameRow {
   /** hidden or waiting for a moderator: its address on playtoki.app shows nothing */
   mod_state?: string | null;
   site_hidden?: boolean;
+  /** its own size limit in MB, set by an admin (null: the usual one) */
+  max_mb?: number | null;
 }
-const GAME_COLS = "id,slug,title,created_by,hosted_site,needs_isolation,thumbnail_url,screenshots,play_url,mod_state,site_hidden";
+const GAME_COLS = "id,slug,title,created_by,hosted_site,needs_isolation,thumbnail_url,screenshots,play_url,mod_state,site_hidden,max_mb";
 
 export function slugify(title: string): string {
   return title.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
@@ -99,16 +101,16 @@ export function slugify(title: string): string {
 const may = (user: HostUser, g: { created_by: string | null }) => user.role === "admin" || g.created_by === user.id;
 
 /**
- * The game to upload to: by id, or by slug. An upload key may create a new game from its
- * toki.json (a title is enough) when no game has that slug yet.
+ * The game to upload to: by id, or by slug. `game` is null when no game has that slug yet: an
+ * upload key may then create it (createGame).
  */
-async function findOrCreateGame(db: Db, user: HostUser, b: { game_id?: unknown; slug?: unknown }, toki: TokiJson, domain: string): Promise<{ game: GameRow; created: boolean }> {
+async function findGame(db: Db, user: HostUser, b: { game_id?: unknown; slug?: unknown }, toki: TokiJson): Promise<{ game: GameRow | null; slug: string }> {
   if (typeof b.game_id === "string") {
     if (!/^[0-9a-f-]{36}$/i.test(b.game_id)) throw new HostingError("bad_request");
     const [g] = await db.select<GameRow>("games", `id=eq.${b.game_id}&select=${GAME_COLS}`);
     if (!g) throw new HostingError("no_game", 404);
     if (!may(user, g)) throw new HostingError("not_allowed", 403);
-    return { game: g, created: false };
+    return { game: g, slug: g.slug };
   }
   const slug = typeof b.slug === "string" && b.slug ? b.slug.toLowerCase() : toki.slug ?? (toki.title ? slugify(toki.title) : "");
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 40) throw new HostingError("no_game", 404);
@@ -116,8 +118,13 @@ async function findOrCreateGame(db: Db, user: HostUser, b: { game_id?: unknown; 
   const [g] = await db.select<GameRow>("games", `or=(slug.eq.${s},old_slugs.cs.%7B${s}%7D)&select=${GAME_COLS}&limit=1`);
   if (g) {
     if (!may(user, g)) throw new HostingError("slug_taken", 409);
-    return { game: g, created: false };
+    return { game: g, slug };
   }
+  return { game: null, slug };
+}
+
+/** A new game from its toki.json (a title is enough). */
+async function createGame(db: Db, user: HostUser, slug: string, toki: TokiJson, domain: string): Promise<GameRow> {
   const title = toki.title ?? slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   const [created] = await db.insert<GameRow>(
     "games",
@@ -134,7 +141,7 @@ async function findOrCreateGame(db: Db, user: HostUser, b: { game_id?: unknown; 
       engine: toki.engine ?? null,
     },
   );
-  return { game: { ...created, screenshots: created.screenshots ?? [] }, created: true };
+  return { ...created, screenshots: created.screenshots ?? [] };
 }
 
 /** Gives the game its address the first time it is hosted. */
@@ -173,8 +180,11 @@ export async function startUpload(deps: Deps, user: HostUser, b: Record<string, 
   const toki = readTokiJson(b.toki);
   const files = Array.isArray(b.files) ? (b.files as { path: string; size: number }[]) : [];
   if (files.length > 20_000) throw new HostingError("too_many_files", 413);
-  const plan = planFiles(files, toki.entry);
+  // How big it may be depends on the game, so that is checked once the game is known.
+  const plan = planFiles(files, toki.entry, Infinity);
   if ("error" in plan) throw new HostingError(plan.error, PLAN_STATUS[plan.error]);
+  const found = await findGame(db, user, b, toki);
+  if (plan.bytes > maxGameBytes(found.game)) throw new HostingError("too_big", PLAN_STATUS.too_big);
 
   const perHour = user.role === "admin" ? null : await limitOf(db, user.id, "uploads_hour", STARTS_PER_HOUR);
   if (perHour !== null) {
@@ -192,7 +202,8 @@ export async function startUpload(deps: Deps, user: HostUser, b: Record<string, 
     if (mine + plan.bytes > mb * 1024 ** 2) throw new HostingError("account_full", 507);
   }
 
-  const { game, created } = await findOrCreateGame(db, user, b, toki, config.domain);
+  const created = !found.game;
+  const game = found.game ?? (await createGame(db, user, found.slug, toki, config.domain));
   const site = await ensureSite(db, game);
   // An upload that was started before and never finished: its files go.
   await db.update("game_builds", `game_id=eq.${game.id}&status=eq.uploading`, { status: "deleting", delete_after: now.toISOString() });
@@ -294,7 +305,7 @@ export async function finishUpload(deps: Deps, user: HostUser, b: Record<string,
   const bytes = objects.reduce((n, o) => n + o.size, 0);
   const has = new Set(objects.map((o) => o.key.slice(`b/${build.id}/`.length)));
   if (!objects.length || !has.has(build.entry)) throw new HostingError("missing_files", 400);
-  if (bytes > MAX_GAME_BYTES || bytes > Number(build.bytes) + 1024) {
+  if (bytes > maxGameBytes(game) || bytes > Number(build.bytes) + 1024) {
     await db.update("game_builds", `id=eq.${build.id}`, { status: "deleting", delete_after: now.toISOString() });
     throw new HostingError("too_big", 413);
   }

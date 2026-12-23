@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { presign, signHeaders } from "../server/r2";
-import { cleanPath, isHostedUrl, isOnToki, isSmallVersion, MAX_GAME_BYTES, planFiles, readTokiJson, siteFor, siteUrl } from "../src/lib/hostingRules";
+import { cleanPath, isHostedUrl, isOnToki, isSmallVersion, MAX_GAME_BYTES, maxGameBytes, planFiles, readTokiJson, siteFor, siteUrl } from "../src/lib/hostingRules";
 import { hashKey, isUploadKey, newKey } from "../server/hosting";
 
 // The examples from AWS's Signature Version 4 documentation for S3.
@@ -49,6 +49,11 @@ describe("files of a hosted game", () => {
   it("keeps games under 100 MB", () => {
     expect(planFiles([{ path: "index.html", size: MAX_GAME_BYTES + 1 }])).toEqual({ error: "too_big" });
     expect(planFiles([])).toEqual({ error: "no_files" });
+    // A game with its own limit
+    expect(maxGameBytes(null)).toBe(MAX_GAME_BYTES);
+    expect(maxGameBytes({ max_mb: null })).toBe(MAX_GAME_BYTES);
+    expect(planFiles([{ path: "index.html", size: MAX_GAME_BYTES + 1 }], null, maxGameBytes({ max_mb: 101 }))).toMatchObject({ entry: "index.html" });
+    expect(planFiles([{ path: "index.html", size: 2 * 1024 ** 2 }], null, maxGameBytes({ max_mb: 1 }))).toEqual({ error: "too_big" });
     expect(planFiles([{ path: "index.html", size: -1 }])).toEqual({ error: "bad_file" });
   });
 });
