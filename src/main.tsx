@@ -1,3 +1,4 @@
+import "./lib/preview"; // first: it swaps the browser's storage in a preview without an account
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
