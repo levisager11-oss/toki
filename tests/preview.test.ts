@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readView, shownView, tabStorage, viewAs } from "../src/lib/preview";
 import { SaveSync, type Cloud, type KeyValue, type SaveData } from "../src/lib/saves";
-import { canCreate, managesGame, type Profile } from "../src/lib/types";
+import { canCreate, managesGame, type Game, type Profile } from "../src/lib/types";
+import { gamesFor } from "../src/lib/games";
+import { canManage, seesPost } from "../src/lib/feedback";
+import { limitsAs, type AdminLimits } from "../src/lib/limits";
 
 /** A browser storage in memory. */
 class MemoryStorage implements Storage {
@@ -143,5 +146,47 @@ describe("the storage without an account", () => {
     page.s.stop();
     expect(page.answers[0]?.keys).toEqual({ level: "9" });
     expect(page.answers[0]?.t).toBeGreaterThan(later);
+  });
+});
+
+describe("what the database only gives admins", () => {
+  const game = (id: string, created_by: string, mod_state: Game["mod_state"] = null) => ({ id, created_by, mod_state }) as Game;
+
+  it("leaves out hidden and waiting games, except a developer's own", () => {
+    const games = [game("1", "a"), game("2", "b"), game("3", "a", "hidden"), game("4", "b", "waiting")];
+    const ids = (list: Game[]) => list.map((g) => g.id).join("");
+    expect(ids(gamesFor(games, null, "a"))).toBe("1234");
+    expect(ids(gamesFor(games, "player", "a"))).toBe("12");
+    expect(ids(gamesFor(games, "creator", "a"))).toBe("123");
+    expect(ids(gamesFor(games, "creator", undefined))).toBe("12");
+  });
+
+  it("leaves out private and hidden feedback, except one's own and that of one's games", () => {
+    const post = (p: { author_id?: string; private?: boolean; hidden?: boolean; game?: string }) =>
+      ({ author_id: p.author_id ?? "x", private: !!p.private, hidden: !!p.hidden, game: p.game ? { slug: "g", title: "G", created_by: p.game } : null });
+    const player = viewAs(admin, "player");
+    const dev = viewAs(admin, "creator");
+    for (const me of [null, player, dev, admin]) expect(seesPost(post({}), me)).toBe(true);
+    for (const kind of [{ private: true }, { hidden: true }]) {
+      expect(seesPost(post(kind), admin)).toBe(true);
+      expect(seesPost(post(kind), null)).toBe(false);
+      expect(seesPost(post(kind), player)).toBe(false);
+      expect(seesPost(post({ ...kind, author_id: "a" }), player)).toBe(true);
+      expect(seesPost(post({ ...kind, game: "a" }), player)).toBe(false);
+      expect(seesPost(post({ ...kind, game: "a" }), dev)).toBe(true);
+      expect(seesPost(post({ ...kind, game: "b" }), dev)).toBe(false);
+    }
+    expect(canManage(post({ game: "a" }), player)).toBe(false);
+  });
+
+  it("shows the limits players and developers have", () => {
+    const row = (key: string, who: string, player: number, creator: number) => ({ key, who, player, creator, min_value: 0, max_value: 0, sort: 0 });
+    const limits = {
+      limits: [row("ideas_day", "both", 3, 6), row("uploads_hour", "creator", 0, 30), row("applications_month", "player", 2, 0), row("party_size", "everyone", 8, 9)],
+      keep: [{ key: "ideas", value: 90, unit: "days", min_value: 1, max_value: 365 }],
+      overrides: [],
+    } as unknown as AdminLimits;
+    expect(limitsAs(limits, "player")).toEqual({ limits: { ideas_day: 3, uploads_hour: 30, applications_month: 2, party_size: 8 }, keep: { ideas: 90 } });
+    expect(limitsAs(limits, "creator")).toEqual({ limits: { ideas_day: 6, uploads_hour: 30, applications_month: 2, party_size: 8 }, keep: { ideas: 90 } });
   });
 });

@@ -4,7 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useVotes } from "../lib/useVotes";
 import {
-  addReply, ago, canManage, deletePost, deleteReply, FeedbackError, getPost, isClosed, KINDS, LIMITS, listReplies, STATUSES,
+  addReply, ago, canManage, deletePost, deleteReply, FeedbackError, getPost, isClosed, KINDS, LIMITS, listReplies, seesPost, STATUSES,
   updatePost, updateReply, type FeedbackPost as Post, type FeedbackReply, type PostChange,
 } from "../lib/feedback";
 import { FixedIn, PostMeta, useStatusLabel, VoteButton } from "../components/FeedbackBits";
@@ -22,7 +22,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function FeedbackPost() {
   const { id = "" } = useParams();
   const { t, lang } = useI18n();
-  const { session, profile } = useAuth();
+  const { session, profile, preview } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const statusLabel = useStatusLabel();
@@ -69,7 +69,7 @@ export function FeedbackPost() {
         <span className="bar" style={{ width: "80%" }} />
       </section>
     );
-  if (post === null)
+  if (post === null || (preview && !seesPost(post, profile)))
     return (
       <div className="msg">
         <p>{t("fb.post.notFound")}</p>
@@ -77,7 +77,7 @@ export function FeedbackPost() {
       </div>
     );
 
-  const me = profile ? { id: profile.id, role: profile.role } : null;
+  const me = profile;
   const isAuthor = !!me && me.id === post.author_id;
   const manager = canManage(post, me);
   const board = post.game ? `/game/${post.game.slug}/feedback` : "/feedback";

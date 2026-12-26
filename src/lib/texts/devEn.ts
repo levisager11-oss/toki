@@ -947,6 +947,8 @@ export const devEn = {
   "an.note": "A play counts after 10 seconds on the game's page, once per device per day. Playtime only counts while the game is on screen and someone is playing (it stops 5 minutes after the last key, click, touch or controller input; 30 minutes for games without Toki's save script v13), and has been counted since November 2026. New and returning players are counted since 30 November 2026, so players from before then count as returning only from their next day.",
   "my.plays30": "Plays, last 30 days",
   "my.time30": "Playtime, last 30 days",
+  "admin.preview": "Preview Toki as…",
+  "admin.previewHelp": "See Toki the way others do. Only this tab changes, and a bar at the top brings you back.",
   "admin.home": "Home page",
   "admin.ideaBanner": "Show “Missing a game you want?”",
   "admin.ideaBannerHelp": "The box where players propose games. Hidden, ideas already sent stay, and “Game ideas” still works.",

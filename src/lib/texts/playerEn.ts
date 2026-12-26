@@ -2,6 +2,7 @@
 // They download with the pages that need them (see page() in src/App.tsx), not on every visit.
 export const playerEn = {
   "login.title": "Log in",
+  "login.previewOff": "This is a preview without an account, so this form can't be sent. Tap “Exit preview” at the top to get back to your account.",
   "login.subtitle": "Keep your game progress on all your devices.",
   "login.email": "Email",
   "login.password": "Password",

@@ -18,6 +18,7 @@ import { InvitePopup } from "./GameInvite";
 import { MessagePopup } from "./MessagePopup";
 import { InstallLink, InstallPopup } from "./InstallApp";
 import { PartyBar } from "./Party";
+import { PreviewBar } from "./PreviewBar";
 import { AgeGate } from "./AgeGate";
 import { keepPush } from "../lib/push";
 import { LEVEL_UP, refreshProgress, useCatalog, useLook, useMyProgress } from "../lib/cosmetics";
@@ -83,7 +84,7 @@ const GAME_PAGE = /^\/game\/[^/]+\/?$/;
 
 export function Layout() {
   const { t, lang, setLang } = useI18n();
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, preview } = useAuth();
   const season = useSeasonLook();
   // From December 26 on, also with the look switched off: it only shows a line then.
   const newYear = useSeason()?.part === "newyear";
@@ -106,8 +107,9 @@ export function Layout() {
   const searchRef = useRef<HTMLInputElement>(null);
   const tabbarRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
+  const previewRef = useRef<HTMLElement>(null);
   useBottomBarFix(tabbarRef);
-  useBarHeights(topRef, tabbarRef);
+  useBarHeights(topRef, tabbarRef, previewRef, !!preview);
   // A device with invite notifications on keeps getting them, for whoever is logged in.
   const myId = profile?.id;
   useEffect(() => {
@@ -227,6 +229,8 @@ export function Layout() {
   );
 
   return (
+    <>
+    {preview && <PreviewBar view={preview} bar={previewRef} />}
     <div className="app">
       {/* Next to a game nothing falls or moves: the device's power is the game's. */}
       {season && <Suspense fallback={null}><SeasonLook part={season.part} still={onGame} /></Suspense>}
@@ -383,6 +387,7 @@ export function Layout() {
         )}
       </nav>
     </div>
+    </>
   );
 }
 
@@ -471,13 +476,17 @@ function LevelUpToast() {
 
 /**
  * Keeps the heights of the top bar and the phone tab bar in --top-h and --tabbar-h (0 when
- * hidden), so a page like the chat can fill exactly the space between them.
+ * hidden), so a page like the chat can fill exactly the space between them. An admin's preview bar
+ * above the top bar counts to it, and is in --preview-h for what sticks to the top of the screen.
  */
-function useBarHeights(top: RefObject<HTMLElement | null>, bar: RefObject<HTMLElement | null>) {
+function useBarHeights(top: RefObject<HTMLElement | null>, bar: RefObject<HTMLElement | null>, preview: RefObject<HTMLElement | null>, previewing: boolean) {
   useEffect(() => {
     const root = document.documentElement.style;
     const update = () => {
-      root.setProperty("--top-h", `${top.current?.offsetHeight ?? 0}px`);
+      const above = preview.current?.offsetHeight ?? 0;
+      root.setProperty("--top-h", `${(top.current?.offsetHeight ?? 0) + above}px`);
+      if (above) root.setProperty("--preview-h", `${above}px`);
+      else root.removeProperty("--preview-h");
       root.setProperty("--tabbar-h", `${bar.current?.offsetHeight ?? 0}px`);
     };
     update();
@@ -485,8 +494,9 @@ function useBarHeights(top: RefObject<HTMLElement | null>, bar: RefObject<HTMLEl
     const ro = new ResizeObserver(update);
     if (top.current) ro.observe(top.current);
     if (bar.current) ro.observe(bar.current);
+    if (preview.current) ro.observe(preview.current);
     return () => ro.disconnect();
-  }, [top, bar]);
+  }, [top, bar, preview, previewing]);
 }
 
 /** true while the browser has no internet connection. */

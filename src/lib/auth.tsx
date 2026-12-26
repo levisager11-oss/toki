@@ -69,8 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // This account's limits (ideas a day, ...), which the texts show; again after a role change.
   const role = profile?.role;
   useEffect(() => {
-    if (ready && (!userId || role)) void loadLimits();
-  }, [ready, userId, role]);
+    if (ready && (!userId || role)) void loadLimits(preview === "guest" ? null : preview);
+  }, [ready, userId, role, preview]);
 
   useEffect(() => {
     if (!userId) {

@@ -2254,3 +2254,32 @@ article > :is(.page-hero, .page-head) { margin-bottom: 24px; }
 .mod-creation { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0; }
 .mod-creation img { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--fg); flex: none; }
 .mod-creation .check { display: block; }
+
+/* An admin looks at Toki as someone else (src/components/PreviewBar.tsx): the bar stays on top of
+   every page, over all but a game that fills the screen. Its height is in --preview-h. */
+.preview-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 8px 14px; background: var(--fg); color: var(--bg); font-size: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 7px) max(16px, env(safe-area-inset-right, 0px)) 7px max(16px, env(safe-area-inset-left, 0px)); }
+.preview-as { font-weight: 700; white-space: nowrap; }
+.preview-views { display: flex; border: 1px solid var(--bg); }
+.preview-views button, .preview-exit { font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; border: 0; padding: 5px 12px; min-height: 32px; }
+.preview-views button { background: none; color: inherit; }
+.preview-views button + button { border-left: 1px solid var(--bg); }
+.preview-views button.on { background: var(--bg); color: var(--fg); }
+.preview-note { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.3; }
+.preview-exit { display: inline-flex; align-items: center; gap: 7px; background: var(--accent); color: var(--accent-ink); }
+.preview-exit span { font-size: 18px; line-height: 1; }
+.preview-bar :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.preview-bar + .app { min-height: calc(100vh - var(--preview-h, 0px)); }
+.preview-bar + .app .side { top: var(--preview-h, 0px); height: calc(100vh - var(--preview-h, 0px)); }
+.admin-preview { margin-top: 20px; }
+@media (min-width: 861px) {
+  .preview-bar + .app .section-nav { top: var(--preview-h, 0px); }
+  .preview-bar + .app .content section[id] { scroll-margin-top: calc(72px + var(--preview-h, 0px)); }
+}
+@media (max-width: 860px) {
+  .preview-bar { flex-wrap: wrap; }
+  .preview-as { display: none; }
+  .preview-views { order: 3; flex: 1 1 100%; }
+  .preview-views button { flex: 1; padding-inline: 6px; }
+  .preview-bar + .app .top { top: var(--preview-h, 0px); padding-top: 10px; }
+}

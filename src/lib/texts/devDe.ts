@@ -949,6 +949,8 @@ export const devDe: Record<GroupKey["dev"], string> = {
   "an.note": "Ein Besuch zählt nach 10 Sekunden auf der Seite des Spiels, einmal pro Gerät und Tag. Spielzeit zählt nur, solange das Spiel auf dem Bildschirm ist und jemand spielt (sie stoppt 5 Minuten nach der letzten Taste, dem letzten Klick, Tippen oder Controller-Input; 30 Minuten bei Spielen ohne Tokis Speicher-Skript v13), und wird seit November 2026 gemessen. Neue und wiederkehrende Spieler werden seit dem 30. November 2026 gezählt; Spieler von vorher zählen erst ab ihrem nächsten Tag als wiederkehrend.",
   "my.plays30": "Gespielt, letzte 30 Tage",
   "my.time30": "Spielzeit, letzte 30 Tage",
+  "admin.preview": "Toki ansehen als …",
+  "admin.previewHelp": "Sieh Toki so, wie andere es sehen. Nur dieser Tab ändert sich, und eine Leiste oben bringt dich zurück.",
   "admin.home": "Startseite",
   "admin.ideaBanner": "„Fehlt dir ein Spiel?“ anzeigen",
   "admin.ideaBannerHelp": "Der Kasten, in dem Spieler Spiele vorschlagen. Ausgeblendet bleiben gesendete Ideen erhalten, und „Spielideen“ geht weiter.",

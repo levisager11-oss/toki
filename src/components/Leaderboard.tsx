@@ -3,10 +3,9 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
-import { canManage } from "../lib/feedback";
 import { formatScore, leaderboard, removeScore, submitScore, validScore, type ScoreRow } from "../lib/social";
 import { dailyChanged, formatLeft, msUntilNextDay, msUntilNextWeek, periodLeaderboard, useDaily, useMinuteClock, utcDay } from "../lib/daily";
-import type { Game } from "../lib/types";
+import { managesGame, type Game } from "../lib/types";
 import { allBoards, boardLabel, MAIN, sentBoard, type Board } from "../lib/boardRules";
 import { Avatar } from "./Avatar";
 import { Name } from "./Looks";
@@ -135,7 +134,7 @@ export function Leaderboard({ game, version, last, boards }: { game: Game; versi
   // Removing a score takes two taps: the first asks "Sure?".
   const [removing, setRemoving] = useState<string | null>(null);
   const me = session?.user.id;
-  const manager = canManage({ game: { slug: game.slug, title: game.title, created_by: game.created_by } }, profile);
+  const manager = managesGame(profile, game);
   const daily = useDaily(me);
   const isDaily = !!daily && daily.game_id === game.id;
   const [picked, setPicked] = useState<{ game: string; tab: Tab } | null>(null);

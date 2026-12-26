@@ -2,6 +2,7 @@
 // A favorite also counts as a public like. When logged in, favorites follow the account.
 import { useCallback, useEffect, useState } from "react";
 import { claimLikes, myLikes, setLike } from "./games";
+import { PREVIEW } from "./preview";
 import { cachedGames, invalidateGames, patchGame } from "./useGames";
 import type { Game } from "./types";
 
@@ -64,6 +65,7 @@ function withLikes(g: Game, likes: number): Game {
 }
 
 function sendLike(game: Pick<Game, "id" | "slug">, on: boolean) {
+  if (PREVIEW === "guest") return; // an admin's preview: the like shows, but doesn't count
   setLike(game.id, visitorId(), on).then((n) => {
     if (n === null) return; // offline: syncLikes retries on the next visit
     const synced = read(SYNCED_KEY).filter((s) => s !== game.slug);

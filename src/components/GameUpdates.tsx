@@ -4,7 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { ago } from "../lib/feedback";
 import { groupReleases, listReleases, type Release } from "../lib/releases";
-import type { Game } from "../lib/types";
+import { managesGame, type Game } from "../lib/types";
 import { Notes } from "./ReleaseCard";
 
 /** "What's new" on a game's page: its latest update. The developer is invited to post the first one. */
@@ -14,7 +14,7 @@ export function GameUpdates({ game }: { game: Game }) {
   const [latest, setLatest] = useState<Release | null | undefined>(undefined);
   const [smalls, setSmalls] = useState<Release[]>([]); // small updates newer than `latest`
   const page = `/game/${game.slug}/updates`;
-  const manager = !!profile && (profile.role === "admin" || profile.id === game.created_by);
+  const manager = managesGame(profile, game);
   // Long notes are cut to a few lines, with "Show more" to read them here.
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);

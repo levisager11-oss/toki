@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { PREVIEW, type PreviewView } from "./preview";
 import type { Game } from "./types";
 
 const SELECT = "*, author:profiles!games_created_by_fkey(username), stats:game_stats(plays, likes, reviews, stars)";
@@ -6,7 +7,18 @@ const SELECT = "*, author:profiles!games_created_by_fkey(username), stats:game_s
 export async function listGames(): Promise<Game[]> {
   const { data, error } = await supabase.from("games").select(SELECT).order("created_at", { ascending: false });
   if (error) throw error;
-  return data as Game[];
+  if (!PREVIEW) return data as Game[];
+  const { data: me } = await supabase.auth.getSession();
+  return gamesFor(data as Game[], PREVIEW, me.session?.user.id);
+}
+
+/**
+ * The games an admin's preview shows (src/lib/preview.ts): the database gives admins the hidden and
+ * waiting games too, which otherwise only their own developers see.
+ */
+export function gamesFor(games: Game[], view: PreviewView | null, userId?: string): Game[] {
+  if (!view) return games;
+  return games.filter((g) => !g.mod_state || (view === "creator" && !!userId && g.created_by === userId));
 }
 
 export async function getGame(slug: string): Promise<Game | null> {
@@ -24,6 +36,7 @@ export async function setGameSizeLimit(gameId: string, mb: number | null): Promi
 
 /** Counts a play (once per browser, game and day), with what led to it (src/lib/sources.ts). */
 export async function recordPlay(gameId: string, visitor: string, source?: string) {
+  if (PREVIEW === "guest") return; // an admin looking around isn't a visitor
   await supabase.rpc("record_play", { p_game: gameId, p_visitor: visitor, ...(source ? { p_source: source } : {}) });
 }
 

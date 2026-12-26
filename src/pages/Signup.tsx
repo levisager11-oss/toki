@@ -11,6 +11,10 @@ import { isCaptchaError, useCaptcha } from "../lib/captcha";
 import { ageOf, bornValue, MIN_AGE, PARENT_AGE, rememberTooYoung, tooYoungHere } from "../lib/account";
 import { BirthFields } from "../components/BirthFields";
 import { PageHead } from "../components/PageHead";
+import { PREVIEW } from "../lib/preview";
+
+// An admin looking at Toki without an account (src/lib/preview.ts): the form shows, but can't be sent.
+const OFF = PREVIEW === "guest";
 
 export function Signup() {
   const { t } = useI18n();
@@ -38,6 +42,7 @@ export function Signup() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (OFF) return;
     setErr("");
     const code = invite.trim();
     const name = username.trim().toLowerCase();
@@ -141,7 +146,8 @@ export function Signup() {
         <p className="hint">
           {inlineLinks(t("signup.agree"))}
         </p>
-        <button className="btn primary" disabled={busy}>{busy ? t("loading") : t("signup.submit")}</button>
+        {OFF && <p className="check warn">{t("login.previewOff")}</p>}
+        <button className="btn primary" disabled={busy || OFF}>{busy ? t("loading") : t("signup.submit")}</button>
       </form>
       <p className="alt">{t("signup.haveAccount")} <Link to={`/login${location.search}`}>{t("nav.login")}</Link></p>
     </section>

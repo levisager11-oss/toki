@@ -12,6 +12,7 @@ import { useGameEvents, usePlaytime } from "../lib/analytics";
 import { cameFrom, playSource } from "../lib/sources";
 import { listed, useGames } from "../lib/useGames";
 import { useStanding } from "../lib/moderation";
+import { managesGame } from "../lib/types";
 import { browserStorage, useSaveBridge } from "../lib/saves";
 import { listenForPickup, needsPickup, readList } from "../lib/movedSaves";
 import { matchIsolation } from "../lib/isolation";
@@ -274,7 +275,7 @@ export function GamePage() {
   };
   const desc = (lang === "de" && game.description_de) || game.description;
   const controls = (lang === "de" && game.controls_de) || game.controls;
-  const canEdit = profile && (profile.role === "admin" || profile.id === game.created_by);
+  const canEdit = managesGame(profile, game);
   // Same category first, then the most played.
   const more = games
     .filter((g) => g.id !== game.id && listed(g))

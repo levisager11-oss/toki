@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
 import { findGame } from "../lib/games";
 import { useVotes } from "../lib/useVotes";
-import { KINDS, listPosts, PAGE, type FeedbackKind, type FeedbackPost, type Sort, type StatusFilter } from "../lib/feedback";
+import { KINDS, listPosts, PAGE, seesPost, type FeedbackKind, type FeedbackPost, type Sort, type StatusFilter } from "../lib/feedback";
 import { FeedbackForm } from "../components/FeedbackForm";
 import { ListSkeleton, PostRow } from "../components/FeedbackBits";
 import { useTitle } from "../lib/useTitle";
@@ -18,7 +18,7 @@ const asKind = (v: string | null) => (KINDS as readonly string[]).includes(v ?? 
 export function FeedbackBoard() {
   const { slug } = useParams();
   const { t } = useI18n();
-  const { session } = useAuth();
+  const { session, profile, preview } = useAuth();
   const { games, error: gamesError } = useGames();
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,7 +31,8 @@ export function FeedbackBoard() {
   const game = slug ? findGame(games, slug) : undefined;
   // undefined while the game is still loading; null for Toki itself
   const gameId = slug ? game?.id : null;
-  const [posts, setPosts] = useState<FeedbackPost[] | null>(null);
+  const [loaded, setPosts] = useState<FeedbackPost[] | null>(null);
+  const posts = useMemo(() => (preview && loaded ? loaded.filter((p) => seesPost(p, profile)) : loaded), [loaded, preview, profile]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
@@ -66,10 +67,10 @@ export function FeedbackBoard() {
     }, { replace: true });
 
   const loadMore = async () => {
-    if (!posts || gameId === undefined) return;
+    if (!loaded || gameId === undefined) return;
     setLoadingMore(true);
     try {
-      const page = await listPosts({ gameId, kind, status, sort, offset: posts.length });
+      const page = await listPosts({ gameId, kind, status, sort, offset: loaded.length });
       setPosts((p) => {
         const have = new Set(p?.map((x) => x.id));
         return [...(p ?? []), ...page.filter((x) => !have.has(x.id))];

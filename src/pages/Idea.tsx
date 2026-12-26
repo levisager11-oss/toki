@@ -66,7 +66,9 @@ export function Idea() {
         <span className="bar" style={{ width: "80%" }} />
       </section>
     );
-  if (idea === null)
+  const dev = canCreate(profile);
+  // The database gives players only their own ideas, but an admin looking at Toki as a player any.
+  if (idea === null || (!dev && idea.author_id !== me))
     return (
       <div className="msg">
         <p>{t("idea.notFound")}</p>
@@ -74,7 +76,6 @@ export function Idea() {
       </div>
     );
 
-  const dev = canCreate(profile);
   const admin = profile?.role === "admin";
   const isAuthor = me === idea.author_id;
   const isClaimer = !!me && me === idea.claimed_by;
