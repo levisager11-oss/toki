@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { ago } from "../lib/feedback";
 import { myApplication, type Application } from "../lib/applications";
@@ -7,11 +8,12 @@ import { myApplication, type Application } from "../lib/applications";
 /** On a player's account page: how to become a developer, or where their application stands. */
 export function DeveloperCard({ children }: { children?: ReactNode }) {
   const { t, lang } = useI18n();
+  const userId = useAuth().profile?.id;
   const [app, setApp] = useState<Application | null | undefined>(undefined);
 
   useEffect(() => {
-    myApplication().then(setApp).catch(() => setApp(null));
-  }, []);
+    if (userId) myApplication(userId).then(setApp).catch(() => setApp(null));
+  }, [userId]);
 
   if (app === undefined) return null;
   return (

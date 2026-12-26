@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { useI18n } from "../lib/i18n";
-import { endPreview, startPreview, VIEWS, type PreviewView } from "../lib/preview";
+import { endPreview, separatesGames, startPreview, VIEWS, type PreviewView } from "../lib/preview";
 
 /**
  * On top of every page while an admin looks at Toki as someone else (src/lib/preview.ts): whose
@@ -8,6 +8,7 @@ import { endPreview, startPreview, VIEWS, type PreviewView } from "../lib/previe
  */
 export function PreviewBar({ view, bar }: { view: PreviewView; bar: Ref<HTMLElement> }) {
   const { t } = useI18n();
+  const note = view !== "guest" ? "preview.noteAccount" : separatesGames() ? "preview.noteGuest" : "preview.noteGuestGames";
   return (
     <section className="preview-bar" aria-label={t("preview.as")} ref={bar}>
       <span className="preview-as">{t("preview.as")}</span>
@@ -18,7 +19,7 @@ export function PreviewBar({ view, bar }: { view: PreviewView; bar: Ref<HTMLElem
           </button>
         ))}
       </div>
-      <p className="preview-note">{t(view === "guest" ? "preview.noteGuest" : "preview.noteAccount")}</p>
+      <p className="preview-note">{t(note)}</p>
       <button type="button" className="preview-exit" onClick={endPreview}>
         <span aria-hidden="true">×</span>{t("preview.exit")}
       </button>

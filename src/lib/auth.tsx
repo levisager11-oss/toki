@@ -9,7 +9,7 @@ import { forgetPush } from "./push";
 import { useBadgeUpdates } from "./useBadges";
 import { loadLimits } from "./limits";
 import { ageNeeded } from "./account";
-import { PREVIEW, shownView, viewAs, type PreviewView } from "./preview";
+import { endPreview, PREVIEW, shownView, viewAs, type PreviewView } from "./preview";
 import type { Profile } from "./types";
 
 interface AuthState {
@@ -61,6 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const userId = session?.user.id;
   const preview = shownView(PREVIEW, { ready, loggedIn: !!userId, role: account?.role });
+  // A view an admin left in this tab, and someone else logged in here: it isn't theirs, so end it.
+  const leftOver = !!account && account.role !== "admin" && !!PREVIEW;
+  useEffect(() => {
+    if (leftOver) endPreview();
+  }, [leftOver]);
   useEffect(() => {
     if (ready) syncAccountLikes(userId ?? null);
     if (ready) claimGuestAchievements(userId ?? null);

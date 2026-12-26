@@ -13,6 +13,7 @@ import { cameFrom, playSource } from "../lib/sources";
 import { listed, useGames } from "../lib/useGames";
 import { useStanding } from "../lib/moderation";
 import { managesGame } from "../lib/types";
+import { PREVIEW } from "../lib/preview";
 import { browserStorage, useSaveBridge } from "../lib/saves";
 import { listenForPickup, needsPickup, readList } from "../lib/movedSaves";
 import { matchIsolation } from "../lib/isolation";
@@ -89,7 +90,7 @@ export function GamePage() {
   // (src/lib/movedSaves.ts). Decided once per game, before the game starts.
   const [recentAtOpen] = useState(() => readList(browserStorage, "toki.recent"));
   const [pickup, setPickup] = useState<{ id: string; pending: boolean } | null>(null);
-  if (game && authReady && pickup?.id !== game.id) setPickup({ id: game.id, pending: needsPickup(game, userId, browserStorage, recentAtOpen) });
+  if (game && authReady && pickup?.id !== game.id) setPickup({ id: game.id, pending: PREVIEW !== "guest" && needsPickup(game, userId, browserStorage, recentAtOpen) });
   const pickingUp = !!game && pickup?.id === game.id && pickup.pending;
   const boards = useBoards(game?.id);
   const scores = useScoreBridge(gameFrame, game, userId, boards);
@@ -336,6 +337,9 @@ export function GamePage() {
           {!pickingUp && !tooYoung && !askAge && <iframe
             ref={gameFrame}
             key={frameKey}
+            // Previewed without an account: a storage of its own, so the game starts fresh and the
+            // progress it keeps in this browser stays as it is (not in every browser: PreviewBar).
+            {...(PREVIEW === "guest" ? { credentialless: "" } : null)}
             src={src}
             title={game.title}
             allow={`fullscreen; autoplay; gamepad;${isolated ? " cross-origin-isolated;" : ""} clipboard-write; screen-wake-lock`}

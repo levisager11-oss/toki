@@ -20,9 +20,10 @@ export function Apply() {
   const [err, setErr] = useState("");
   const [sent, setSent] = useState(false);
 
+  const userId = profile?.id;
   useEffect(() => {
-    myApplication().then(setApp).catch(() => setApp(null));
-  }, []);
+    if (userId) myApplication(userId).then(setApp).catch(() => setApp(null));
+  }, [userId]);
   // Approved while this tab was open: the account may already be a developer, so load it again (once).
   const reloaded = useRef(false);
   useEffect(() => {

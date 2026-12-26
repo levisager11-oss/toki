@@ -21,7 +21,7 @@ const TOKI = "toki";
 export function FeedbackInbox() {
   const { t, lang } = useI18n();
   useTitle(t("fb.inbox.title"));
-  const { profile } = useAuth();
+  const { profile, preview } = useAuth();
   const { games, error: gamesError } = useGames();
   const statusLabel = useStatusLabel();
   const [posts, setPosts] = useState<FeedbackPost[] | null>(null);
@@ -98,7 +98,8 @@ export function FeedbackInbox() {
         </div>
       ) : (
         <>
-          <SummaryButton key={game} label={t("fb.inbox.aiSummary")} load={() => summarizeInbox(game || null, lang)} />
+          {/* For all games at once, the server would give an admin's preview everyone's feedback. */}
+          {(game || !preview) && <SummaryButton key={game} label={t("fb.inbox.aiSummary")} load={() => summarizeInbox(game || null, lang)} />}
           <PromptButton key={`p${promptFor}`} gameId={promptFor} />
           <div className="fb-tiles">
             {tile("reply", summary.needsReply, t("fb.inbox.needsReply"), onlyNeedsReply, () => {

@@ -3,6 +3,7 @@
 // instructions and the answer format with each message, and nothing is saved on Toki for it.
 // Rules and checks: supabase/migrations/20270104090000_game_ai_open_use.sql. The game's side: gameAi.ts.
 import { supabase } from "./supabase";
+import { PREVIEW } from "./preview";
 import type { Billing } from "./creditApi";
 
 export interface BotModel {
@@ -66,7 +67,8 @@ export async function myGameAi(gameId: string): Promise<MyGameAi> {
   const d = data as MyGameAi;
   return {
     ...d,
-    open: d.open !== false,
+    // Always open for admins: one looking at Toki as a developer sees what developers have.
+    open: PREVIEW ? (await adminGameAi()).open : d.open !== false,
     models: models(d.models),
     uses: uses(d.uses),
     limit: d.limit === null ? null : num(d.limit),

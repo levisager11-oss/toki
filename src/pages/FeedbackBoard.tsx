@@ -149,7 +149,7 @@ export function FeedbackBoard() {
         <p className="msg">{t("error")}</p>
       ) : !posts ? (
         <ListSkeleton />
-      ) : posts.length === 0 ? (
+      ) : posts.length === 0 && !(preview && hasMore) ? (
         <p className="msg fb-empty">{t(!kind && status === "active" ? "fb.emptyFirst" : "fb.empty")}</p>
       ) : (
         <>

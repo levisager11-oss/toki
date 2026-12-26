@@ -95,13 +95,18 @@ export async function listPosts({ gameId, kind, status = "active", sort = "top",
   return data as FeedbackPost[];
 }
 
-/** How many posts about this game are still being worked on. */
-export async function countActive(gameId: string): Promise<number> {
-  const { count, error } = await supabase
+/**
+ * How many posts about this game are still being worked on. `seenBy`: only those this account could
+ * see without managing the game (seesPost), for an admin's preview.
+ */
+export async function countActive(gameId: string, seenBy?: string): Promise<number> {
+  let q = supabase
     .from("feedback_posts")
     .select("id", { count: "exact", head: true })
     .eq("game_id", gameId)
     .in("status", ACTIVE);
+  if (seenBy) q = q.or(`and(private.eq.false,hidden.eq.false),author_id.eq.${seenBy}`);
+  const { count, error } = await q;
   if (error) throw fail(error);
   return count ?? 0;
 }

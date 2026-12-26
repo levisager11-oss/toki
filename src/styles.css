@@ -2271,6 +2271,7 @@ article > :is(.page-hero, .page-head) { margin-bottom: 24px; }
 .preview-bar :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .preview-bar + .app { min-height: calc(100vh - var(--preview-h, 0px)); }
 .preview-bar + .app .side { top: var(--preview-h, 0px); height: calc(100vh - var(--preview-h, 0px)); }
+.preview-bar + .app .docs h2 { scroll-margin-top: calc(130px + var(--preview-h, 0px)); }
 .admin-preview { margin-top: 20px; }
 @media (min-width: 861px) {
   .preview-bar + .app .section-nav { top: var(--preview-h, 0px); }

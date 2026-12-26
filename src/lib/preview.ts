@@ -33,8 +33,8 @@ export function readView(get: () => string | null): PreviewView | null {
 /**
  * A localStorage for the view without an account. It is kept in the tab (so it lasts through a
  * reload) and starts empty, in the browser's language. When a game last saved is still noted in
- * the real one: games keep their own storage, so a game played in the preview has newer progress
- * than the account. Without the note it would replace the account's progress the next time the
+ * the real one: where games keep their own storage (separatesGames), a game played in the preview
+ * has newer progress than the account. Without the note it would replace the account's progress the next time the
  * admin plays; with it, Toki hands the game the account's again.
  */
 export function tabStorage(tab: Storage, real: Storage): Storage {
@@ -60,6 +60,12 @@ export function tabStorage(tab: Storage, real: Storage): Storage {
     clear: () => keys().forEach((k) => tab.removeItem(k)),
   };
 }
+
+/**
+ * Whether a game gets a storage of its own too in the view without an account: its frame is
+ * "credentialless" then (GamePage.tsx), which Safari and Firefox don't know.
+ */
+export const separatesGames = () => typeof HTMLIFrameElement !== "undefined" && "credentialless" in HTMLIFrameElement.prototype;
 
 function start(): PreviewView | null {
   if (typeof window === "undefined") return null;

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { supabase } from "./supabase";
 import { shrinkPicture } from "./chatPictures";
+import { PREVIEW } from "./preview";
 import type { Game } from "./types";
 
 export const CREATIONS_BUCKET = "creations";
@@ -166,8 +167,12 @@ export const listCreations = (gameId: string, list: CreationList, after: string 
 export const playerCreations = (userId: string, after: string | null = null, limit = 12) =>
   rpc<CreationPage<CreationRow>>("player_creations", { p_user: userId, p_after: after, p_limit: limit });
 
-export const getCreation = (gameId: string, id: string) =>
-  rpc<CreationRow & { data_file: string }>("get_creation", { p_game: gameId, p_id: id });
+export async function getCreation(gameId: string, id: string) {
+  const c = await rpc<CreationRow & { data_file: string }>("get_creation", { p_game: gameId, p_id: id });
+  // Moderators get hidden ones too, but not while an admin looks at Toki as someone else.
+  if (PREVIEW && c.hidden && !c.mine) throw new CreationError("gone");
+  return c;
+}
 
 /** Moderators: a reported creation by its ref, or null when it is gone. */
 export const creationForMod = (ref: string) => rpc<CreationRow | null>("mod_creation_info", { p_ref: ref });
