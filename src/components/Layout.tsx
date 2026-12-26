@@ -428,7 +428,7 @@ function useModHeartbeat(on: boolean, counts: ModCounts | null, lang: "en" | "de
   useEffect(() => {
     if (!on) return;
     // Hidden games' addresses follow the database (cheap when nothing changed).
-    syncSites();
+    void syncSites();
     if (!waiting || !termsApply("moderation")) return;
     let last = 0;
     try {

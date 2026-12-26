@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useI18n } from "../lib/i18n";
 import { ago } from "../lib/feedback";
+import { useAuth } from "../lib/auth";
 import { useDraft } from "../lib/useDraft";
 import { SUPPORT_MAX, supportErrorKey, type SupportChat } from "../lib/supportChat";
 import { Linkify } from "./Linkify";
@@ -16,7 +17,9 @@ export function SupportThread({ chat, forMod, onSend, onClose }: {
   onClose: () => Promise<void>;
 }) {
   const { t, lang } = useI18n();
-  const [text, setText] = useDraft(`support.${forMod ? chat?.id : "mine"}`);
+  // Per account: the next one to log in on this device must not see it.
+  const { session } = useAuth();
+  const [text, setText] = useDraft(`support.${forMod ? chat?.id : "mine"}.${session?.user.id}`);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // Closing takes two taps: the first asks "Sure?".

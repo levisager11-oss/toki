@@ -68,23 +68,33 @@ begin
   execute replace(v_def, '''mod_game''', '''mod_game'', ''support''');
 end $$;
 
--- One notification per chat until it is read, so a few messages in a row don't ring each time.
+-- One notification until it is read, so a few messages in a row don't ring each time: for the
+-- player per chat, for moderators per player (p_from), or closing and starting again and again
+-- would ring them each time. It then leads to the newest chat.
 -- Without an actor: the player must not learn who answered, and a moderator who blocked the player
 -- still hears about the chat.
-create function public.support_notify(p_user uuid, p_chat uuid, p_event text, p_from text default null) returns void
+create function public.support_notify(p_user uuid, p_chat uuid, p_event text, p_from uuid default null) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not exists (select 1 from public.notifications where user_id = p_user and kind = 'support' and read_at is null
-      and data->>'chat' = p_chat::text and data->>'event' = p_event) then
-    perform public.notify(p_user, 'support', null, jsonb_strip_nulls(jsonb_build_object('chat', p_chat, 'event', p_event, 'from', p_from)));
+  if p_from is not null then
+    update public.notifications set data = data || jsonb_build_object('chat', p_chat)
+      where user_id = p_user and kind = 'support' and read_at is null and data->>'event' = p_event and data->>'user' = p_from::text;
+  else
+    perform 1 from public.notifications where user_id = p_user and kind = 'support' and read_at is null
+      and data->>'chat' = p_chat::text and data->>'event' = p_event;
+  end if;
+  if not found then
+    perform public.notify(p_user, 'support', null, jsonb_strip_nulls(jsonb_build_object('chat', p_chat, 'event', p_event,
+      'user', p_from, 'from', (select username from public.profiles where id = p_from))));
   end if;
 end $$;
-revoke execute on function public.support_notify(uuid, uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.support_notify(uuid, uuid, text, uuid) from public, anon, authenticated;
 
 create function public.support_read(p_chat uuid) returns void
 language sql security definer set search_path = '' as $$
   update public.notifications set read_at = now()
-    where user_id = auth.uid() and kind = 'support' and read_at is null and data->>'chat' = p_chat::text
+    where user_id = auth.uid() and kind = 'support' and read_at is null
+      and (data->>'chat' = p_chat::text or data->>'user' = (select user_id::text from public.support_chats where id = p_chat))
 $$;
 revoke execute on function public.support_read(uuid) from public, anon, authenticated;
 
@@ -120,7 +130,6 @@ declare
   v_me uuid := auth.uid();
   v_body text := btrim(coalesce(p_body, ''), E' \t\r\n');
   v_chat uuid;
-  v_name text;
   v_told boolean := false;
   r record;
 begin
@@ -139,7 +148,8 @@ begin
   select id into v_chat from public.support_chats where user_id = v_me and closed_at is null for update;
   if v_chat is null then
     insert into public.support_chats (user_id) values (v_me) returning id into v_chat;
-    delete from public.support_chats where id in (
+    -- Not the ones of the last hour: the limit above counts their messages.
+    delete from public.support_chats where closed_at < now() - interval '1 hour' and id in (
       select id from public.support_chats where user_id = v_me and closed_at is not null order by closed_at desc offset 19);
   end if;
   insert into public.support_messages (chat_id, author_id, from_mod, body) values (v_chat, v_me, false, v_body);
@@ -148,17 +158,16 @@ begin
   update public.support_chats set last_at = now(), last_from_mod = false where id = v_chat;
 
   -- Whoever answers this chat already, else every moderator.
-  select username into v_name from public.profiles where id = v_me;
   for r in
     select p.id from public.profiles p
     where p.id <> v_me and (p.role = 'admin' or (p.moderator and public.moderation_terms_apply()))
       and exists (select 1 from public.support_messages m where m.chat_id = v_chat and m.from_mod and m.author_id = p.id)
   loop
-    perform public.support_notify(r.id, v_chat, 'message', v_name);
+    perform public.support_notify(r.id, v_chat, 'message', v_me);
     v_told := true;
   end loop;
   if not v_told then
-    perform public.support_notify(p.id, v_chat, 'message', v_name) from public.profiles p
+    perform public.support_notify(p.id, v_chat, 'message', v_me) from public.profiles p
       where p.id <> v_me and (p.role = 'admin' or (p.moderator and public.moderation_terms_apply()));
   end if;
   return public.support_view(v_chat);
@@ -287,3 +296,17 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke execute on function public.support_cleanup() from public, anon, authenticated;
 select cron.schedule('close-and-delete-support-chats', '19 4 * * *', 'select public.support_cleanup()');
+
+-- ---------- deleting an account ----------
+
+-- from 20261208090000_review_fixes.sql: moderators' notifications that name the player go too.
+create or replace function public.remove_account(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.party_drop(p_user);
+  with gone as (delete from public.game_likes where visitor = p_user returning game_id)
+    update public.game_stats s set likes = greatest(s.likes - 1, 0) from gone where s.game_id = gone.game_id;
+  delete from public.notifications where (kind = 'support' and data->>'user' = p_user::text) or (kind = 'mod_game' and data->>'dev' = p_user::text);
+  delete from public.games where created_by = p_user;
+  delete from auth.users where id = p_user;
+end $$;

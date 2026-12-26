@@ -44,7 +44,7 @@ export function Contact() {
         </>
       ) : (
         <>
-          {err ? <p className="error" role="alert">{t("error")}</p> : chat === undefined ? <p className="msg" aria-busy="true">{t("loading")}</p> : (
+          {chat === undefined ? (err ? <p className="error" role="alert">{t("error")}</p> : <p className="msg" aria-busy="true">{t("loading")}</p>) : (
             <SupportThread chat={chat} onSend={async (body) => setChat(await sendSupport(body))}
               onClose={async () => {
                 if (chat) await closeSupport(chat.id);

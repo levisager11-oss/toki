@@ -164,7 +164,7 @@ describe("notifications", () => {
   it("go to all moderators first, then to whoever answers; one at a time per chat", async () => {
     const c = await send(player, "Hello");
     await send(player, "Anyone?");
-    expect(await notes(mod)).toEqual([{ read: false, data: { chat: c.id, event: "message", from: player.username } }]);
+    expect(await notes(mod)).toEqual([{ read: false, data: { chat: c.id, event: "message", user: player.id, from: player.username } }]);
     expect(await notes(admin)).toHaveLength(1);
     expect(await notes(player)).toHaveLength(0);
     // opening the chat reads it
@@ -235,5 +235,37 @@ describe("deletion and the download of one's data", () => {
     const mods = await rpc<{ support_chats: unknown[]; support_answers: { body: string }[] }>(mod, "export_my_data");
     expect(mods.support_chats).toEqual([]);
     expect(mods.support_answers).toMatchObject([{ body: "Hi" }]);
+  });
+});
+
+describe("closing and starting again and again", () => {
+  it("doesn't get around the limit, and rings moderators once", async () => {
+    let failed = "";
+    let last = "";
+    for (let i = 0; i < 35 && !failed; i++) {
+      try {
+        last = (await send(player, `Hi ${i}`)).id;
+        await close(player, last);
+      } catch (e) {
+        failed = `${i} ${(e as Error).message}`;
+      }
+    }
+    expect(failed).toBe("30 rate_limited:support_hour");
+    const about = (await notes(admin)).filter((n) => n.data.user === player.id);
+    expect(about).toEqual([{ data: { event: "message", chat: last, user: player.id, from: player.username }, read: false }]);
+    // An hour later the older ones go, except the newest 20.
+    await t.admin("update support_chats set closed_at = closed_at - interval '2 hours' where user_id = $1", [player.id]);
+    await t.admin("update support_messages set created_at = created_at - interval '2 hours' where author_id = $1", [player.id]);
+    await send(player, "Later");
+    expect(await t.admin("select 1 from support_chats where user_id = $1", [player.id])).toHaveLength(20);
+    // Opening any of the player's chats reads what was said about them.
+    await open(admin, last);
+    expect((await notes(admin)).filter((n) => n.data.user === player.id && !n.read)).toHaveLength(0);
+  });
+
+  it("a deleted player's name goes from the moderators' notifications", async () => {
+    await send(player, "Hello");
+    await t.as(player, "select delete_account()");
+    expect((await notes(admin)).filter((n) => n.data.from === player.username)).toHaveLength(0);
   });
 });

@@ -90,7 +90,9 @@ export function useSupportChanges(chat: string | "all" | null | undefined, chang
       hiddenAt = 0;
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", on);
     return () => {
+      window.removeEventListener("online", on);
       document.removeEventListener("visibilitychange", onVisible);
       supabase.removeChannel(channel);
     };

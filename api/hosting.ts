@@ -113,9 +113,11 @@ export async function GET(request: Request) {
       return failed(e);
     }
   }
-  const w = await who(request);
+  const w = await who(request, true);
   if (w instanceof Response) return w;
   const { config, source } = await r2Config(w.db, w.serviceKey);
+  // A moderator who isn't a developer only needs to know which games are on Toki.
+  if (w.user.role === "player") return json({ enabled: false, domain: config?.domain ?? null, maxBytes: 0 });
   const out: Record<string, unknown> = { enabled: !!config, domain: config?.domain ?? null, maxBytes: MAX_GAME_BYTES };
   // One-click add: which AI adds leaderboard code ("off" when it isn't set up).
   out.quickCode = (await featureOn(w.db, "connect_quick")) ? "strong" : "off";

@@ -22,6 +22,7 @@ import {
   modErrorKey, modGame, modGames, modLog, modPlayer, modPlayerDetails, modPlayers, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
   PLAYER_SORTS, SANCTION_REASONS, setModerator, setRating, setReview, setWord, showGame, useModCounts, useStanding,
   type HideReason, type ListedPlayer, type ModAction, type ModGame, type ModPlayer, type ModPlayerDetails, type Person, type PlayerSort, type ModSettings, type SanctionKind, type Sanctioned,
+  syncSites,
 } from "../lib/moderation";
 
 const TABS = ["reports", "games", "support", "appeals", "players", "banned", "log", "settings"] as const;
@@ -139,11 +140,17 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const later = !termsApply("moderation");
+  const synced = useRef("");
   useEffect(() => {
     let alive = true;
     modGame(id).then((x) => {
       if (!alive) return;
       setG(x);
+      // Its files may be there while its test address isn't yet: the server catches up, once.
+      if (x?.mod_state === "waiting" && x.hosted_site && !x.test_host && synced.current !== id) {
+        synced.current = id;
+        void syncSites().then(() => modGame(id)).then((y) => alive && y && setG(y), () => {});
+      }
       setAge(x?.min_age ?? null);
       setTags(x?.content_tags ?? []);
     }, () => alive && setG(null));
@@ -154,6 +161,8 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
 
   if (g === undefined) return <p className="msg">{t("loading")}</p>;
   if (g === null) return <p className="msg">{t("game.notFound")}</p>;
+  // Uploaded to Toki, but nothing to play yet. Approved now, its first files would go up unseen.
+  const empty = g.mod_state === "waiting" && !g.test_host && (!!g.hosted_site || isHostedUrl(g.play_url, hosting?.domain));
   const run = async (f: () => Promise<void>, done: string) => {
     setBusy(true);
     setErr("");
@@ -191,11 +200,11 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
       {err && <p className="error" role="alert">{err}</p>}
       {msg && <p className="check good" role="status">{msg}</p>}
 
-      {g.mod_state === "waiting" && !g.test_host && isHostedUrl(g.play_url, hosting?.domain) && <p className="check warn">{t("mod.games.noFiles")}</p>}
+      {empty && <p className="check warn">{t("mod.games.noFiles")}</p>}
       {g.mod_state && (
         <div className="actions">
-          {g.mod_state === "waiting" && <Link to={`/game/${g.slug}`} className="btn">{t("mod.games.play")}</Link>}
-          <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => showGame(g.id, note.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"))}>
+          {g.mod_state === "waiting" && !empty && <Link to={`/game/${g.slug}`} className="btn">{t("mod.games.play")}</Link>}
+          <button type="button" className="btn primary" disabled={busy || empty} onClick={() => run(() => showGame(g.id, note.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"))}>
             {t(g.mod_state === "waiting" ? "mod.games.approve" : "mod.games.show")}
           </button>
         </div>
@@ -261,9 +270,12 @@ function SupportTab({ chatId, open }: { chatId: string | null; open: (id: string
       setErr("");
       setChat(c);
       refreshBadges(); // its notifications are read now
-    }, (e) => setErr(t(supportErrorKey(e))));
+    }, (e) => shown.current === chatId && setErr(t(supportErrorKey(e))));
   }, [chatId, t]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    setErr(""); // of the chat opened before, e.g. one that is deleted by now
+    load();
+  }, [load]);
   // Live while this tab is on screen: messages and closings of every chat.
   useSupportChanges("all", () => {
     load();

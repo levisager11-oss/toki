@@ -158,3 +158,27 @@ describe("the test address of a waiting game", () => {
     expect(await site()).toBe("test-abc");
   });
 });
+
+describe("a waiting game stays out of sight", () => {
+  it("in the feeds of followers and friends, and its release notes too, until it is let through", async () => {
+    const fan = await t.user();
+    await t.as(fan, "select follow_developer($1, true)", [dev.id]);
+    await t.admin("insert into friends (user_id, friend_id) values ($1, $2), ($2, $1)", [fan.id, dev.id]);
+    const g = await add(dev);
+    await t.as(dev, "insert into game_releases (game_id, version, title) values ($1, '1.0', 'First')", [g.id]);
+    await t.admin("insert into activity (user_id, kind, key, game_id) values ($1, 'best', 'best:x', $2)", [dev.id, g.id]);
+    await t.admin("insert into activity (user_id, kind, key, data) values ($1, 'level', 'level', '{\"level\": 5}')", [dev.id]);
+    const feed = async () => (await t.as<{ kind: string }>(fan, "select kind from my_feed()")).map((r) => r.kind).sort();
+    const releases = (who: Who) => t.as(who, "select 1 from game_releases where game_id = $1", [g.id]);
+    expect(await feed()).toEqual(["level"]);
+    for (const [who, rows] of [[fan, 0], [null, 0], [dev, 1], [mod, 1]] as const) expect(await releases(who)).toHaveLength(rows);
+    await show(mod, g.id);
+    expect(await feed()).toEqual(["best", "level", "new_game", "release"]);
+    expect(await releases(null)).toHaveLength(1);
+  });
+
+  it("Toki's own release notes stay public", async () => {
+    await t.admin("insert into game_releases (game_id, version, title) values (null, '99', 'Toki')");
+    expect(await t.as(null, "select 1 from game_releases where game_id is null and version = '99'")).toHaveLength(1);
+  });
+});

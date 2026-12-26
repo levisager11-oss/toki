@@ -157,3 +157,49 @@ begin
   end if;
   execute replace(v_def, '''needs_review'', p.needs_review,', '''needs_review'', p.needs_review and p.role = ''creator'',');
 end $$;
+
+-- ---------- a waiting game stays out of sight ----------
+
+-- The feed of friends and followers: from 20261213090000_reviews_and_feed.sql, now without games
+-- that aren't listed (it reads the games with full rights, so row level security doesn't help).
+create or replace function public.my_feed(p_before timestamptz default null, p_limit integer default 30) returns table (
+  kind text, at timestamptz, user_id uuid, username text, avatar_url text, avatar_seed text,
+  game_id uuid, game_slug text, game_title text, data jsonb
+)
+language sql stable security definer set search_path = '' as $$
+  with me as (select auth.uid() as id),
+  friend_activity as (
+    select a.kind, a.created_at as at, a.user_id, a.game_id, a.data
+    from public.activity a join public.friends f on f.friend_id = a.user_id and f.user_id = (select id from me)
+    where a.created_at > now() - interval '30 days'
+  ),
+  followed_games as (
+    select 'new_game'::text as kind, g.created_at as at, g.created_by as user_id, g.id as game_id, '{}'::jsonb as data
+    from public.games g join public.follows fo on fo.developer_id = g.created_by and fo.follower_id = (select id from me)
+    where g.created_at > now() - interval '60 days'
+  ),
+  followed_updates as (
+    select 'release'::text, r.published_at, g.created_by, g.id,
+      jsonb_build_object('version', r.version, 'title', r.title, 'small', r.small, 'release', r.id)
+    from public.game_releases r join public.games g on g.id = r.game_id
+    join public.follows fo on fo.developer_id = g.created_by and fo.follower_id = (select id from me)
+    where r.published_at > now() - interval '60 days'
+  ),
+  everything as (
+    select * from friend_activity union all select * from followed_games union all select * from followed_updates
+  )
+  select e.kind, e.at, e.user_id, p.username, p.avatar_url, p.avatar_seed, e.game_id, g.slug, g.title, e.data
+  from everything e
+  join public.profiles p on p.id = e.user_id
+  left join public.games g on g.id = e.game_id
+  where e.at < coalesce(p_before, now() + interval '1 minute') and (select id from me) is not null
+    -- not a game that waits for a moderator or is hidden (null: no game, e.g. a new level)
+    and g.mod_state is null
+  order by e.at desc
+  limit least(greatest(coalesce(p_limit, 30), 1), 100)
+$$;
+
+-- A game's release notes are for those who may see the game; Toki's own are for everyone.
+drop policy "releases are public" on public.game_releases;
+create policy "releases of games one can see" on public.game_releases for select
+  using (game_id is null or game_id in (select id from public.games));

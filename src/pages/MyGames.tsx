@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DevBadges } from "../components/DevBadges";
 import { useI18n } from "../lib/i18n";
-import { useGames } from "../lib/useGames";
+import { useGames, useRefreshGames } from "../lib/useGames";
 import { compact, likes, myGameStats, plays } from "../lib/games";
 import { Cover } from "../components/Cover";
 import { useAiStatus } from "../lib/assist";
@@ -25,6 +25,8 @@ export function MyGames() {
   const { t, lang } = useI18n();
   const { profile } = useAuth();
   const { games, error } = useGames({ all: true });
+  // A moderator may have decided since the list was loaded.
+  useRefreshGames(!!games?.some((g) => g.mod_state && g.created_by === profile?.id));
   const ai = useAiStatus();
   const hosting = useHosting();
   const [daily, setDaily] = useState<Record<string, { plays: number[]; seconds: number[] }>>({});
