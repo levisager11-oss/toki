@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Reviews } from "../components/Reviews";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTitle } from "../lib/useTitle";
@@ -7,6 +7,7 @@ import { useAuth } from "../lib/auth";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { markPlayed, visitorId } from "../lib/local";
 import { findGame, plays, recordPlay } from "../lib/games";
+import { testable } from "../lib/hostingRules";
 import { dailyChanged } from "../lib/daily";
 import { useGameEvents, usePlaytime } from "../lib/analytics";
 import { cameFrom, playSource } from "../lib/sources";
@@ -70,7 +71,9 @@ export function GamePage() {
   const fillScreen = pseudoFull || landscapePhone;
   // The page behind the game can't move: the game's script then leaves taps alone (toki-save.js).
   const filled = isFull || fillScreen;
-  const game = findGame(games, slug);
+  // A game that waits for a moderator is played at its test address.
+  const found = findGame(games, slug);
+  const game = useMemo(() => found && testable(found), [found]);
   const standing = useStanding();
   // Games for 16+ or 18+: accounts by their age; visitors (and accounts whose age Toki doesn't
   // know) say they are old enough, once per game and visit.
@@ -289,7 +292,8 @@ export function GamePage() {
         <p className="check warn hidden-note" role="status">
           <b>{t(game.mod_state === "waiting" ? "mod.game.waiting" : "mod.game.hidden")}</b>{" "}
           {game.mod_state === "hidden" && game.mod_reason && t("mod.game.reason", { reason: t(`hide.${game.mod_reason}` as Key) })}{" "}
-          {game.created_by === userId && <Link to="/my-games">{t("mod.game.toMyGames")}</Link>}
+          {game.created_by === userId ? <Link to="/my-games">{t("mod.game.toMyGames")}</Link>
+            : standing.mod && <Link to={`/mod?tab=games&game=${game.id}`}>{t("mod.game.decide")}</Link>}
         </p>
       )}
       <section className={`player ${chatBeside ? "has-party" : ""}`}>

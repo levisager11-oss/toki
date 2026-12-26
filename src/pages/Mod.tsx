@@ -11,6 +11,8 @@ import { ReportsPanel } from "./Reports";
 import { useFeedLine } from "../components/FeedLine";
 import { Stars } from "../components/Looks";
 import { formatDuration } from "../lib/analytics";
+import { useHosting } from "../lib/hosting";
+import { isHostedUrl, testable } from "../lib/hostingRules";
 import { PageHead, TabPanel, Tabs } from "../components/PageHead";
 import {
   answerAppeal, CONTENT_TAGS, HIDE_REASONS, hideGame, LATER_HIDE, LATER_KINDS, lasts, lift, MIN_AGES, MOD_CHANGED, modAppeals, modChanged,
@@ -92,7 +94,7 @@ function GamesTab({ gameId, open }: { gameId: string | null; open: (id: string |
 
   const row = (g: ModGame) => (
     <li key={g.id}>
-      <Cover slug={g.slug} cover={g.cover} image={g.thumbnail_url} />
+      <Cover slug={g.slug} cover={g.cover} image={testable(g).thumbnail_url} />
       <div className="info">
         <button type="button" className="linkish title" onClick={() => open(g.id)}>{g.title}</button>
         <span className="sub">
@@ -122,6 +124,7 @@ function GamesTab({ gameId, open }: { gameId: string | null; open: (id: string |
 /** One game with everything a moderator can do with it. */
 function GameCard({ id, close }: { id: string; close: () => void }) {
   const { t, lang } = useI18n();
+  const hosting = useHosting();
   const reload = useReload();
   const [g, setG] = useState<ModGame | null | undefined>(undefined);
   const [reason, setReason] = useState<HideReason>("rules");
@@ -184,8 +187,10 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
       {err && <p className="error" role="alert">{err}</p>}
       {msg && <p className="check good" role="status">{msg}</p>}
 
+      {g.mod_state === "waiting" && !g.test_host && isHostedUrl(g.play_url, hosting?.domain) && <p className="check warn">{t("mod.games.noFiles")}</p>}
       {g.mod_state && (
         <div className="actions">
+          {g.mod_state === "waiting" && <Link to={`/game/${g.slug}`} className="btn">{t("mod.games.play")}</Link>}
           <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => showGame(g.id, note.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"))}>
             {t(g.mod_state === "waiting" ? "mod.games.approve" : "mod.games.show")}
           </button>
@@ -273,7 +278,7 @@ function AppealsTab() {
                 <ActionLine a={a} />
                 <blockquote>{a.appeal}</blockquote>
                 <p className="sub">{t("mod.appeals.sent", { when: ago(a.appealed_at ?? a.created_at, lang) })}</p>
-                {own ? <p className="sub">{t("mod.appeals.own")}</p> : (
+                {own || (a.kind === "review_on" && profile?.role !== "admin") ? <p className="sub">{t(own ? "mod.appeals.own" : "mod.appeals.adminOnly")}</p> : (
                   <>
                     <textarea
                       rows={2}
@@ -381,7 +386,7 @@ function PlayerList({ open }: { open: (id: string) => void }) {
                   {([["mute", p.banned_until], ["post_ban", p.posting_banned_until], ["suspend", p.suspended_until]] as const)
                     .filter(([, u]) => lasts(u))
                     .map(([k]) => <span key={k} className="st st-planned">{t(`mod.kind.${k}` as Key)}</span>)}
-                  {p.needs_review && <span className="st st-planned">{t("mod.players.reviewShort")}</span>}
+                  {p.role === "creator" && !p.needs_review && <span className="st st-done">{t("mod.players.exempt")}</span>}
                 </span>
               </li>
             ))}
@@ -453,14 +458,17 @@ function PlayerCard({ id }: { id: string }) {
             {lasts(c.until) && p.may_act && <button type="button" className="btn small" disabled={busy} onClick={() => run(() => lift(p.id, c.kind))}>{t("mod.players.lift")}</button>}
           </li>
         ))}
-        <li className={p.needs_review ? "on" : ""}>
-          <span><b>{t("mod.players.review")}</b>: {t(p.needs_review ? "mod.players.yes" : "mod.players.no")}</span>
-          {p.may_act && (
-            <button type="button" className="btn small" disabled={busy} onClick={() => run(() => setReview(p.id, !p.needs_review, note.trim()))}>
-              {t(p.needs_review ? "mod.players.reviewOff" : "mod.players.reviewOn")}
-            </button>
-          )}
-        </li>
+        {/* Admins always publish without approval, and only they let others. */}
+        {p.role !== "admin" && (
+          <li>
+            <span><b>{t("mod.players.exempt")}</b>: {t(p.needs_review ? "mod.players.no" : "mod.players.yes")}</span>
+            {p.may_act && (!p.needs_review || profile?.role === "admin") && (
+              <button type="button" className="btn small" disabled={busy} onClick={() => run(() => setReview(p.id, !p.needs_review, note.trim()))}>
+                {t(p.needs_review ? "mod.players.exemptOn" : "mod.players.exemptOff")}
+              </button>
+            )}
+          </li>
+        )}
         {profile?.role === "admin" && p.role !== "admin" && (
           <li className={p.moderator ? "on" : ""}>
             <span><b>{t("mod.role")}</b>: {t(p.moderator ? "mod.players.yes" : "mod.players.no")}</span>
@@ -663,7 +671,6 @@ function BannedTab() {
                 {([["mute", p.banned_until], ["post_ban", p.posting_banned_until], ["suspend", p.suspended_until]] as const)
                   .filter(([, u]) => lasts(u))
                   .map(([k, u]) => <span key={k} className="st st-planned">{t(`mod.kind.${k}` as Key)} · {t("mod.players.until", { date: dateText(u!, lang) })}</span>)}
-                {p.needs_review && <span className="st st-planned">{t("mod.players.review")}</span>}
               </p>
               {p.last && <ActionLine a={p.last} />}
             </li>

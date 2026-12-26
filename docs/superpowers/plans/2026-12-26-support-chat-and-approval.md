@@ -31,9 +31,9 @@
 
 **Files:** Create `supabase/migrations/20270120090000_game_approval.sql`; modify `tests/db/harness.ts`; test `tests/db/approval.test.ts`, `tests/db/moderation.test.ts`.
 
-**Produces:** `needs_review` default true (false for `ai_cluster`, `das_leon`); `games_guard` waits for owners with `needs_review` who aren't admins; `games.test_site text unique`, only set by the server; notification kind `mod_game` with data `{ game, title, from, again }` to `game_moderators(p_owner uuid)`; `mod_set_review(…, false)` and accepting a `review_on` appeal only for admins; `my_standing().needs_review` false for admins; `mod_sanctioned` without `needs_review`.
+**Produces:** `needs_review` default true (false for `ai_cluster`, `das_leon`); `games_guard` waits for owners with `needs_review` who aren't admins; `games.test_host text unique`, only set by the server; notification kind `mod_game` with data `{ game, title, from, again }` to `game_moderators(p_owner uuid)`; `mod_set_review(…, false)` and accepting a `review_on` appeal only for admins; `my_standing().needs_review` false for admins; `mod_sanctioned` without `needs_review`.
 
-- [ ] Tests: default waits; the two names and admins don't; server insert waits; moderators told once per wait, the developer never; only admins exempt; moderators can withdraw; a developer can't set `test_site`; an existing game stays up when edited.
+- [ ] Tests: default waits; the two names and admins don't; server insert waits; moderators told once per wait, the developer never; only admins exempt; moderators can withdraw; a developer can't set `test_host`; an existing game stays up when edited.
 - [ ] Migration, harness (`user()` skips approval unless a test wants it), `npx vitest run tests/db`
 - [ ] Commit
 
@@ -41,7 +41,7 @@
 
 **Files:** Modify `server/hosting.ts`, `server/migrate.ts`, `api/hosting.ts`, `src/lib/hostingRules.ts`, `src/pages/GamePage.tsx`; test `tests/hosting-flow.test.ts`, `tests/hosting.test.ts`.
 
-**Produces:** `newTestSite(): string` (`test-` + 40 hex, longer than any slug's name); `testable<T>(g: T): T` in `hostingRules.ts` swaps the host of `play_url`, `thumbnail_url`, `banner_url`, `screenshots` for display; `syncSites` gives waiting games their test address and takes it from the others; `sweep` removes test pointers no game uses; `sync_sites` open to every signed-in account.
+**Produces:** `newTestSite(): string` (`test-` + 44 hex, longer than any slug's name); `testable<T>(g: T): T` in `hostingRules.ts` swaps the host of `play_url`, `thumbnail_url`, `banner_url`, `screenshots` for display; `syncSites` gives waiting games their test address and takes it from the others; `sweep` removes test pointers no game uses; `sync_sites` open to every signed-in account.
 
 - [ ] Tests, implementation, commit
 

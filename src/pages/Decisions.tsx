@@ -42,7 +42,7 @@ export function Decisions() {
   return (
     <section className="panel narrow decisions">
       <PageHead glyph="scale" title={t("nav.decisions")} lead={t("dec.lead")} />
-      {now.length === 0 && !standing.needs_review ? (
+      {now.length === 0 ? (
         <p className="check good">{t("dec.clear")}</p>
       ) : (
         <ul className="dec-now">
@@ -51,7 +51,6 @@ export function Decisions() {
               <b>{t(`dec.now.${kind}` as Key, { date: date(until!) })}</b> {t(`dec.nowHelp.${kind}` as Key)}
             </li>
           ))}
-          {standing.needs_review && <li className="check warn"><b>{t("dec.now.review")}</b></li>}
         </ul>
       )}
       {err && <p className="error" role="alert">{err}</p>}

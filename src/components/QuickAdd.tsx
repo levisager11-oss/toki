@@ -113,7 +113,7 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
   };
   const [steps, setSteps] = useState<Record<Step, StepState>>({ create: "wait", files: "wait", leaderboard: "wait" });
   const [pct, setPct] = useState(0);
-  const [game, setGame] = useState<{ id: string; slug: string } | null>(null);
+  const [game, setGame] = useState<{ id: string; slug: string; mod_state: string | null } | null>(null);
   const [job, setJob] = useState<ConnectJob | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -164,7 +164,7 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
     set("create", "busy");
     const base = slugify(p.title) || "game";
     const players = Math.round(Number(maxPlayers));
-    let row: { id: string; slug: string } | null = null;
+    let row: { id: string; slug: string; mod_state: string | null } | null = null;
     let taken = false;
     for (let n = 1; n <= (slugEdited ? 1 : 9) && !row; n++) {
       const slug = slugEdited ? effSlug : n === 1 ? base : `${base.slice(0, 37)}-${n}`;
@@ -179,9 +179,9 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
           join_param: JOIN_PARAM.test(joinParam.trim()) ? joinParam.trim() : "room",
           created_by: profile.id,
         })
-        .select("id, slug")
+        .select("id, slug, mod_state")
         .single();
-      if (data) row = data as { id: string; slug: string };
+      if (data) row = data as { id: string; slug: string; mod_state: string | null };
       else if (error?.code === "23505") taken = true;
       else break;
     }
@@ -448,7 +448,7 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
   const adding = listOf(chosen.map((f) => t(`quick.what.${f}`)), lang);
   return (
     <section className="panel quick-add">
-      <PageHead title={phase === "done" && steps.files === "ok" ? t("quick.liveTitle") : t("quick.publishing")} />
+      <PageHead title={phase === "done" && steps.files === "ok" ? t(game?.mod_state === "waiting" ? "quick.waitingTitle" : "quick.liveTitle") : t("quick.publishing")} />
       <ol className="quick-steps">
         <li className={steps.create}><b aria-hidden="true">{mark(steps.create)}</b> {t("quick.step.create")}</li>
         <li className={steps.files}>
@@ -479,6 +479,7 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
       {err && <p className="error" role="alert">{err}</p>}
       {ask && game && <BuildAsk busy={askBusy} onYes={buildIt} onLater={() => setAsk(null)} />}
       {building && game && <BuildInfo gameId={game.id} repo={building.repo} branch={building.branch} setup={building} />}
+      {phase === "done" && steps.files === "ok" && game?.mod_state === "waiting" && <p className="check">{t("quick.waitingHelp")}</p>}
       {phase === "done" && game && (
         <div className="actions">
           {steps.files === "ok" && <button type="button" className="btn primary" onClick={() => navigate(`/game/${game.slug}`)}>{t("quick.open")}</button>}

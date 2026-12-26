@@ -73,6 +73,8 @@ const en = {
   reportDone: "Toki handled your report",
   christmas: "Christmas on Toki: play Sleigh drop and get 25 Toki Tokens",
   newyear: "New Year on Toki: play Fireworks timing and get 25 Toki Tokens",
+  modGame: "New game to approve: “{title}” by {who}",
+  modGameAgain: "{who} asks you to look at “{title}” again",
   other: "Something new on Toki",
 };
 
@@ -123,6 +125,8 @@ const de: Record<keyof typeof en, string> = {
   reportDone: "Toki hat deine Meldung bearbeitet",
   christmas: "Weihnachten auf Toki: Spiel „Geschenkeflug“ und hol dir 25 Toki-Tokens",
   newyear: "Neujahr auf Toki: Spiel „Feuerwerk-Timing“ und hol dir 25 Toki-Tokens",
+  modGame: "Neues Spiel zum Freigeben: „{title}“ von {who}",
+  modGameAgain: "{who} bittet um einen neuen Blick auf „{title}“",
   other: "Etwas Neues auf Toki",
 };
 
@@ -227,6 +231,8 @@ export function pushMessage(p: QueuedPush, lang: string): PushMessage {
       return msg(line(d.accepted ? "appealAccepted" : "appealRejected"), "/notifications");
     case "report_done":
       return msg(T.reportDone, "/notifications");
+    case "mod_game":
+      return msg(line(d.again ? "modGameAgain" : "modGame", { who: `@${str(d.from)}` }), part(d.game) ? `/mod?tab=games&game=${part(d.game)}` : "/mod?tab=games", `modgame:${part(d.game)}`);
     default:
       // A kind this version of the server doesn't know yet.
       return msg(T.other, "/notifications");

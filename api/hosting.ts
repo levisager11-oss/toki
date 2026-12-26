@@ -6,7 +6,7 @@ import { serviceDb, type Db } from "../server/db.js";
 import { serverEnv } from "../server/env.js";
 import { featureOn } from "../server/ai/budget.js";
 import {
-  BUCKET_BYTES, finishUpload, hashKey, HostingError, hostingDeps, isUploadKey, KEY_PREFIX, MAX_KEYS, newKey, r2Config, removePointers, rollBack, startUpload, sweep, syncSites, type HostUser,
+  BUCKET_BYTES, finishUpload, hashKey, hideTest, HostingError, hostingDeps, isUploadKey, KEY_PREFIX, MAX_KEYS, newKey, r2Config, removePointers, rollBack, startUpload, sweep, syncSites, type HostUser,
 } from "../server/hosting.js";
 import { body, isUuid, json } from "../server/http.js";
 import { r2, r2Configured, R2Error, type R2Config } from "../server/r2.js";
@@ -34,8 +34,9 @@ interface Who {
 /**
  * The account behind a login (Bearer <Supabase token>), an upload key (Bearer toki_…), or a
  * GitHub Actions run of a game Toki builds with GitHub Actions (Bearer <GitHub's signed token>).
+ * `players`: also accounts that aren't developers (a moderator may be one).
  */
-async function who(request: Request): Promise<Who | Response> {
+async function who(request: Request, players = false): Promise<Who | Response> {
   const env = serverEnv();
   if (!env.serviceKey) return json({ error: "not_configured" }, 503);
   const auth = request.headers.get("authorization") ?? "";
@@ -76,7 +77,7 @@ async function who(request: Request): Promise<Who | Response> {
   }
   if (!isUuid(id)) return json({ error: "login_required" }, 401);
   const [profile] = await db.select<Who["user"]>("profiles", `id=eq.${id}&select=id,username,role`);
-  if (!profile || profile.role === "player") return json({ error: "not_allowed" }, 403);
+  if (!profile || (profile.role === "player" && !players)) return json({ error: "not_allowed" }, 403);
   return { db, serviceKey: env.serviceKey, user: profile, session };
 }
 
@@ -105,6 +106,8 @@ export async function GET(request: Request) {
     const { config } = await r2Config(db, env.serviceKey);
     if (!config) return json({ deleted: 0, ...pics });
     try {
+      // Addresses that didn't follow a moderator's decision right away do so now.
+      await syncSites(hostingDeps(db, config), 200).catch(() => {});
       return json({ ...(await sweep(hostingDeps(db, config), 200)), ...pics });
     } catch (e) {
       return failed(e);
@@ -135,9 +138,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const w = await who(request);
-  if (w instanceof Response) return w;
   const b = await body(request);
+  const w = await who(request, b.action === "sync_sites");
+  if (w instanceof Response) return w;
 
   // Settings, keys and GitHub: only when logged in on the website.
   const SESSION_ONLY = ["create_key", "set_config", "clear_config", "test_config", "set_webhook_secret", "git_branches", "git_connect", "git_deploy", "git_disconnect", "git_build", "git_build_status"];
@@ -179,7 +182,7 @@ export async function POST(request: Request) {
         if (!w.session) return json({ error: "not_allowed" }, 403);
         return json(await syncSites(deps));
       case "unhost":
-        return json(await unhost(w, deps.store, b));
+        return json(await unhost(w, deps, b));
       case "move":
         // A game at a link elsewhere: Toki downloads it from there and hosts it.
         if (!w.session) return json({ error: "not_allowed" }, 403);
@@ -286,14 +289,15 @@ async function testConfig(w: Who) {
 }
 
 /** The game moved to a link elsewhere: its hosted versions are deleted at the next clean-up. */
-async function unhost(w: Who, store: ReturnType<typeof r2>, b: Record<string, unknown>) {
+async function unhost(w: Who, deps: ReturnType<typeof hostingDeps>, b: Record<string, unknown>) {
   // Thrown, not returned: the caller wraps the answer, and a refusal would go out as "200 {}".
   if (!isUuid(b.game_id)) throw new HostingError("bad_request");
-  const [g] = await w.db.select<{ id: string; created_by: string | null; hosted_site: string | null }>("games", `id=eq.${b.game_id}&select=id,created_by,hosted_site`);
+  const [g] = await w.db.select<{ id: string; created_by: string | null; hosted_site: string | null; test_host: string | null }>("games", `id=eq.${b.game_id}&select=id,created_by,hosted_site,test_host`);
   if (!g) throw new HostingError("no_game", 404);
   if (g.created_by !== w.user.id && w.user.role !== "admin") throw new HostingError("not_allowed", 403);
   await w.db.update("game_builds", `game_id=eq.${g.id}`, { status: "deleting", delete_after: new Date().toISOString() });
-  if (g.hosted_site) await removePointers(store, g.hosted_site);
+  if (g.hosted_site) await removePointers(deps.store, g.hosted_site);
+  await hideTest(deps, g);
   await w.db.remove("game_git", `game_id=eq.${g.id}`);
   return { ok: true };
 }

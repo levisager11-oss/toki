@@ -30,7 +30,7 @@ import { lookup } from "node:dns/promises";
 import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib";
 import { isCheckableUrl } from "./embed-check.js";
 import { fetchText, privateAddress, type Lookup } from "./assist/pages.js";
-import { finishUpload, HostingError, removePointers, startUpload, type Deps, type HostUser } from "./hosting.js";
+import { finishUpload, hideTest, HostingError, removePointers, startUpload, type Deps, type HostUser } from "./hosting.js";
 import { deployCommit, type GitRow } from "./gitDeploy.js";
 import { buildKind, manualBuildLink, setUpBuild, type BuildSetup, type NoBuild } from "./gitBuild.js";
 import type { GitHubClient } from "./github.js";
@@ -796,7 +796,7 @@ async function uploadCrawled(deps: Deps, user: HostUser, g: MoveGame, got: Crawl
 /** Didn't work out: the game goes back to its old link, and its files on Toki are deleted. */
 export async function moveBack(deps: Deps, user: HostUser, gameId: string): Promise<{ play_url: string }> {
   const { db, store } = deps;
-  const [g] = await db.select<MoveGame & { moved_from: string | null }>("games", `id=eq.${gameId}&select=id,slug,play_url,created_by,hosted_site,needs_isolation,moved_from`);
+  const [g] = await db.select<MoveGame & { moved_from: string | null; test_host?: string | null }>("games", `id=eq.${gameId}&select=id,slug,play_url,created_by,hosted_site,test_host,needs_isolation,moved_from`);
   if (!g) throw new HostingError("no_game", 404);
   if (user.role !== "admin" && g.created_by !== user.id) throw new HostingError("not_allowed", 403);
   const from = g.moved_from;
@@ -805,5 +805,6 @@ export async function moveBack(deps: Deps, user: HostUser, gameId: string): Prom
   await db.update("game_builds", `game_id=eq.${g.id}`, { status: "deleting", delete_after: (deps.now?.() ?? new Date()).toISOString() });
   await db.remove("game_git", `game_id=eq.${g.id}`);
   if (g.hosted_site) await removePointers(store, g.hosted_site);
+  await hideTest(deps, g);
   return { play_url: from };
 }

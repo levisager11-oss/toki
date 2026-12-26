@@ -94,7 +94,8 @@ export function fakeStore(files: Map<string, number>, pointers: Map<string, stri
       if (texts.has(from)) texts.set(to, texts.get(from)!);
     },
     remove: async (key: string) => void (files.delete(key), pointers.delete(key)),
-    list: async (prefix: string) => [...files].filter(([k]) => k.startsWith(prefix)).map(([key, size]) => ({ key, size })),
+    list: async (prefix: string) =>
+      [...files, ...[...pointers].map(([k, v]) => [k, v.length] as const)].filter(([k]) => k.startsWith(prefix)).map(([key, size]) => ({ key, size })),
     removeMany: async (keys: string[]) => keys.forEach((k) => files.delete(k)),
   };
 }

@@ -307,6 +307,83 @@ describe("games moderators hid", () => {
     expect(game().site_hidden).toBe(false);
   });
 
+  const live = (key: string) => JSON.parse(pointers.get(key) ?? "{}").build as string | undefined;
+  const testKey = () => `sites/${String(game().test_host).split(".")[0]}.json`;
+
+  it("gives a waiting game a test address nobody can guess, which follows new versions and ends with the decision", async () => {
+    Object.assign(game(), { mod_state: "waiting", site_hidden: false, test_host: null });
+    const s = await publish();
+    expect(game().test_host).toMatch(/^test-[0-9a-f]{44}\.playtoki\.app$/);
+    expect(pointers.has("sites/snake.json")).toBe(false);
+    expect(live(testKey())).toBe(s.build_id);
+    // the saved address stays the normal one
+    expect(game().play_url).toBe("https://snake.playtoki.app/");
+    now = new Date("2026-11-16T10:00:00Z");
+    const key = testKey();
+    const s2 = await publish();
+    expect(testKey()).toBe(key);
+    expect(live(key)).toBe(s2.build_id);
+    await rollBack(deps, DEV, { game_id: ID });
+    expect(live(key)).toBe(s.build_id);
+    expect(pointers.has("sites/snake.json")).toBe(false);
+    expect(await syncSites(deps)).toEqual({ synced: 0 });
+    game().mod_state = null;
+    expect(await syncSites(deps)).toEqual({ synced: 1 });
+    expect(pointers.has(key)).toBe(false);
+    expect(game().test_host).toBeNull();
+    expect(live("sites/snake.json")).toBe(s.build_id);
+  });
+
+  it("takes the test address from a declined game, and gives it a new one when it was fixed", async () => {
+    Object.assign(game(), { mod_state: "waiting", site_hidden: false, test_host: null });
+    const s = await publish();
+    const first = testKey();
+    game().mod_state = "hidden";
+    await syncSites(deps);
+    expect([...pointers.keys()]).toEqual(["hidden/snake.json"]);
+    game().mod_state = "waiting";
+    expect(await syncSites(deps)).toEqual({ synced: 1 });
+    expect(testKey()).not.toBe(first);
+    expect(live(testKey())).toBe(s.build_id);
+  });
+
+  it("gives no test address to a game without files, or one that needs none", async () => {
+    Object.assign(game(), { mod_state: "waiting", hosted_site: "snake", site_hidden: true, test_host: null });
+    expect(await syncSites(deps)).toEqual({ synced: 0 });
+    expect(game().test_host).toBeNull();
+    Object.assign(game(), { mod_state: null, site_hidden: false });
+    await publish();
+    expect(game().test_host).toBeNull();
+    expect([...pointers.keys()]).toEqual(["sites/snake.json"]);
+  });
+
+  it("tries again later when the test address couldn't be written, without failing the upload", async () => {
+    Object.assign(game(), { mod_state: "waiting", site_hidden: false, test_host: null });
+    const put = deps.store.put;
+    deps.store.put = async (key, body, ...rest) => {
+      if (key.startsWith("sites/test-")) throw new Error("storage");
+      return put(key, body, ...rest);
+    };
+    const s = await publish();
+    expect(game().test_host).toBeNull();
+    deps.store.put = put;
+    expect(await syncSites(deps)).toEqual({ synced: 1 });
+    expect(live(testKey())).toBe(s.build_id);
+  });
+
+  it("cleans up the test address of a deleted game, and never a real game's", async () => {
+    Object.assign(game(), { mod_state: "waiting", site_hidden: false, test_host: null });
+    await publish();
+    const key = testKey();
+    pointers.set("sites/test-chamber.json", "{}");
+    await sweep(deps);
+    expect(pointers.has(key)).toBe(true);
+    tables.games = [];
+    await sweep(deps);
+    expect(pointers.has(key)).toBe(false);
+    expect(pointers.has("sites/test-chamber.json")).toBe(true);
+  });
+
   it("doesn't take new versions from developers banned from posting or suspended", async () => {
     tables.profiles = [{ id: "dev", posting_banned_until: new Date(Date.now() + 86400_000).toISOString(), suspended_until: null }];
     await expect(startUpload(deps, DEV, { game_id: ID, files: FILES })).rejects.toMatchObject({ code: "posting_banned" });

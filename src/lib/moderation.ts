@@ -277,6 +277,8 @@ export interface ModGame {
   slug: string;
   title: string;
   play_url: string;
+  hosted_site: string | null;
+  test_host: string | null;
   thumbnail_url: string | null;
   cover: string | null;
   created_by: string | null;
@@ -291,7 +293,7 @@ export interface ModGame {
   rating_by_mod: boolean;
   author: { username: string } | null;
 }
-const GAME = "id, slug, title, play_url, thumbnail_url, cover, created_by, created_at, mod_state, mod_reason, mod_note, dev_note, mod_at, min_age, content_tags, rating_by_mod, author:profiles!games_created_by_fkey(username)";
+const GAME = "id, slug, title, play_url, hosted_site, test_host, thumbnail_url, cover, created_by, created_at, mod_state, mod_reason, mod_note, dev_note, mod_at, min_age, content_tags, rating_by_mod, author:profiles!games_created_by_fkey(username)";
 
 /** Games waiting for a moderator (oldest first), or hidden ones (newest first). */
 export async function modGames(state: "waiting" | "hidden"): Promise<ModGame[]> {

@@ -15,7 +15,7 @@ const rpc = async <T = unknown>(who: Who, fn: string, args: unknown[] = [], type
 let n = 0;
 const add = async (who: { id: string }, extra = "") => {
   const [g] = await t.as<{ id: string; slug: string; mod_state: string | null }>(who,
-    `insert into games (slug, title, category, play_url${extra ? ", test_site" : ""}) values ($1, 'Snake', 'arcade', 'https://example.com'${extra ? ", $2" : ""}) returning id, slug, mod_state`,
+    `insert into games (slug, title, category, play_url${extra ? ", test_host" : ""}) values ($1, 'Snake', 'arcade', 'https://example.com'${extra ? ", $2" : ""}) returning id, slug, mod_state`,
     extra ? [`approval-${++n}`, extra] : [`approval-${++n}`]);
   return g;
 };
@@ -148,10 +148,10 @@ describe("who may skip approval", () => {
 describe("the test address of a waiting game", () => {
   it("is set by the server only", async () => {
     const g = await add(dev, "test-mine");
-    const site = async () => (await t.admin<{ test_site: string | null }>("select test_site from games where id = $1", [g.id]))[0].test_site;
+    const site = async () => (await t.admin<{ test_host: string | null }>("select test_host from games where id = $1", [g.id]))[0].test_host;
     expect(await site()).toBeNull();
-    await t.service("update games set test_site = 'test-abc' where id = $1", [g.id]);
-    await t.as(dev, "update games set test_site = 'test-other' where id = $1", [g.id]);
+    await t.service("update games set test_host = 'test-abc' where id = $1", [g.id]);
+    await t.as(dev, "update games set test_host = 'test-other' where id = $1", [g.id]);
     expect(await site()).toBe("test-abc");
     // stays through the decision, until the server switched it off
     await show(admin, g.id);

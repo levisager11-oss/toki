@@ -374,7 +374,9 @@ export type NotificationKind =
   /** Toki Wrapped: the recap of a year or a month is ready */
   | "wrapped"
   /** the holiday season has started, with its mini game */
-  | "holiday";
+  | "holiday"
+  /** to moderators: a game waits for them (a new one, or a declined one its developer fixed) */
+  | "mod_game";
 
 export interface Notification {
   id: number;
@@ -424,6 +426,9 @@ export interface Notification {
     /** trade offers: nothing wanted back (a gift), or an answer to one of your offers */
     gift?: boolean;
     counter?: boolean;
+    /** mod_game: the developer's username, and whether they ask for another look */
+    from?: string;
+    again?: boolean;
     // AI in games: which of the game's AIs ("main" for the first one).
     ai?: string;
     // AI credit added or refunded, in US dollars.

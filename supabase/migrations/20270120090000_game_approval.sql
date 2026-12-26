@@ -4,7 +4,7 @@
 --  * Moderators are told about each game that waits.
 --  * Only admins let someone publish without approval; moderators can take it away again.
 --  * A waiting game can be played by its developer and moderators: Toki's server gives it a second
---    address nobody can guess (games.test_site), while its normal one stays dark.
+--    address nobody can guess (games.test_host), while its normal one stays dark.
 -- Games that are up stay up, and new versions of them go live as before.
 
 -- ---------- 1. who needs approval ----------
@@ -14,10 +14,10 @@ update public.profiles set needs_review = username not in ('ai_cluster', 'das_le
 
 -- ---------- 2. games ----------
 
--- The name of a waiting game's test address on Toki's games domain. Only the server sets it, and
--- takes it away once the game is decided (server/hosting.ts, syncSites).
-alter table public.games add column test_site text unique;
-grant select (test_site) on public.games to anon, authenticated;
+-- Where a waiting game can be played: test-<random>.<Toki's games domain>. Only the server sets
+-- it, and takes it away once the game is decided (server/hosting.ts, syncSites).
+alter table public.games add column test_host text unique;
+grant select (test_host) on public.games to anon, authenticated;
 
 do $$
 declare
@@ -25,8 +25,8 @@ declare
   v_parts text[] := array[
     'coalesce((select needs_review from public.profiles where id = new.created_by), false)',
       'coalesce((select needs_review and role <> ''admin'' from public.profiles where id = new.created_by), false)',
-    'new.site_hidden := false;', E'new.site_hidden := false;\n      new.test_site := null;',
-    'new.site_hidden := old.site_hidden;', E'new.site_hidden := old.site_hidden;\n      new.test_site := old.test_site;'];
+    'new.site_hidden := false;', E'new.site_hidden := false;\n      new.test_host := null;',
+    'new.site_hidden := old.site_hidden;', E'new.site_hidden := old.site_hidden;\n      new.test_host := old.test_host;'];
   i integer;
 begin
   for i in 1 .. array_length(v_parts, 1) by 2 loop
