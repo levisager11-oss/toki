@@ -8,6 +8,7 @@ import { dailySchedule, setDailyGame, utcDay, type DailyPlan } from "../lib/dail
 import { useGames } from "../lib/useGames";
 import { KOFI_URL, saveSupportUrl, useSupportUrl } from "../lib/support";
 import { termsApply } from "../lib/terms";
+import { startPreview, VIEWS } from "../lib/preview";
 import { PageHead } from "../components/PageHead";
 
 // The admin pages, in one place, so the sidebar needs only one link for them.
@@ -38,6 +39,7 @@ export function Admin() {
   return (
     <section className="panel narrow">
       <PageHead glyph="key" title={t("nav.admin")} lead={t("admin.lead")} />
+      <PreviewAs />
       <ul className="admin-links">
         {PAGES.map((p) => (
           <li key={p.to}>
@@ -55,6 +57,24 @@ export function Admin() {
       <SupportSetting />
       <DailyPicker />
     </section>
+  );
+}
+
+/** Shows Toki in this tab as others see it (src/lib/preview.ts), starting on the home page. */
+function PreviewAs() {
+  const { t } = useI18n();
+  const [err, setErr] = useState(false);
+  return (
+    <div className="admin-setting admin-preview">
+      <h2>{t("admin.preview")}</h2>
+      <p className="sub">{t("admin.previewHelp")}</p>
+      <div className="actions">
+        {VIEWS.map((v) => (
+          <button key={v} type="button" className="btn" onClick={() => setErr(!startPreview(v, "/"))}>{t(`preview.${v}`)}</button>
+        ))}
+      </div>
+      {err && <p className="error" role="alert">{t("error")}</p>}
+    </div>
   );
 }
 

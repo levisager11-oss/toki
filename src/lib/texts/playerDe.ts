@@ -4,6 +4,7 @@ import type { GroupKey } from "../i18n";
 
 export const playerDe: Record<GroupKey["player"], string> = {
   "login.title": "Anmelden",
+  "login.previewOff": "Das ist eine Vorschau ohne Konto, darum lässt sich dieses Formular nicht abschicken. Mit „Vorschau beenden“ oben kommst du zurück zu deinem Konto.",
   "login.subtitle": "Behalte deinen Spielfortschritt auf all deinen Geräten.",
   "login.email": "E-Mail",
   "login.password": "Passwort",

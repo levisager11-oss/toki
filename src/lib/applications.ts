@@ -52,9 +52,9 @@ export class ApplyError extends Error {
   }
 }
 
-/** The account's newest application, or null. */
-export async function myApplication(): Promise<Application | null> {
-  const { data, error } = await supabase.from("developer_applications").select("*").order("created_at", { ascending: false }).limit(1).maybeSingle();
+/** The account's newest application, or null. By account: the database gives admins everyone's. */
+export async function myApplication(userId: string): Promise<Application | null> {
+  const { data, error } = await supabase.from("developer_applications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new ApplyError("error");
   // A withdrawn application is kept (it counts towards the limit), but it's as if there were none.
   return data && (data as { status: string }).status !== "withdrawn" ? (data as Application) : null;

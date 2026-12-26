@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
 import { compact, findGame } from "../lib/games";
 import { formatDuration, gameAnalytics, resetBoard, setBoardLimits, type BoardNumbers, type Day, type GameAnalytics } from "../lib/analytics";
 import { boardLabel, MAIN } from "../lib/boardRules";
 import { formatScore, readScoreInput } from "../lib/scoreFormat";
-import type { Game } from "../lib/types";
+import { managesGame, type Game } from "../lib/types";
 import { useTitle } from "../lib/useTitle";
 import { NotFound } from "./NotFound";
 import { PageHead, Seg } from "../components/PageHead";
@@ -20,6 +21,7 @@ export function GameStats() {
   const { slug = "" } = useParams();
   const { t, lang } = useI18n();
   const { games } = useGames();
+  const { profile } = useAuth();
   const game = findGame(games, slug);
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
   const [measure, setMeasure] = useState<Measure>("plays");
@@ -45,7 +47,8 @@ export function GameStats() {
 
   if (games && !game) return <NotFound />;
   if (!game) return <p className="msg" aria-busy="true">{t("loading")}</p>;
-  if (data === null) return <p className="msg">{t("an.notAllowed")}</p>;
+  // The server says no as well, except to an admin looking at Toki as a developer.
+  if (data === null || !managesGame(profile, game)) return <p className="msg">{t("an.notAllowed")}</p>;
 
   const dur = (s: number) => formatDuration(s, lang);
   return (

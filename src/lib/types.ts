@@ -3,6 +3,10 @@ export type Role = "admin" | "creator" | "player";
 /** Creators and admins add games; players only play. */
 export const canCreate = (p: { role: Role } | null | undefined) => p?.role === "admin" || p?.role === "creator";
 
+/** Whether this account looks after the game: its developer, or an admin (for every game). */
+export const managesGame = (me: Pick<Profile, "id" | "role" | "asPlayer"> | null | undefined, game: { created_by: string | null }) =>
+  !!me && (me.role === "admin" || (game.created_by === me.id && !me.asPlayer));
+
 export interface Profile {
   id: string;
   username: string;
@@ -10,6 +14,8 @@ export interface Profile {
   bio?: string;
   avatar_url?: string | null;
   avatar_seed?: string | null;
+  /** An admin looking at Toki as a player (src/lib/preview.ts): their own games look like anyone else's. */
+  asPlayer?: boolean;
 }
 
 export interface Game {

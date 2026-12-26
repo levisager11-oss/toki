@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { supabase } from "./supabase";
 import { visitorId } from "./local";
+import { PREVIEW } from "./preview";
 
 /**
  * One day on a game's stats page: [date "YYYY-MM-DD", plays, seconds played, new players,
@@ -107,6 +108,7 @@ export function useGameEvents(frame: RefObject<HTMLIFrameElement | null>, gameId
       return;
     }
     const send = (name: string) => {
+      if (PREVIEW === "guest") return; // like the play, it doesn't count (recordPlay in games.ts)
       const day = new Date().toISOString().slice(0, 10);
       let seen: unknown = null;
       try {
@@ -316,6 +318,7 @@ export function dayPart(hour: number): 0 | 1 | 2 | 3 {
 }
 
 function send(gameId: string, seconds: number, accessToken: string | undefined) {
+  if (PREVIEW === "guest") return; // like the play, it doesn't count (recordPlay in games.ts)
   const key = import.meta.env.VITE_SUPABASE_KEY as string;
   // With a login that is over the server refuses the whole request and the time is lost.
   // Without one it still counts for the game and this browser, just not for the account.

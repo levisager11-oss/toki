@@ -7,6 +7,10 @@ import { useTitle } from "../lib/useTitle";
 import { useAuth } from "../lib/auth";
 import { isCaptchaError, useCaptcha } from "../lib/captcha";
 import { PageHead } from "../components/PageHead";
+import { PREVIEW } from "../lib/preview";
+
+// An admin looking at Toki without an account (src/lib/preview.ts): the forms show, but can't be sent.
+const OFF = PREVIEW === "guest";
 
 export function Login() {
   const { t } = useI18n();
@@ -27,6 +31,7 @@ export function Login() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (OFF) return;
     setBusy(true);
     setErr("");
     const captchaToken = await captcha.getToken();
@@ -39,6 +44,7 @@ export function Login() {
 
   const sendReset = async (e: FormEvent) => {
     e.preventDefault();
+    if (OFF) return;
     setBusy(true);
     setErr("");
     const captchaToken = await captcha.getToken();
@@ -64,7 +70,8 @@ export function Login() {
               <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
               {captcha.element}
               {err && <p className="error" role="alert">{err}</p>}
-              <button className="btn primary" disabled={busy}>{busy ? t("loading") : t("login.resetSend")}</button>
+              {OFF && <p className="check warn">{t("login.previewOff")}</p>}
+              <button className="btn primary" disabled={busy || OFF}>{busy ? t("loading") : t("login.resetSend")}</button>
             </form>
           </>
         )}
@@ -84,7 +91,8 @@ export function Login() {
         <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {captcha.element}
         {err && <p className="error" role="alert">{err}</p>}
-        <button className="btn primary" disabled={busy}>{busy ? t("loading") : t("login.submit")}</button>
+        {OFF && <p className="check warn">{t("login.previewOff")}</p>}
+        <button className="btn primary" disabled={busy || OFF}>{busy ? t("loading") : t("login.submit")}</button>
       </form>
       <p className="alt"><button type="button" className="linkish" onClick={() => { setForgot(true); setErr(""); }}>{t("login.forgot")}</button></p>
       <p className="alt">{t("login.noAccount")} <Link to={`/signup${location.search}`}>{t("login.signup")}</Link></p>

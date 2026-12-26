@@ -7,7 +7,7 @@ import {
   averageStars, countUnanswered, deleteReview, listReviews, reviewBreakdown, replyReview, REVIEW_MAX, reviewErrorKey, reviewStatus, saveReview,
   type Review, type ReviewSort, type ReviewStatus,
 } from "../lib/reviews";
-import type { Game } from "../lib/types";
+import { managesGame, type Game } from "../lib/types";
 import { patchGame } from "../lib/useGames";
 import { Avatar } from "./Avatar";
 import { Name, Stars } from "./Looks";
@@ -37,7 +37,7 @@ function Breakdown({ rows }: { rows: { stars: number; n: number }[] }) {
 /** Reviews with stars on a game's page: the player's own, and everyone's with the developer's answers. */
 export function Reviews({ game }: { game: Game }) {
   const { t, lang } = useI18n();
-  const { profile } = useAuth();
+  const { profile, preview } = useAuth();
   const location = useLocation();
   const [list, setList] = useState<Review[] | null>(null);
   const [status, setStatus] = useState<ReviewStatus | null>(null);
@@ -47,7 +47,7 @@ export function Reviews({ game }: { game: Game }) {
   const [sort, setSort] = useState<ReviewSort>("newest");
   const [breakdown, setBreakdown] = useState<{ stars: number; n: number }[] | null>(null);
   const [unanswered, setUnanswered] = useState(0);
-  const manager = !!profile && (profile.role === "admin" || profile.id === game.created_by);
+  const manager = managesGame(profile, game);
 
   useEffect(() => {
     let alive = true;
@@ -76,7 +76,7 @@ export function Reviews({ game }: { game: Game }) {
   }, [game.id]);
   useEffect(() => setAll(false), [sort]);
 
-  const shownList = (list ?? []).filter((r) => r.user_id !== profile?.id);
+  const shownList = (list ?? []).filter((r) => r.user_id !== profile?.id && (!preview || !r.hidden || manager));
   const visible = all ? shownList : shownList.slice(0, SHOWN);
   const avg = averageStars(game.stats);
   const changed = (stats?: { reviews: number; stars: number }) => {

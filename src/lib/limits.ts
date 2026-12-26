@@ -5,8 +5,12 @@ import { setLimitValues, type KeepKey, type LimitKey, type Values } from "./limi
 
 export * from "./limitValues";
 
-/** Loads this account's values (after logging in or out, or a role change). */
-export async function loadLimits(): Promise<void> {
+/**
+ * Loads this account's values (after logging in or out, or a role change). `as`: an admin looks at
+ * Toki as a player or developer (src/lib/preview.ts); the texts show what those have.
+ */
+export async function loadLimits(as: "player" | "creator" | null = null): Promise<void> {
+  if (as) return adminLimits().then((a) => setLimitValues(limitsAs(a, as)), () => {});
   const { data, error } = await supabase.rpc("my_limits");
   if (error || !data) return; // the defaults stay
   setLimitValues(data as Values);
@@ -48,6 +52,14 @@ export async function adminLimits(): Promise<AdminLimits> {
   const { data, error } = await supabase.rpc("admin_limits");
   if (error) throw error;
   return data as AdminLimits;
+}
+
+/** What an account with this role has, without values of its own (like limit_of() in the database). */
+export function limitsAs(a: AdminLimits, role: "player" | "creator"): Values {
+  return {
+    limits: Object.fromEntries(a.limits.map((l) => [l.key, l.who === "creator" || (l.who === "both" && role === "creator") ? l.creator : l.player])),
+    keep: Object.fromEntries(a.keep.map((k) => [k.key, k.value])),
+  };
 }
 
 export async function setLimit(key: LimitKey, player: number, creator: number): Promise<void> {

@@ -2,7 +2,7 @@
 // The rules (who sees and changes what) live in the database:
 // supabase/migrations/20261109120000_feedback.sql
 import { supabase } from "./supabase";
-import type { Role } from "./types";
+import { managesGame, type Profile, type Role } from "./types";
 import { limitErrorKey, type LimitErrorKey } from "./limitValues";
 
 export const KINDS = ["bug", "idea", "other"] as const;
@@ -95,13 +95,18 @@ export async function listPosts({ gameId, kind, status = "active", sort = "top",
   return data as FeedbackPost[];
 }
 
-/** How many posts about this game are still being worked on. */
-export async function countActive(gameId: string): Promise<number> {
-  const { count, error } = await supabase
+/**
+ * How many posts about this game are still being worked on. `seenBy`: only those this account could
+ * see without managing the game (seesPost), for an admin's preview.
+ */
+export async function countActive(gameId: string, seenBy?: string): Promise<number> {
+  let q = supabase
     .from("feedback_posts")
     .select("id", { count: "exact", head: true })
     .eq("game_id", gameId)
     .in("status", ACTIVE);
+  if (seenBy) q = q.or(`and(private.eq.false,hidden.eq.false),author_id.eq.${seenBy}`);
+  const { count, error } = await q;
   if (error) throw fail(error);
   return count ?? 0;
 }
@@ -202,9 +207,16 @@ export async function myPosts(userId: string): Promise<FeedbackPost[]> {
 }
 
 /** Whether this account looks after the post: the game's developer, or an admin (for every post). */
-export function canManage(post: Pick<FeedbackPost, "game">, me: { id: string; role: Role } | null | undefined): boolean {
-  if (!me) return false;
-  return me.role === "admin" || (!!post.game && post.game.created_by === me.id);
+export function canManage(post: Pick<FeedbackPost, "game">, me: Pick<Profile, "id" | "role" | "asPlayer"> | null | undefined): boolean {
+  return managesGame(me, { created_by: post.game?.created_by ?? null });
+}
+
+/**
+ * Whether this account may see the post, as the database decides it. Only needed in an admin's
+ * preview (src/lib/preview.ts): the database gives admins the private and hidden ones too.
+ */
+export function seesPost(post: Pick<FeedbackPost, "game" | "author_id" | "private" | "hidden">, me: Pick<Profile, "id" | "role" | "asPlayer"> | null | undefined): boolean {
+  return (!post.private && !post.hidden) || (!!me && post.author_id === me.id) || canManage(post, me);
 }
 
 /** Where a post's update is described: the game's updates page, or Toki's. */

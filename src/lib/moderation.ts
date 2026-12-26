@@ -87,7 +87,7 @@ export function reloadStanding() {
 
 /** What's true for the signed-in account now: punishments, age, whether it moderates. */
 export function useStanding(): Standing & { loaded: boolean } {
-  const { profile } = useAuth();
+  const { profile, preview } = useAuth();
   const id = profile?.id ?? null;
   const snap = useSyncExternalStore(
     (f) => (listeners.add(f), () => listeners.delete(f)),
@@ -103,7 +103,9 @@ export function useStanding(): Standing & { loaded: boolean } {
     }
     if (standing.user !== id && loading !== id) void loadStanding(id);
   }, [id]);
-  return { ...(snap.user === id ? snap.value : NONE), loaded: !id || snap.user === id };
+  const mine = snap.user === id ? snap.value : NONE;
+  // An admin looking at Toki as a player or developer (src/lib/preview.ts) doesn't moderate there.
+  return { ...mine, mod: mine.mod && !preview, loaded: !id || snap.user === id };
 }
 
 /** Whether a date is still ahead. */

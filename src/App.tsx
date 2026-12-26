@@ -9,6 +9,7 @@ import { Favorites } from "./pages/Favorites";
 import { GamePage } from "./pages/GamePage";
 import { NotFound } from "./pages/NotFound";
 import { loadPage } from "./lib/reload";
+import { PREVIEW } from "./lib/preview";
 
 /**
  * A page that loads on demand, together with the groups of texts it uses (src/lib/texts/), at
@@ -151,7 +152,7 @@ export function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-      <Analytics />
+      <Analytics beforeSend={(e) => (PREVIEW ? null : e)} />
     </>
   );
 }

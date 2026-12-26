@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useGames } from "../lib/useGames";
 import { findGame } from "../lib/games";
+import { managesGame } from "../lib/types";
 import { deleteRelease, groupReleases, listReleases, nextSmallVersion, nextVersion, type Release } from "../lib/releases";
 import { ReleaseCard } from "../components/ReleaseCard";
 import { ReleaseForm } from "../components/ReleaseForm";
@@ -29,7 +30,7 @@ export function Releases() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const writing = params.get("new") === "1";
-  const manager = !!profile && (profile.role === "admin" || (!!game && game.created_by === profile.id));
+  const manager = managesGame(profile, { created_by: game?.created_by ?? null });
   const target = location.hash.startsWith("#r-") ? location.hash.slice(3) : "";
 
   useEffect(() => {

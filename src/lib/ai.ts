@@ -2,6 +2,7 @@
 // The AI itself only runs on the server (api/ai.ts, api/github.ts, api/connect.ts).
 import { supabase } from "./supabase";
 import { api, ApiError } from "./api";
+import { PREVIEW } from "./preview";
 
 export { api, ApiError };
 
@@ -365,7 +366,10 @@ export interface ConnectJob {
 const JOB = "id, repo, features, notes, status, messages, pr_url, pr_state, error, error_detail, game_id, feedback_id, engine, source, created_at, updated_at";
 
 export async function myJobs(): Promise<ConnectJob[]> {
-  const { data, error } = await supabase.from("connect_jobs").select(JOB).order("created_at", { ascending: false }).limit(20);
+  let q = supabase.from("connect_jobs").select(JOB);
+  // The database gives admins everyone's runs: not while they look at Toki as a developer.
+  if (PREVIEW) q = q.eq("user_id", (await supabase.auth.getSession()).data.session?.user.id ?? "");
+  const { data, error } = await q.order("created_at", { ascending: false }).limit(20);
   if (error) throw error;
   return data as ConnectJob[];
 }

@@ -51,8 +51,8 @@ export function Ideas() {
 
   useTitle(t("idea.title"));
 
-  // Players only have their own few ideas: no filter needed.
-  const list = !ideas ? null : !dev ? ideas : ideas.filter((i) =>
+  // Players only have their own few ideas: no filter to pick. (An admin looking at Toki as a player gets them all.)
+  const list = !ideas ? null : !dev ? ideas.filter((i) => i.author_id === me) : ideas.filter((i) =>
     filter === "all" ? true : filter === "mine" ? i.author_id === me || i.claimed_by === me : i.status === filter);
   const count = (f: Filter) => (ideas ?? []).filter((i) => (f === "mine" ? i.author_id === me || i.claimed_by === me : i.status === f)).length;
 

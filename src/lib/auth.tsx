@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "./supabase";
@@ -9,6 +9,7 @@ import { forgetPush } from "./push";
 import { useBadgeUpdates } from "./useBadges";
 import { loadLimits } from "./limits";
 import { ageNeeded } from "./account";
+import { endPreview, PREVIEW, shownView, viewAs, type PreviewView } from "./preview";
 import type { Profile } from "./types";
 
 interface AuthState {
@@ -23,13 +24,16 @@ interface AuthState {
   /** An account from before Toki asked for the age: it has to answer before going on (AgeGate). */
   needsAge: boolean;
   ageAnswered: () => void;
+  /** An admin looking at Toki as someone else (src/lib/preview.ts): `profile` has that role then. */
+  preview: PreviewView | null;
 }
 
-const AuthContext = createContext<AuthState>({ session: null, profile: null, loading: true, ready: false, signOut: async () => {}, reloadProfile: () => {}, needsAge: false, ageAnswered: () => {} });
+const AuthContext = createContext<AuthState>({ session: null, profile: null, loading: true, ready: false, signOut: async () => {}, reloadProfile: () => {}, needsAge: false, ageAnswered: () => {}, preview: null });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [account, setProfile] = useState<Profile | null>(null);
+  const profile = useMemo(() => viewAs(account, PREVIEW), [account]);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
   const [profileRun, setProfileRun] = useState(0);
@@ -56,6 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const userId = session?.user.id;
+  const preview = shownView(PREVIEW, { ready, loggedIn: !!userId, role: account?.role });
+  // A view an admin left in this tab, and someone else logged in here: it isn't theirs, so end it.
+  const leftOver = !!account && account.role !== "admin" && !!PREVIEW;
+  useEffect(() => {
+    if (leftOver) endPreview();
+  }, [leftOver]);
   useEffect(() => {
     if (ready) syncAccountLikes(userId ?? null);
     if (ready) claimGuestAchievements(userId ?? null);
@@ -64,8 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // This account's limits (ideas a day, ...), which the texts show; again after a role change.
   const role = profile?.role;
   useEffect(() => {
-    if (ready && (!userId || role)) void loadLimits();
-  }, [ready, userId, role]);
+    if (ready && (!userId || role)) void loadLimits(preview === "guest" ? null : preview);
+  }, [ready, userId, role, preview]);
 
   useEffect(() => {
     if (!userId) {
@@ -100,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   };
 
-  return <AuthContext.Provider value={{ session, profile, loading, ready, signOut, reloadProfile: () => setProfileRun((n) => n + 1), needsAge, ageAnswered: () => setNeedsAge(false) }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, profile, loading, ready, signOut, reloadProfile: () => setProfileRun((n) => n + 1), needsAge, ageAnswered: () => setNeedsAge(false), preview }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
