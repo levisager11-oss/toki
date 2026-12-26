@@ -141,6 +141,8 @@ export interface ModCounts {
   reports: number;
   games: number;
   appeals: number;
+  /** support chats that wait for an answer */
+  support: number;
   /** posts the AI hasn't looked at yet */
   screen: number;
 }

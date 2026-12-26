@@ -40,7 +40,7 @@ const ADMIN_PAGE = /^\/(admin|applications|invites)(\/|$)/;
 
 // What a suspended account can still open: why it was suspended, its account (to download or
 // delete it), its notifications and the legal pages.
-const WHILE_SUSPENDED = /^\/(decisions|account|notifications|terms|privacy|imprint|login)(\/|$)/;
+const WHILE_SUSPENDED = /^\/(decisions|contact|account|notifications|terms|privacy|imprint|login)(\/|$)/;
 
 // The developer pages, folded into "Create" in the sidebar.
 const CREATE_PAGE = /^\/(my-games|add|edit|feedback\/inbox|ideas|connect|admin|applications|invites|reports|game\/[^/]+\/stats)(\/|$)/;
@@ -167,7 +167,7 @@ export function Layout() {
   // Punishments, age and whether the account moderates; moderators see what waits for them.
   const standing = useStanding();
   const modCounts = useModCounts(standing.mod);
-  const modWaiting = modCounts ? modCounts.reports + modCounts.games + modCounts.appeals : 0;
+  const modWaiting = modCounts ? modCounts.reports + modCounts.games + modCounts.support + modCounts.appeals : 0;
   useModHeartbeat(standing.mod, modCounts, lang);
   const suspended = lasts(standing.suspended_until) && !WHILE_SUSPENDED.test(location.pathname);
   // Level and tokens: asked again now and then while moving around Toki (at most every 20 s).
@@ -302,6 +302,7 @@ export function Layout() {
             </div>
             <NavLink to="/updates">{t("rel.whatsNew")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</NavLink>
             <NavLink to="/feedback" end>{t("nav.feedback")}</NavLink>
+            <NavLink to="/contact">{t("contact.nav")}</NavLink>
             {support && <NavLink to="/support">{t("support.nav")}</NavLink>}
             {profile && !canCreate(profile) && <NavLink to="/ideas">{t("idea.mine")}</NavLink>}
             <LookSwitch />
@@ -350,6 +351,7 @@ export function Layout() {
           <footer className="foot mobile-only">
             <Link to="/updates">{t("nav.updates")}{newUpdate && <span className="new-dot" title={t("rel.newSinceVisit")}><span className="sr-only">{t("rel.newSinceVisit")}</span></span>}</Link>
             <Link to="/feedback">{t("nav.tokiFeedback")}</Link>
+            <Link to="/contact">{t("contact.nav")}</Link>
             <InstallLink />
             {support && <Link to="/support">{t("support.nav")}</Link>}
             {profile && <Link to="/ideas">{t(canCreate(profile) ? "idea.title" : "idea.mine")}</Link>}
@@ -410,6 +412,7 @@ function Suspended({ until }: { until: string }) {
       <p>{t("susp.until", { date })}</p>
       <div className="actions">
         <Link to="/decisions" className="btn primary">{t("susp.why")}</Link>
+        <Link to="/contact" className="btn">{t("contact.nav")}</Link>
         <Link to="/account" className="btn">{t("nav.account")}</Link>
       </div>
     </section>

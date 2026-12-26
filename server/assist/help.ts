@@ -19,6 +19,7 @@ export const TOKI_GUIDE = `Toki is a website with free browser games, in English
 - Updates: each game's "Updates" page shows what changed in each version; Toki's own updates are at /updates.
 - Profiles and friends: your profile is at /u/your-name. Send friend requests on /friends; friends see what you're playing. You can block people.
 - Chat (/chat): messages with friends, group chats, a chat on every game page and a public Toki room. You can report messages.
+- Talk to a moderator (/contact): a private chat with Toki's moderators, with an account. It also works while muted or suspended.
 - Becoming a developer: apply on /apply (say what games you make and add links), or use an invite code. Developers add games on /add (files, GitHub or a link); a moderator looks at a new game before others see it.
 - If a game doesn't load inside Toki, use "Open in new tab" under the game.`;
 

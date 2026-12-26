@@ -376,7 +376,9 @@ export type NotificationKind =
   /** the holiday season has started, with its mini game */
   | "holiday"
   /** to moderators: a game waits for them (a new one, or a declined one its developer fixed) */
-  | "mod_game";
+  | "mod_game"
+  /** "Talk to a moderator": a message (to moderators), an answer or the chat closed (to the player) */
+  | "support";
 
 export interface Notification {
   id: number;
@@ -394,7 +396,7 @@ export interface Notification {
     board_name_de?: string | null;
     /** game_idea: the idea, and what happened to it */
     idea?: string;
-    event?: "new" | "reply" | "claimed" | "released" | "done" | "question" | "answer" | "offer" | "declined" | "failed"
+    event?: "new" | "reply" | "claimed" | "released" | "done" | "question" | "answer" | "message" | "closed" | "offer" | "declined" | "failed"
       | "request" | "changed" | "approved" | "denied" | "stopped" | "allowed" | "dev_stopped" | "dev_allowed" | "limit" | "rules" | "game_rules" | "credit" | "refund";
     /** holiday: which part of the season has started */
     part?: "christmas" | "newyear";
@@ -426,7 +428,7 @@ export interface Notification {
     /** trade offers: nothing wanted back (a gift), or an answer to one of your offers */
     gift?: boolean;
     counter?: boolean;
-    /** mod_game: the developer's username, and whether they ask for another look */
+    /** mod_game, support: the player's username; mod_game: whether they ask for another look */
     from?: string;
     again?: boolean;
     // AI in games: which of the game's AIs ("main" for the first one).

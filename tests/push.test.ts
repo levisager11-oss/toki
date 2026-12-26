@@ -150,7 +150,7 @@ describe("what a push says", () => {
   it("has a line and a page for every kind of notification, in both languages", () => {
     const kinds = ["fb_reply", "fb_status", "friend_request", "friend_accept", "group_add", "score_beaten", "game_invite", "dev_news",
       "game_idea", "moderation", "report_done", "application", "level_up", "trade", "review", "review_reply", "follow_news",
-      "appeal_answer", "game_ai", "wrapped", "holiday", "mod_game", "chat"];
+      "appeal_answer", "game_ai", "wrapped", "holiday", "mod_game", "support", "chat"];
     for (const lang of ["en", "de"]) {
       for (const kind of kinds) {
         const m = say(kind, { title: "Apex", chat: "c1", post: "p1", idea: "i1", slug: "apex", period: "2026-11", body: "hi" }, "mia", lang);
@@ -166,6 +166,12 @@ describe("what a push says", () => {
     const data = { title: "Apex", game: "11111111-1111-4111-8111-111111111111", from: "lu", again: false };
     expect(say("mod_game", data, null)).toMatchObject({ body: "New game to approve: “Apex” by @lu", url: `/mod?tab=games&game=${data.game}` });
     expect(say("mod_game", { ...data, again: true }, null, "de").body).toBe("@lu bittet um einen neuen Blick auf „Apex“");
+  });
+
+  it("leads moderators to a support chat, and players to theirs", () => {
+    expect(say("support", { event: "message", chat: "c1", from: "mia" }, null)).toMatchObject({ body: "@mia wrote to the moderators", url: "/mod?tab=support&chat=c1" });
+    expect(say("support", { event: "answer", chat: "c1" }, null, "de")).toMatchObject({ body: "Ein Moderator hat dir geantwortet", url: "/contact" });
+    expect(say("support", { event: "closed", chat: "c1" }, null)).toMatchObject({ body: "A moderator closed your support chat", url: "/contact" });
   });
 
   it("calls players to the holiday games", () => {

@@ -2284,3 +2284,14 @@ article > :is(.page-hero, .page-head) { margin-bottom: 24px; }
   .preview-views button { flex: 1; padding-inline: 6px; }
   .preview-bar + .app .top { top: var(--preview-h, 0px); padding-top: 10px; }
 }
+
+/* "Talk to a moderator" (/contact) and the Support tab on /mod. */
+.support-thread .messages { height: auto; max-height: min(52vh, 460px); }
+.support-thread .msg-row .body { margin-left: 0; }
+.support-thread .support-closed { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--bg); font-size: 14px; }
+.support-thread .support-end { margin: 0; padding: 0 16px 10px; font-size: 13px; }
+.support-thread > .error { padding-top: 10px; }
+.contact-notes { margin: 14px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.support-list .person { display: inline-flex; align-items: center; gap: 8px; }
+.support-list .info { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.support-list li[aria-current] { background: var(--bg); }

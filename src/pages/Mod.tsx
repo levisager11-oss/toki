@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useI18n, type Key } from "../lib/i18n";
 import { useAuth } from "../lib/auth";
@@ -12,6 +12,9 @@ import { useFeedLine } from "../components/FeedLine";
 import { Stars } from "../components/Looks";
 import { formatDuration } from "../lib/analytics";
 import { useHosting } from "../lib/hosting";
+import { refreshBadges } from "../lib/useBadges";
+import { answerSupport, closeSupport, modSupport, modSupportChat, supportErrorKey, useSupportChanges, type SupportChat, type SupportRow } from "../lib/supportChat";
+import { SupportThread } from "../components/SupportThread";
 import { isHostedUrl, testable } from "../lib/hostingRules";
 import { PageHead, TabPanel, Tabs } from "../components/PageHead";
 import {
@@ -21,7 +24,7 @@ import {
   type HideReason, type ListedPlayer, type ModAction, type ModGame, type ModPlayer, type ModPlayerDetails, type Person, type PlayerSort, type ModSettings, type SanctionKind, type Sanctioned,
 } from "../lib/moderation";
 
-const TABS = ["reports", "games", "appeals", "players", "banned", "log", "settings"] as const;
+const TABS = ["reports", "games", "support", "appeals", "players", "banned", "log", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The day moderators, posting bans and the other new rules start (src/lib/terms.ts). */
@@ -39,7 +42,7 @@ export function Mod() {
 
   if (!standing.loaded) return <p className="msg" aria-busy="true">{t("loading")}</p>;
   if (!standing.mod) return <p className="msg">{t("mod.only")}</p>;
-  const count = (k: Tab) => (!counts ? 0 : k === "reports" ? counts.reports : k === "games" ? counts.games : k === "appeals" ? counts.appeals : 0);
+  const count = (k: Tab) => (!counts ? 0 : k === "reports" ? counts.reports : k === "games" ? counts.games : k === "support" ? counts.support : k === "appeals" ? counts.appeals : 0);
 
   return (
     <section className="panel mod-page">
@@ -52,6 +55,7 @@ export function Mod() {
       <TabPanel idPrefix="mod" value={tab}>
       {tab === "reports" && <ReportsPanel />}
       {tab === "games" && <GamesTab gameId={params.get("game")} open={(id) => go("games", id ? { game: id } : {})} />}
+      {tab === "support" && <SupportTab chatId={params.get("chat")} open={(id) => go("support", id ? { chat: id } : {})} />}
       {tab === "appeals" && <AppealsTab />}
       {tab === "players" && <PlayersTab userId={params.get("u")} open={(id) => go("players", id ? { u: id } : {})} />}
       {tab === "banned" && <BannedTab />}
@@ -236,6 +240,72 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
         </fieldset>
         <button type="submit" className="btn" disabled={busy}>{t("mod.games.saveRating")}</button>
       </form>
+    </div>
+  );
+}
+
+// ---------- support chats ----------
+
+function SupportTab({ chatId, open }: { chatId: string | null; open: (id: string | null) => void }) {
+  const { t, lang } = useI18n();
+  const [list, setList] = useState<SupportRow[] | null>(null);
+  const [chat, setChat] = useState<SupportChat | null>(null);
+  const [err, setErr] = useState("");
+  // Answers of an earlier request must not replace the chat opened since.
+  const shown = useRef(chatId);
+  shown.current = chatId;
+  const load = useCallback(() => {
+    modSupport().then(setList, () => setErr(t("error")));
+    if (chatId) modSupportChat(chatId).then((c) => {
+      if (shown.current !== c.id) return;
+      setErr("");
+      setChat(c);
+      refreshBadges(); // its notifications are read now
+    }, (e) => setErr(t(supportErrorKey(e))));
+  }, [chatId, t]);
+  useEffect(load, [load]);
+  // Live while this tab is on screen: messages and closings of every chat.
+  useSupportChanges("all", () => {
+    load();
+    modChanged();
+  });
+  const now = chat && chat.id === chatId ? chat : null;
+
+  return (
+    <div>
+      <p className="lead">{t("mod.support.help")}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      {now && (
+        <div className="mod-card" key={now.id}>
+          <div className="sechead">
+            <h2 className="person"><Avatar person={now.user} size={32} /> <Link to={`/mod?tab=players&u=${now.user?.id}`}>@{now.user?.username}</Link></h2>
+            <button type="button" className="btn" onClick={() => open(null)}>{t("mod.close")}</button>
+          </div>
+          <SupportThread chat={now} forMod
+            onSend={async (body) => {
+              setChat(await answerSupport(now.id, body));
+              modChanged();
+              load();
+            }}
+            onClose={async () => {
+              await closeSupport(now.id);
+              modChanged();
+              load();
+            }} />
+        </div>
+      )}
+      {list === null ? !err && <p className="msg">{t("loading")}</p> : list.length === 0 ? <p className="msg">{t("mod.support.none")}</p> : (
+        <ul className="table support-list">
+          {list.map((c) => (
+            <li key={c.id} aria-current={c.id === chatId || undefined}>
+              <button type="button" className="linkish person" onClick={() => open(c.id)}><Avatar person={c.user} size={32} /><b>@{c.user.username}</b></button>
+              <span className="info sub">{c.last}</span>
+              {c.waiting ? <span className="st st-reports">{t("mod.support.waiting")}</span> : c.closed_at ? <span className="st">{t("mod.support.closed")}</span> : null}
+              <time className="sub" dateTime={c.last_at}>{ago(c.last_at, lang)}</time>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

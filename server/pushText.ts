@@ -75,6 +75,9 @@ const en = {
   newyear: "New Year on Toki: play Fireworks timing and get 25 Toki Tokens",
   modGame: "New game to approve: “{title}” by {who}",
   modGameAgain: "{who} asks you to look at “{title}” again",
+  supportMessage: "{who} wrote to the moderators",
+  supportAnswer: "A moderator answered you",
+  supportClosed: "A moderator closed your support chat",
   other: "Something new on Toki",
 };
 
@@ -127,6 +130,9 @@ const de: Record<keyof typeof en, string> = {
   newyear: "Neujahr auf Toki: Spiel „Feuerwerk-Timing“ und hol dir 25 Toki-Tokens",
   modGame: "Neues Spiel zum Freigeben: „{title}“ von {who}",
   modGameAgain: "{who} bittet um einen neuen Blick auf „{title}“",
+  supportMessage: "{who} hat den Moderatoren geschrieben",
+  supportAnswer: "Ein Moderator hat dir geantwortet",
+  supportClosed: "Ein Moderator hat deinen Support-Chat geschlossen",
   other: "Etwas Neues auf Toki",
 };
 
@@ -233,6 +239,12 @@ export function pushMessage(p: QueuedPush, lang: string): PushMessage {
       return msg(T.reportDone, "/notifications");
     case "mod_game":
       return msg(line(d.again ? "modGameAgain" : "modGame", { who: `@${str(d.from)}` }), part(d.game) ? `/mod?tab=games&game=${part(d.game)}` : "/mod?tab=games", `modgame:${part(d.game)}`);
+    case "support": {
+      const chat = part(d.chat);
+      return d.event === "message"
+        ? msg(line("supportMessage", { who: `@${str(d.from)}` }), chat ? `/mod?tab=support&chat=${chat}` : "/mod?tab=support", `support:${chat}`)
+        : msg(line(d.event === "closed" ? "supportClosed" : "supportAnswer"), "/contact", `support:${chat}`);
+    }
     default:
       // A kind this version of the server doesn't know yet.
       return msg(T.other, "/notifications");
