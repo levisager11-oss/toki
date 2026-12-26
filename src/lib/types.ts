@@ -61,6 +61,8 @@ export interface Game {
   join_param?: string;
   /** The game's address name when Toki hosts it (<site>.playtoki.app). Only the server sets it. */
   hosted_site?: string | null;
+  /** While it waits for a moderator: where it can be played until then (testable() in hostingRules.ts). */
+  test_host?: string | null;
   /** How big the game may be on Toki, in MB, when an admin gave it its own limit (/admin/limits); null: the usual one. */
   max_mb?: number | null;
   /** Where the game ran before it moved to Toki; players' progress is picked up there. Only the server sets it. */

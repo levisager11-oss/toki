@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { useAiFeature } from "../lib/assist";
+import { useStanding } from "../lib/moderation";
 import { PageHead } from "./PageHead";
 
 /** The three ways to add a game, picked on Add game's first screen (src/pages/GameForm.tsx). */
@@ -15,6 +16,7 @@ export function AddStart({ onPick }: { onPick: (c: AddStartChoice) => void }) {
   const { t } = useI18n();
   // Without the AI, the quick way still fills in what simple checks of the files find.
   const ai = useAiFeature("describe");
+  const standing = useStanding();
   const cards: { id: AddStartChoice; title: string; text: string }[] = [
     { id: "manual", title: t("start.manual"), text: t("start.manualText") },
     { id: "ai", title: ai ? t("start.ai") : t("start.quick"), text: ai ? t("start.aiText") : t("start.quickText") },
@@ -31,6 +33,7 @@ export function AddStart({ onPick }: { onPick: (c: AddStartChoice) => void }) {
           </button>
         ))}
       </div>
+      {standing.needs_review && <p className="check">{t("start.review")}</p>}
       <p className="sub">
         {t("start.docsLead")} <Link to="/docs">{t("start.docs")}</Link>
       </p>

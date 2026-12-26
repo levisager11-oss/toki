@@ -61,7 +61,7 @@ export function ReportButton({ kind, target, className = "linkish", startOpen = 
       setDone(true);
       onSent?.();
       // Enough reports hide a game: its address goes dark with it.
-      if (kind === "game") syncSites();
+      if (kind === "game") void syncSites();
     } catch (e) {
       setErr(t(e instanceof SocialError ? e.key : "error"));
     }

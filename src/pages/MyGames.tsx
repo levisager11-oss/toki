@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DevBadges } from "../components/DevBadges";
 import { useI18n } from "../lib/i18n";
-import { useGames } from "../lib/useGames";
+import { useGames, useRefreshGames } from "../lib/useGames";
 import { compact, likes, myGameStats, plays } from "../lib/games";
 import { Cover } from "../components/Cover";
 import { useAiStatus } from "../lib/assist";
@@ -12,12 +12,11 @@ import { ClockIcon, HeartIcon, PlayIcon } from "../components/icons";
 import { useTitle } from "../lib/useTitle";
 import { UploadKeys } from "../components/UploadKeys";
 import { useHosting } from "../lib/hosting";
-import { isHostedUrl } from "../lib/hostingRules";
+import { isHostedUrl, testable } from "../lib/hostingRules";
 import { MultiplayerSetup } from "../components/SaveSupport";
 import { DevUpdates } from "../components/DevUpdates";
 import { formatDuration } from "../lib/analytics";
 import { HiddenGame } from "../components/HiddenGame";
-import { useStanding } from "../lib/moderation";
 import { PageHead } from "../components/PageHead";
 import { aiGames } from "../lib/gameAiAdmin";
 import { AiCredit } from "../components/AiCredit";
@@ -26,11 +25,12 @@ export function MyGames() {
   const { t, lang } = useI18n();
   const { profile } = useAuth();
   const { games, error } = useGames({ all: true });
+  // A moderator may have decided since the list was loaded.
+  useRefreshGames(!!games?.some((g) => g.mod_state && g.created_by === profile?.id));
   const ai = useAiStatus();
   const hosting = useHosting();
   const [daily, setDaily] = useState<Record<string, { plays: number[]; seconds: number[] }>>({});
   useTitle(profile?.role === "admin" ? t("my.allTitle") : t("my.title"));
-  const standing = useStanding();
   // Games whose AI answered lately: the updates card offers toki.ai's news for those.
   const [withAi, setWithAi] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -69,7 +69,6 @@ export function MyGames() {
         <Link to="/docs" className="btn small">{t("nav.docs")}</Link>
         {(ai.strong || ai.free) && <Link to="/connect" className="btn small">{t("nav.connect")}</Link>}
       </nav>
-      {standing.needs_review && <p className="check warn">{t("my.review")} <Link to="/decisions">{t("nav.decisions")}</Link></p>}
       {list.length > 0 && Object.keys(daily).length > 0 && (
         <div className="stat-tiles my-overview">
           <div className="tile">
@@ -87,7 +86,7 @@ export function MyGames() {
         <ul className="table my-list">
           {list.map((g) => (
             <li key={g.id}>
-              <Cover slug={g.slug} cover={g.cover} image={g.thumbnail_url} />
+              <Cover slug={g.slug} cover={g.cover} image={testable(g).thumbnail_url} />
               <div className="info">
                 <Link to={`/game/${g.slug}`} className="title">{g.title}</Link>
                 <span className="sub">

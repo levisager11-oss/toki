@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useI18n, type Key } from "../lib/i18n";
 import { useAuth } from "../lib/auth";
@@ -11,15 +11,21 @@ import { ReportsPanel } from "./Reports";
 import { useFeedLine } from "../components/FeedLine";
 import { Stars } from "../components/Looks";
 import { formatDuration } from "../lib/analytics";
+import { useHosting } from "../lib/hosting";
+import { refreshBadges } from "../lib/useBadges";
+import { answerSupport, closeSupport, modSupport, modSupportChat, supportErrorKey, useSupportChanges, type SupportChat, type SupportRow } from "../lib/supportChat";
+import { SupportThread } from "../components/SupportThread";
+import { isHostedUrl, testable } from "../lib/hostingRules";
 import { PageHead, TabPanel, Tabs } from "../components/PageHead";
 import {
   answerAppeal, CONTENT_TAGS, HIDE_REASONS, hideGame, LATER_HIDE, LATER_KINDS, lasts, lift, MIN_AGES, MOD_CHANGED, modAppeals, modChanged,
   modErrorKey, modGame, modGames, modLog, modPlayer, modPlayerDetails, modPlayers, modSanctioned, modSettings, modWords, punish, saveModSettings, SANCTION_DAYS, SANCTION_KINDS,
   PLAYER_SORTS, SANCTION_REASONS, setModerator, setRating, setReview, setWord, showGame, useModCounts, useStanding,
   type HideReason, type ListedPlayer, type ModAction, type ModGame, type ModPlayer, type ModPlayerDetails, type Person, type PlayerSort, type ModSettings, type SanctionKind, type Sanctioned,
+  syncSites,
 } from "../lib/moderation";
 
-const TABS = ["reports", "games", "appeals", "players", "banned", "log", "settings"] as const;
+const TABS = ["reports", "games", "support", "appeals", "players", "banned", "log", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The day moderators, posting bans and the other new rules start (src/lib/terms.ts). */
@@ -37,7 +43,7 @@ export function Mod() {
 
   if (!standing.loaded) return <p className="msg" aria-busy="true">{t("loading")}</p>;
   if (!standing.mod) return <p className="msg">{t("mod.only")}</p>;
-  const count = (k: Tab) => (!counts ? 0 : k === "reports" ? counts.reports : k === "games" ? counts.games : k === "appeals" ? counts.appeals : 0);
+  const count = (k: Tab) => (!counts ? 0 : k === "reports" ? counts.reports : k === "games" ? counts.games : k === "support" ? counts.support : k === "appeals" ? counts.appeals : 0);
 
   return (
     <section className="panel mod-page">
@@ -50,6 +56,7 @@ export function Mod() {
       <TabPanel idPrefix="mod" value={tab}>
       {tab === "reports" && <ReportsPanel />}
       {tab === "games" && <GamesTab gameId={params.get("game")} open={(id) => go("games", id ? { game: id } : {})} />}
+      {tab === "support" && <SupportTab chatId={params.get("chat")} open={(id) => go("support", id ? { chat: id } : {})} />}
       {tab === "appeals" && <AppealsTab />}
       {tab === "players" && <PlayersTab userId={params.get("u")} open={(id) => go("players", id ? { u: id } : {})} />}
       {tab === "banned" && <BannedTab />}
@@ -92,7 +99,7 @@ function GamesTab({ gameId, open }: { gameId: string | null; open: (id: string |
 
   const row = (g: ModGame) => (
     <li key={g.id}>
-      <Cover slug={g.slug} cover={g.cover} image={g.thumbnail_url} />
+      <Cover slug={g.slug} cover={g.cover} image={testable(g).thumbnail_url} />
       <div className="info">
         <button type="button" className="linkish title" onClick={() => open(g.id)}>{g.title}</button>
         <span className="sub">
@@ -122,6 +129,7 @@ function GamesTab({ gameId, open }: { gameId: string | null; open: (id: string |
 /** One game with everything a moderator can do with it. */
 function GameCard({ id, close }: { id: string; close: () => void }) {
   const { t, lang } = useI18n();
+  const hosting = useHosting();
   const reload = useReload();
   const [g, setG] = useState<ModGame | null | undefined>(undefined);
   const [reason, setReason] = useState<HideReason>("rules");
@@ -132,11 +140,17 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const later = !termsApply("moderation");
+  const synced = useRef("");
   useEffect(() => {
     let alive = true;
     modGame(id).then((x) => {
       if (!alive) return;
       setG(x);
+      // Its files may be there while its test address isn't yet: the server catches up, once.
+      if (x?.mod_state === "waiting" && x.hosted_site && !x.test_host && synced.current !== id) {
+        synced.current = id;
+        void syncSites().then(() => modGame(id)).then((y) => alive && y && setG(y), () => {});
+      }
       setAge(x?.min_age ?? null);
       setTags(x?.content_tags ?? []);
     }, () => alive && setG(null));
@@ -147,6 +161,8 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
 
   if (g === undefined) return <p className="msg">{t("loading")}</p>;
   if (g === null) return <p className="msg">{t("game.notFound")}</p>;
+  // Uploaded to Toki, but nothing to play yet. Approved now, its first files would go up unseen.
+  const empty = g.mod_state === "waiting" && !g.test_host && (!!g.hosted_site || isHostedUrl(g.play_url, hosting?.domain));
   const run = async (f: () => Promise<void>, done: string) => {
     setBusy(true);
     setErr("");
@@ -184,9 +200,11 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
       {err && <p className="error" role="alert">{err}</p>}
       {msg && <p className="check good" role="status">{msg}</p>}
 
+      {empty && <p className="check warn">{t("mod.games.noFiles")}</p>}
       {g.mod_state && (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => showGame(g.id, note.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"))}>
+          {g.mod_state === "waiting" && !empty && <Link to={`/game/${g.slug}`} className="btn">{t("mod.games.play")}</Link>}
+          <button type="button" className="btn primary" disabled={busy || empty} onClick={() => run(() => showGame(g.id, note.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"))}>
             {t(g.mod_state === "waiting" ? "mod.games.approve" : "mod.games.show")}
           </button>
         </div>
@@ -235,6 +253,75 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
   );
 }
 
+// ---------- support chats ----------
+
+function SupportTab({ chatId, open }: { chatId: string | null; open: (id: string | null) => void }) {
+  const { t, lang } = useI18n();
+  const [list, setList] = useState<SupportRow[] | null>(null);
+  const [chat, setChat] = useState<SupportChat | null>(null);
+  const [err, setErr] = useState("");
+  // Answers of an earlier request must not replace the chat opened since.
+  const shown = useRef(chatId);
+  shown.current = chatId;
+  const load = useCallback(() => {
+    modSupport().then(setList, () => setErr(t("error")));
+    if (chatId) modSupportChat(chatId).then((c) => {
+      if (shown.current !== c.id) return;
+      setErr("");
+      setChat(c);
+      refreshBadges(); // its notifications are read now
+    }, (e) => shown.current === chatId && setErr(t(supportErrorKey(e))));
+  }, [chatId, t]);
+  useEffect(() => {
+    setErr(""); // of the chat opened before, e.g. one that is deleted by now
+    load();
+  }, [load]);
+  // Live while this tab is on screen: messages and closings of every chat.
+  useSupportChanges("all", () => {
+    load();
+    modChanged();
+  });
+  const now = chat && chat.id === chatId ? chat : null;
+
+  return (
+    <div>
+      <p className="lead">{t("mod.support.help")}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      {now && (
+        <div className="mod-card" key={now.id}>
+          <div className="sechead">
+            <h2 className="person"><Avatar person={now.user} size={32} /> <Link to={`/mod?tab=players&u=${now.user?.id}`}>@{now.user?.username}</Link></h2>
+            <button type="button" className="btn" onClick={() => open(null)}>{t("mod.support.back")}</button>
+          </div>
+          <SupportThread chat={now} forMod
+            onSend={async (body) => {
+              setChat(await answerSupport(now.id, body));
+              modChanged();
+              load();
+            }}
+            onClose={async () => {
+              await closeSupport(now.id);
+              modChanged();
+              load();
+            }} />
+        </div>
+      )}
+      {list === null ? !err && <p className="msg">{t("loading")}</p> : list.length === 0 ? <p className="msg">{t("mod.support.none")}</p> : (
+        <ul className="table support-list">
+          {list.map((c) => (
+            <li key={c.id} aria-current={c.id === chatId || undefined}>
+              <button type="button" className="linkish person" onClick={() => open(c.id)}><Avatar person={c.user} size={32} /><b>@{c.user.username}</b></button>
+              <span className="info sub">{c.last}</span>
+              {c.waiting ? <span className="st st-reports">{t("mod.support.waiting")}</span> : c.closed_at ? <span className="st">{t("mod.support.closed")}</span> : null}
+              <time className="sub" dateTime={c.last_at}>{ago(c.last_at, lang)}</time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ---------- appeals ----------
 
 function AppealsTab() {
@@ -273,7 +360,7 @@ function AppealsTab() {
                 <ActionLine a={a} />
                 <blockquote>{a.appeal}</blockquote>
                 <p className="sub">{t("mod.appeals.sent", { when: ago(a.appealed_at ?? a.created_at, lang) })}</p>
-                {own ? <p className="sub">{t("mod.appeals.own")}</p> : (
+                {own || (a.kind === "review_on" && profile?.role !== "admin") ? <p className="sub">{t(own ? "mod.appeals.own" : "mod.appeals.adminOnly")}</p> : (
                   <>
                     <textarea
                       rows={2}
@@ -381,7 +468,7 @@ function PlayerList({ open }: { open: (id: string) => void }) {
                   {([["mute", p.banned_until], ["post_ban", p.posting_banned_until], ["suspend", p.suspended_until]] as const)
                     .filter(([, u]) => lasts(u))
                     .map(([k]) => <span key={k} className="st st-planned">{t(`mod.kind.${k}` as Key)}</span>)}
-                  {p.needs_review && <span className="st st-planned">{t("mod.players.reviewShort")}</span>}
+                  {p.role === "creator" && !p.needs_review && <span className="st st-done">{t("mod.players.exempt")}</span>}
                 </span>
               </li>
             ))}
@@ -453,14 +540,17 @@ function PlayerCard({ id }: { id: string }) {
             {lasts(c.until) && p.may_act && <button type="button" className="btn small" disabled={busy} onClick={() => run(() => lift(p.id, c.kind))}>{t("mod.players.lift")}</button>}
           </li>
         ))}
-        <li className={p.needs_review ? "on" : ""}>
-          <span><b>{t("mod.players.review")}</b>: {t(p.needs_review ? "mod.players.yes" : "mod.players.no")}</span>
-          {p.may_act && (
-            <button type="button" className="btn small" disabled={busy} onClick={() => run(() => setReview(p.id, !p.needs_review, note.trim()))}>
-              {t(p.needs_review ? "mod.players.reviewOff" : "mod.players.reviewOn")}
-            </button>
-          )}
-        </li>
+        {/* Admins always publish without approval, and only they let others. */}
+        {p.role !== "admin" && (
+          <li>
+            <span><b>{t("mod.players.exempt")}</b>: {t(p.needs_review ? "mod.players.no" : "mod.players.yes")}</span>
+            {p.may_act && (!p.needs_review || profile?.role === "admin") && (
+              <button type="button" className="btn small" disabled={busy} onClick={() => run(() => setReview(p.id, !p.needs_review, note.trim()))}>
+                {t(p.needs_review ? "mod.players.exemptOn" : "mod.players.exemptOff")}
+              </button>
+            )}
+          </li>
+        )}
         {profile?.role === "admin" && p.role !== "admin" && (
           <li className={p.moderator ? "on" : ""}>
             <span><b>{t("mod.role")}</b>: {t(p.moderator ? "mod.players.yes" : "mod.players.no")}</span>
@@ -663,7 +753,6 @@ function BannedTab() {
                 {([["mute", p.banned_until], ["post_ban", p.posting_banned_until], ["suspend", p.suspended_until]] as const)
                   .filter(([, u]) => lasts(u))
                   .map(([k, u]) => <span key={k} className="st st-planned">{t(`mod.kind.${k}` as Key)} · {t("mod.players.until", { date: dateText(u!, lang) })}</span>)}
-                {p.needs_review && <span className="st st-planned">{t("mod.players.review")}</span>}
               </p>
               {p.last && <ActionLine a={p.last} />}
             </li>

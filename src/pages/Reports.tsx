@@ -82,7 +82,7 @@ export function ReportsPanel() {
     setErr("");
     try {
       await handleContent(r.id, outcome, notes[`c${r.id}`]?.trim() ?? "", days, kind);
-      if (r.kind === "game") syncSites();
+      if (r.kind === "game") void syncSites();
       done();
     } catch (e) {
       fail(e);

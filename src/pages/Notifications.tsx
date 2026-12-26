@@ -217,6 +217,12 @@ export function Notifications() {
           to: periodKind(period) === "month" ? `/stats?p=${period}` : `/wrapped/${period}`,
         };
       }
+      case "mod_game":
+        return { line: t(d.again ? "notif.modGame.again" : "notif.modGame.new", { who: `@${d.from}`, title: d.title ?? "" }), to: `/mod?tab=games&game=${d.game}` };
+      case "support":
+        return d.event === "message"
+          ? { line: t("notif.support.message", { who: `@${d.from}` }), to: `/mod?tab=support&chat=${d.chat}` }
+          : { line: t(d.event === "closed" ? "notif.support.closed" : "notif.support.answer"), to: "/contact" };
       case "holiday":
         return d.part === "christmas" || d.part === "newyear" ? { line: t(`notif.holiday.${d.part}`), to: "/holidays" } : { line: t("notif.other"), to: "/updates" };
       default:

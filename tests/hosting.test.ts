@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { presign, signHeaders } from "../server/r2";
-import { cleanPath, isHostedUrl, isOnToki, isSmallVersion, MAX_GAME_BYTES, maxGameBytes, planFiles, readTokiJson, siteFor, siteUrl } from "../src/lib/hostingRules";
-import { hashKey, isUploadKey, newKey } from "../server/hosting";
+import { cleanPath, isHostedUrl, isOnToki, isSmallVersion, MAX_GAME_BYTES, maxGameBytes, planFiles, readTokiJson, siteFor, siteUrl, testable } from "../src/lib/hostingRules";
+import { siteFrom } from "../cloudflare/games-worker/lib.js";
+import { hashKey, isUploadKey, newKey, newTestSite } from "../server/hosting";
 
 // The examples from AWS's Signature Version 4 documentation for S3.
 const AWS = { accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region: "us-east-1", now: new Date("2013-05-24T00:00:00Z") };
@@ -111,5 +112,37 @@ describe("whether a game is on Toki now", () => {
     expect(isOnToki(g("https://other.playtoki.app/"), "playtoki.app")).toBe(false);
     expect(isOnToki(g("https://debtdrifter.playtoki.app/", null), "playtoki.app")).toBe(false);
     expect(isOnToki(g("https://debtdrifter.playtoki.app/"), null)).toBe(false);
+  });
+});
+
+describe("a waiting game's test address", () => {
+  const game = {
+    mod_state: "waiting", hosted_site: "snake", test_host: "test-abc.playtoki.app", title: "Snake",
+    play_url: "https://snake.playtoki.app/play.html", thumbnail_url: "https://snake.playtoki.app/cover.png",
+    banner_url: null, screenshots: ["https://snake.playtoki.app/1.png", "https://pics.example/2.png"],
+  };
+
+  it("is where it and its own pictures are shown from; other addresses stay", () => {
+    expect(testable(game)).toEqual({
+      ...game, play_url: "https://test-abc.playtoki.app/play.html", thumbnail_url: "https://test-abc.playtoki.app/cover.png",
+      screenshots: ["https://test-abc.playtoki.app/1.png", "https://pics.example/2.png"],
+    });
+    expect(game.play_url).toBe("https://snake.playtoki.app/play.html");
+  });
+
+  it("is only for games that wait, have one, and run on Toki", () => {
+    for (const g of [{ ...game, mod_state: null }, { ...game, mod_state: "hidden" }, { ...game, test_host: null }, { ...game, play_url: "https://snake.example/" }]) {
+      expect(testable(g)).toBe(g);
+    }
+  });
+
+  it("can't be guessed, works as an address, and is never a real game's", () => {
+    const site = newTestSite();
+    expect(site).toMatch(/^test-[0-9a-f]{44}$/);
+    expect(newTestSite()).not.toBe(site);
+    // the longest name a game gets from its slug is shorter
+    expect(siteFor(`test-${"a".repeat(80)}`, 3).length).toBeLessThan(site.length);
+    // the games Worker knows it as a game's address
+    expect(siteFrom(`${site}.playtoki.app`, "playtoki.app", new Set())).toBe(site);
   });
 });

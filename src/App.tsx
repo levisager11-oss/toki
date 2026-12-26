@@ -30,6 +30,7 @@ const FeedbackBoard = page(() => import("./pages/FeedbackBoard").then((m) => ({ 
 const FeedbackPost = page(() => import("./pages/FeedbackPost").then((m) => ({ default: m.FeedbackPost })), "player");
 const FeedbackInbox = page(() => import("./pages/FeedbackInbox").then((m) => ({ default: m.FeedbackInbox })), "player", "dev");
 const Support = page(() => import("./pages/Support").then((m) => ({ default: m.Support })));
+const Contact = page(() => import("./pages/Contact").then((m) => ({ default: m.Contact })), "player");
 const Releases = page(() => import("./pages/Releases").then((m) => ({ default: m.Releases })), "player");
 const Profile = page(() => import("./pages/Profile").then((m) => ({ default: m.Profile })), "player");
 const Holidays = page(() => import("./pages/Holidays").then((m) => ({ default: m.Holidays })), "player");
@@ -108,6 +109,7 @@ export function App() {
           <Route path="terms" element={<Later><Legal page="terms" /></Later>} />
           <Route path="privacy" element={<Later><Legal page="privacy" /></Later>} />
           <Route path="imprint" element={<Later><Legal page="imprint" /></Later>} />
+          <Route path="contact" element={<Later><Contact /></Later>} />
           <Route path="support" element={<Later><Support /></Later>} />
           <Route path="docs" element={<Later><Docs /></Later>} />
           <Route path="login" element={<Later><Login /></Later>} />

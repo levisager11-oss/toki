@@ -114,6 +114,21 @@ export function isOnToki(g: { hosted_site?: string | null; play_url: string } | 
   }
 }
 
+/**
+ * A waiting game as its developer and moderators play it: its normal address shows nothing yet, so
+ * the game and its own pictures come from its test address (server/hosting.ts, newTestSite). Only
+ * for showing it, never for editing: this address must not be saved.
+ */
+export function testable<T extends { play_url: string; mod_state?: string | null; hosted_site?: string | null; test_host?: string | null }>(g: T): T {
+  if (g.mod_state !== "waiting" || !g.test_host || !isOnToki(g, g.test_host.slice(g.test_host.indexOf(".") + 1))) return g;
+  const from = `${new URL(g.play_url).origin}/`;
+  const swap = (v: unknown): unknown =>
+    typeof v === "string" && v.startsWith(from) ? `https://${g.test_host}/${v.slice(from.length)}` : Array.isArray(v) ? v.map(swap) : v;
+  const out: Record<string, unknown> = { ...g };
+  for (const k of ["play_url", "thumbnail_url", "banner_url", "screenshots"]) if (k in out) out[k] = swap(out[k]);
+  return out as T;
+}
+
 export function isHostedUrl(url: string, domain: string | null | undefined): boolean {
   if (!domain) return false;
   try {

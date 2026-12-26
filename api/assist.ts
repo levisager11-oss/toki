@@ -238,7 +238,7 @@ async function suggest(ctx: Ctx, b: Record<string, unknown>, lang: Lang) {
   const [likes, plays, catalog] = await Promise.all([
     ctx.db.select<{ game_id: string }>("game_likes", `visitor=eq.${ctx.user.id}&select=game_id&order=created_at.desc&limit=20`),
     ctx.db.select<{ game_id: string }>("recent_plays", `user_id=eq.${ctx.user.id}&select=game_id&order=played_at.desc&limit=20`),
-    ctx.db.select<CatalogGame>("games", "select=id,slug,title,category,description&order=created_at.desc&limit=300"),
+    ctx.db.select<CatalogGame>("games", "mod_state=is.null&select=id,slug,title,category,description&order=created_at.desc&limit=300"),
   ]);
   const byId = new Map(catalog.map((g) => [g.id, g]));
   const liked = likes.map((l) => byId.get(l.game_id)).filter((g): g is CatalogGame => !!g);
@@ -714,11 +714,12 @@ async function help(ctx: Ctx, b: Record<string, unknown>, lang: Lang) {
   let game: HelpGame | null = null;
   let player: HelpPlayer | null = null;
   if (isUuid(b.game_id)) {
-    const [g] = await ctx.db.select<{ title: string; slug: string; category: string; description: string; description_de: string | null; controls: string; score_format: string; author: { username: string } | null }>(
+    const [g] = await ctx.db.select<{ title: string; slug: string; category: string; description: string; description_de: string | null; controls: string; score_format: string; mod_state: string | null; created_by: string | null; author: { username: string } | null }>(
       "games",
-      `id=eq.${b.game_id}&select=title,slug,category,description,description_de,controls,score_format,author:profiles!games_created_by_fkey(username)`,
+      `id=eq.${b.game_id}&select=title,slug,category,description,description_de,controls,score_format,mod_state,created_by,author:profiles!games_created_by_fkey(username)`,
     );
-    if (!g) return json({ error: "not_found" }, 404);
+    // Hidden and waiting games: only for those who see their page.
+    if (!g || (g.mod_state && g.created_by !== ctx.user.id && !isModerator(ctx.user))) return json({ error: "not_found" }, 404);
     const mine = `game_id=eq.${b.game_id}&user_id=eq.${ctx.user.id}`;
     // Where the player is: their save as the game page has it, and their best score and playtime.
     const [[h], [best], [time]] = await Promise.all([

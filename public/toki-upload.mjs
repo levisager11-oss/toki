@@ -317,7 +317,12 @@ await Promise.all(
 );
 console.log("");
 const finished = await api({ action: "finish", build_id: started.build_id, toki });
-console.log(`\n✓ Live on Toki: ${LINK}${finished.game_url}`);
-console.log(`  Plays at: ${finished.play_url}`);
+if (finished.waiting) {
+  console.log(`\n✓ Uploaded to Toki: ${LINK}${finished.game_url}`);
+  console.log("  A moderator looks at it before others see it. Logged in, you can play it there already.");
+} else {
+  console.log(`\n✓ Live on Toki: ${LINK}${finished.game_url}`);
+  console.log(`  Plays at: ${finished.play_url}`);
+}
 if (finished.release?.posted) console.log(`  Posted the update ${finished.release.version} on the game's Updates page.`);
 if (started.created) console.log(`  Add a cover picture and check the details: ${LINK}/edit/${finished.slug}`);

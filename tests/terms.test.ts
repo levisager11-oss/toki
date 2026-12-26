@@ -87,7 +87,17 @@ describe("the privacy policy on the holiday games", () => {
       [de, ["dein Rekord in den Festtagsspielen", "Punkte in den Festtagsspielen", "bis zum 31. Januar", "bis im Dezember die nächste Saison beginnt", "deine Rekorde in den Festtagsspielen", "ob du den Festtagslook ausgeschaltet hast"]],
     ] as [string, string[]][])
       for (const w of words) expect(t).toContain(w);
-    expect(PRIVACY_DATE).toBe("2026-12-22");
+  });
+});
+
+describe("the privacy policy on the chat with a moderator", () => {
+  it("says who reads it and for how long, in both languages", () => {
+    for (const [t, words] of [
+      [legalEn, ["“Talk to a moderator”", "Only you and Toki's moderators see it", "Chats with a moderator: {keep.support|# day|# days} after they were closed"]],
+      [legalDe, ["„Mit einem Moderator sprechen“", "Das sehen nur du und die Moderatoren von Toki", "Chats mit einem Moderator: {keep.support|# Tag|# Tage}, nachdem sie geschlossen wurden"]],
+    ] as [Record<string, string>, string[]][])
+      for (const w of words) expect(t["legal.privacy.body"]).toContain(w);
+    expect(PRIVACY_DATE).toBe("2026-12-26");
   });
 });
 

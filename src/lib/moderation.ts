@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "./supabase";
 import { api } from "./api";
 import { useAuth } from "./auth";
+import { invalidateGames } from "./useGames";
 import type { Lang } from "./assist";
 import type { FeedItem } from "./reviews";
 
@@ -141,6 +142,8 @@ export interface ModCounts {
   reports: number;
   games: number;
   appeals: number;
+  /** support chats that wait for an answer */
+  support: number;
   /** posts the AI hasn't looked at yet */
   screen: number;
 }
@@ -263,11 +266,13 @@ export const answerAppeal = (id: number, accept: boolean, answer: string) => rpc
 
 export const hideGame = async (gameId: string, reason: HideReason, note: string) => {
   await rpc<void>("mod_hide_game", { p_game: gameId, p_reason: reason, p_note: note });
-  syncSites();
+  void syncSites();
+  invalidateGames();
 };
 export const showGame = async (gameId: string, note = "") => {
   await rpc<void>("mod_show_game", { p_game: gameId, p_note: note });
-  syncSites();
+  void syncSites();
+  invalidateGames();
 };
 export const setRating = (gameId: string, minAge: number | null, tags: string[], note = "") =>
   rpc<void>("mod_set_rating", { p_game: gameId, p_min_age: minAge, p_tags: tags, p_note: note });
@@ -277,6 +282,8 @@ export interface ModGame {
   slug: string;
   title: string;
   play_url: string;
+  hosted_site: string | null;
+  test_host: string | null;
   thumbnail_url: string | null;
   cover: string | null;
   created_by: string | null;
@@ -291,7 +298,7 @@ export interface ModGame {
   rating_by_mod: boolean;
   author: { username: string } | null;
 }
-const GAME = "id, slug, title, play_url, thumbnail_url, cover, created_by, created_at, mod_state, mod_reason, mod_note, dev_note, mod_at, min_age, content_tags, rating_by_mod, author:profiles!games_created_by_fkey(username)";
+const GAME = "id, slug, title, play_url, hosted_site, test_host, thumbnail_url, cover, created_by, created_at, mod_state, mod_reason, mod_note, dev_note, mod_at, min_age, content_tags, rating_by_mod, author:profiles!games_created_by_fkey(username)";
 
 /** Games waiting for a moderator (oldest first), or hidden ones (newest first). */
 export async function modGames(state: "waiting" | "hidden"): Promise<ModGame[]> {
@@ -322,8 +329,8 @@ export const screenPosts = (lang: Lang) =>
  * Hidden games' addresses on playtoki.app go dark, games that are back light up again
  * (api/hosting.ts "sync_sites"). Fire and forget: without hosting there's nothing to do.
  */
-export function syncSites() {
-  void api("/api/hosting", { method: "POST", body: JSON.stringify({ action: "sync_sites" }) }).catch(() => {});
+export async function syncSites(): Promise<void> {
+  await api("/api/hosting", { method: "POST", body: JSON.stringify({ action: "sync_sites" }) }).catch(() => {});
 }
 
 /** Changes when a moderator acted, so counts and lists load again. */

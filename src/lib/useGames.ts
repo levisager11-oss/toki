@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listGames } from "./games";
 import { renameSlugs, syncLikes } from "./local";
 import type { Game } from "./types";
 
 // Simple shared cache so moving between pages doesn't refetch every time.
 let cache: Game[] | null = null;
+let loadedAt = 0;
 let pending: Promise<Game[]> | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -27,6 +28,7 @@ export function patchGame(id: string, patch: (g: Game) => Game) {
 function load() {
   pending ??= listGames().then((g) => {
     cache = g;
+    loadedAt = Date.now();
     renameSlugs(g);
     syncLikes(g);
     return g;
@@ -82,5 +84,19 @@ export function useGames(opts: { all?: boolean } = {}) {
   }, [version]);
 
   const shown = useMemo(() => (all || !games ? games : games.filter(listed)), [all, games]);
-  return { games: shown, error };
+  return { games: shown, error, loading: !cache && !error };
+}
+
+/**
+ * Loads the list again when what's shown may be out of date (`needed`), once per `key`: a game added
+ * since, or one that waits for a moderator, who may have decided. Not right after it was loaded.
+ */
+export function useRefreshGames(needed: boolean, key = "") {
+  const asked = useRef<string | null>(null);
+  // Before the page is drawn, so "not found" doesn't flash up.
+  useLayoutEffect(() => {
+    if (!needed || asked.current === key) return;
+    asked.current = key;
+    if (cache && Date.now() - loadedAt > 5000) invalidateGames();
+  }, [needed, key]);
 }

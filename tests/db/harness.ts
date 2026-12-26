@@ -116,6 +116,8 @@ export async function testDb(): Promise<TestDb> {
       const username = `user_${++n}`;
       await admin("insert into auth.users (id, raw_user_meta_data) values ($1, $2)", [id, { username }]);
       if (role !== "player") await admin("update public.profiles set role = $2 where id = $1", [id, role]);
+      // Publishes without approval, so games in tests are up at once (tests/db/approval.test.ts tests the default).
+      await admin("update public.profiles set needs_review = false where id = $1", [id]);
       return { id, username };
     },
     async game(owner) {
