@@ -279,7 +279,7 @@ function SupportTab({ chatId, open }: { chatId: string | null; open: (id: string
         <div className="mod-card" key={now.id}>
           <div className="sechead">
             <h2 className="person"><Avatar person={now.user} size={32} /> <Link to={`/mod?tab=players&u=${now.user?.id}`}>@{now.user?.username}</Link></h2>
-            <button type="button" className="btn" onClick={() => open(null)}>{t("mod.close")}</button>
+            <button type="button" className="btn" onClick={() => open(null)}>{t("mod.support.back")}</button>
           </div>
           <SupportThread chat={now} forMod
             onSend={async (body) => {

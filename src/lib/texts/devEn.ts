@@ -1035,6 +1035,7 @@ export const devEn = {
   "mod.tab.support": "Support",
   "mod.tab.appeals": "Appeals",
   "mod.support.help": "Chats players started with “Talk to a moderator”. Any moderator can answer. Players see “Moderator”, not who it was.",
+  "mod.support.back": "Back to the list",
   "mod.support.none": "No chats.",
   "mod.support.waiting": "Waits for an answer",
   "mod.support.closed": "Closed",

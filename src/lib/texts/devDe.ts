@@ -1036,6 +1036,7 @@ export const devDe: Record<GroupKey["dev"], string> = {
   "mod.tab.support": "Support",
   "mod.tab.appeals": "Einsprüche",
   "mod.support.help": "Chats, die Spieler unter „Mit einem Moderator sprechen“ gestartet haben. Jeder Moderator kann antworten. Spieler sehen „Moderator“, nicht, wer es war.",
+  "mod.support.back": "Zurück zur Liste",
   "mod.support.none": "Keine Chats.",
   "mod.support.waiting": "Wartet auf eine Antwort",
   "mod.support.closed": "Geschlossen",
