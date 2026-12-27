@@ -1975,7 +1975,7 @@ main.content:focus { outline: none; }
 .suspended { margin-top: 24px; }
 .dec-now { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
 .decisions form { display: grid; gap: 8px; margin-top: 6px; }
-.decisions textarea, .hidden-game textarea, .mod-form textarea, .mod-page .report-list textarea { width: 100%; }
+.decisions textarea, .hidden-game textarea, .mod-page .report-list textarea { width: 100%; }
 /* My games: a hidden or waiting game. */
 .hidden-game { margin-top: 8px; display: grid; gap: 6px; }
 .hidden-game p, .hidden-game blockquote { margin: 0; }
@@ -1984,18 +1984,22 @@ main.content:focus { outline: none; }
 /* The game form: age and warnings. */
 .rating-pick { border: 1px solid var(--line); padding: 10px 12px; margin: 6px 0 10px; display: grid; gap: 6px; }
 .rating-pick legend { font-weight: 600; padding: 0 4px; }
-.tag-pick { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; padding: 0; margin: 0; }
+.tag-pick { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .tag-pick legend { font-weight: 600; margin-bottom: 4px; }
 .check-line { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 /* /mod */
 .mod-tabs { margin: 12px 0 18px; }
 .mod-tabs button { display: inline-flex; align-items: center; }
-.mod-card { border: 1px solid var(--line); background: var(--surface); padding: 14px 16px; margin: 0 0 20px; display: grid; gap: 10px; }
+.mod-card { border: 1px solid var(--line); background: var(--surface); padding: 14px 16px; margin: 0 0 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
 .mod-card h2, .mod-card h3 { margin: 0; }
 .mod-card .person { display: inline-flex; align-items: center; gap: 8px; }
 .mod-card blockquote { margin: 0; padding: 6px 10px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
-.mod-form { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
-.mod-form label { display: grid; gap: 4px; }
+.mod-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mod-form label { display: grid; gap: 4px; min-width: 0; }
+.mod-form select, .mod-form textarea, .mod-form input[type="number"] { width: 100%; min-width: 0; background: var(--bg); border: 1px solid var(--line); padding: 9px 11px; }
+.mod-form textarea { resize: vertical; }
+.mod-form > p, .mod-card .sechead { margin: 0; }
+.mod-page .my-list + .sechead, .mod-page .msg + .sechead { margin-top: 28px; }
 .mod-form > .btn, .hidden-game form .actions .btn { justify-self: start; }
 .mod-form .inline-form { margin-bottom: 0; align-items: end; }
 .mod-form .inline-form label { flex: 1 1 160px; }

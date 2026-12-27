@@ -6,7 +6,7 @@ import { serviceDb, type Db } from "../server/db.js";
 import { serverEnv } from "../server/env.js";
 import { featureOn } from "../server/ai/budget.js";
 import {
-  BUCKET_BYTES, finishUpload, hashKey, hideTest, HostingError, hostingDeps, isUploadKey, KEY_PREFIX, MAX_KEYS, newKey, r2Config, removePointers, rollBack, startUpload, sweep, syncSites, type HostUser,
+  BUCKET_BYTES, finishUpload, hashKey, HostingError, hostingDeps, isUploadKey, KEY_PREFIX, MAX_KEYS, newKey, r2Config, rollBack, startUpload, sweep, syncSites, unhostGame, type HostUser,
 } from "../server/hosting.js";
 import { body, isUuid, json } from "../server/http.js";
 import { r2, r2Configured, R2Error, type R2Config } from "../server/r2.js";
@@ -184,7 +184,7 @@ export async function POST(request: Request) {
         if (!w.session) return json({ error: "not_allowed" }, 403);
         return json(await syncSites(deps));
       case "unhost":
-        return json(await unhost(w, deps, b));
+        return json(await unhostGame(deps, w.user, b));
       case "move":
         // A game at a link elsewhere: Toki downloads it from there and hosts it.
         if (!w.session) return json({ error: "not_allowed" }, 403);
@@ -288,20 +288,6 @@ async function testConfig(w: Who) {
   } catch (e) {
     return json({ ok: false, error: "storage_error", message: e instanceof Error ? e.message.slice(0, 200) : "" });
   }
-}
-
-/** The game moved to a link elsewhere: its hosted versions are deleted at the next clean-up. */
-async function unhost(w: Who, deps: ReturnType<typeof hostingDeps>, b: Record<string, unknown>) {
-  // Thrown, not returned: the caller wraps the answer, and a refusal would go out as "200 {}".
-  if (!isUuid(b.game_id)) throw new HostingError("bad_request");
-  const [g] = await w.db.select<{ id: string; created_by: string | null; hosted_site: string | null; test_host: string | null }>("games", `id=eq.${b.game_id}&select=id,created_by,hosted_site,test_host`);
-  if (!g) throw new HostingError("no_game", 404);
-  if (g.created_by !== w.user.id && w.user.role !== "admin") throw new HostingError("not_allowed", 403);
-  await w.db.update("game_builds", `game_id=eq.${g.id}`, { status: "deleting", delete_after: new Date().toISOString() });
-  if (g.hosted_site) await removePointers(deps.store, g.hosted_site);
-  await hideTest(deps, g);
-  await w.db.remove("game_git", `game_id=eq.${g.id}`);
-  return { ok: true };
 }
 
 // ---------- games that follow a GitHub repository ----------

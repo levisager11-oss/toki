@@ -1,7 +1,7 @@
 // The whole hosting flow (start → upload → finish → roll back → clean-up) against a small
 // in-memory stand-in for the database's REST API and for Cloudflare R2.
 import { beforeEach, describe, expect, it } from "vitest";
-import { finishUpload, HostingError, rollBack, startUpload, sweep, syncSites, type Deps } from "../server/hosting";
+import { finishUpload, HostingError, rollBack, startUpload, sweep, syncSites, unhostGame, type Deps } from "../server/hosting";
 import { buildRepo } from "../server/connect/buildRepo";
 
 import { fakeDb, fakeStore, type Row } from "./fakes";
@@ -24,6 +24,7 @@ beforeEach(() => {
     games: [{ id: "11111111-1111-4111-8111-111111111111", slug: "snake", title: "Snake", created_by: "dev", hosted_site: null, needs_isolation: false, thumbnail_url: null, screenshots: [], old_slugs: [] }],
     game_builds: [],
     game_releases: [],
+    game_git: [],
   };
   files = new Map();
   pointers = new Map();
@@ -270,6 +271,34 @@ describe("hosting a game", () => {
     expect(files.get(`b/${live.id}/index.html`)).toBe(100);
     expect(JSON.parse(pointers.get("sites/snake.json")!).build).toBe(live.id);
     expect(tables.game_builds.find((b) => b.id === s1.build_id)!.status).toBe("previous");
+  });
+});
+
+describe("a game that moves to a link elsewhere", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+  beforeEach(async () => {
+    const s = await startUpload(deps, DEV, { game_id: ID, files: FILES });
+    uploadAll(s);
+    await finishUpload(deps, DEV, { build_id: s.build_id });
+  });
+
+  it("keeps its files while its address is still the one on Toki", async () => {
+    // Saved as "Link" with Toki's own address still in the field: that isn't a link elsewhere.
+    for (const url of ["https://snake.playtoki.app/", "https://SNAKE.playtoki.app/index.html"]) {
+      game().play_url = url;
+      await expect(unhostGame(deps, DEV, { game_id: ID })).rejects.toMatchObject({ code: "still_on_toki", status: 409 });
+    }
+    expect(tables.game_builds).toMatchObject([{ status: "live" }]);
+    expect(pointers.has("sites/snake.json")).toBe(true);
+  });
+
+  it("lets its files go once it runs elsewhere, but only for its developer", async () => {
+    game().play_url = "https://lu.itch.io/snake";
+    await expect(unhostGame(deps, OTHER, { game_id: ID })).rejects.toMatchObject({ code: "not_allowed" });
+    expect(tables.game_builds).toMatchObject([{ status: "live" }]);
+    expect(await unhostGame(deps, DEV, { game_id: ID })).toEqual({ ok: true });
+    expect(tables.game_builds).toMatchObject([{ status: "deleting" }]);
+    expect(pointers.has("sites/snake.json")).toBe(false);
   });
 });
 

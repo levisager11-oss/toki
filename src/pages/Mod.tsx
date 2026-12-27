@@ -82,8 +82,16 @@ const dateText = (d: string, lang: string) => new Date(d).toLocaleString(lang ==
 
 // ---------- games ----------
 
+/**
+ * Uploaded to Toki, but nothing to play there yet (or any more): a waiting game with files has its
+ * test address. Approved like this, its first files would go up unseen.
+ */
+const noFiles = (g: ModGame, domain: string | null | undefined) =>
+  g.mod_state === "waiting" && !g.test_host && (!!g.hosted_site || isHostedUrl(g.play_url, domain));
+
 function GamesTab({ gameId, open }: { gameId: string | null; open: (id: string | null) => void }) {
   const { t, lang } = useI18n();
+  const hosting = useHosting();
   const reload = useReload();
   const [waiting, setWaiting] = useState<ModGame[] | null>(null);
   const [hidden, setHidden] = useState<ModGame[] | null>(null);
@@ -108,7 +116,9 @@ function GamesTab({ gameId, open }: { gameId: string | null; open: (id: string |
           {g.mod_state === "hidden" && g.mod_reason && <> · {t(`hide.${g.mod_reason}` as Key)}</>}
         </span>
         {g.dev_note && <span className="sub">{t("mod.games.devNote")}: {lang === "de" ? `„${g.dev_note}“` : `“${g.dev_note}”`}</span>}
+        {noFiles(g, hosting?.domain) && <span className="sub">{t("mod.games.noFilesShort")}</span>}
       </div>
+      {g.mod_state === "waiting" && !noFiles(g, hosting?.domain) && <Link to={`/game/${g.slug}`} className="btn">{t("mod.games.play")}</Link>}
       <button type="button" className="btn" onClick={() => open(g.id)}>{t("mod.games.open")}</button>
     </li>
   );
@@ -161,8 +171,7 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
 
   if (g === undefined) return <p className="msg">{t("loading")}</p>;
   if (g === null) return <p className="msg">{t("game.notFound")}</p>;
-  // Uploaded to Toki, but nothing to play yet. Approved now, its first files would go up unseen.
-  const empty = g.mod_state === "waiting" && !g.test_host && (!!g.hosted_site || isHostedUrl(g.play_url, hosting?.domain));
+  const empty = noFiles(g, hosting?.domain);
   const run = async (f: () => Promise<void>, done: string) => {
     setBusy(true);
     setErr("");
