@@ -195,14 +195,22 @@ export async function startUpload(deps: Deps, user: HostUser, b: Record<string, 
     if (recent.length >= perHour) throw new HostingError("rate_limited", 429);
   }
 
-  const kept = await db.select<{ bytes: number; created_by: string | null }>("game_builds", "status=in.(uploading,live,previous,deleting)&select=bytes,created_by");
-  const total = kept.reduce((n, r) => n + Number(r.bytes), 0);
-  if (total + plan.bytes > BUCKET_BYTES) throw new HostingError("storage_full", 507);
   const mb = user.role === "admin" ? null : await limitOf(db, user.id, "storage_mb", ACCOUNT_BYTES / 1024 ** 2);
-  if (mb !== null) {
-    const mine = kept.filter((r) => r.created_by === user.id).reduce((n, r) => n + Number(r.bytes), 0);
-    if (mine + plan.bytes > mb * 1024 ** 2) throw new HostingError("account_full", 507);
+  const noRoom = async (): Promise<"storage_full" | "account_full" | null> => {
+    const kept = await db.select<{ bytes: number; created_by: string | null }>("game_builds", "status=in.(uploading,live,previous,deleting)&select=bytes,created_by");
+    const used = (rows: typeof kept) => rows.reduce((n, r) => n + Number(r.bytes), 0);
+    if (used(kept) + plan.bytes > BUCKET_BYTES) return "storage_full";
+    if (mb !== null && used(kept.filter((r) => r.created_by === user.id)) + plan.bytes > mb * 1024 ** 2) return "account_full";
+    return null;
+  };
+  let full = await noRoom();
+  if (full) {
+    // Versions that are due count until their files are gone, and the clean-up after an upload
+    // never comes when no upload gets in: so it runs now, before the upload is refused.
+    await sweep(deps, 20).catch(() => {});
+    full = await noRoom();
   }
+  if (full) throw new HostingError(full, 507);
 
   const created = !found.game;
   const game = found.game ?? (await createGame(db, user, found.slug, toki, config.domain));

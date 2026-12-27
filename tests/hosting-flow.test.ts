@@ -59,6 +59,35 @@ describe("hosting a game", () => {
     await expect(startUpload(deps, DEV, { game_id: "11111111-1111-4111-8111-111111111111", files: FILES })).rejects.toMatchObject({ code: "account_full" });
   });
 
+  it("deletes versions that are due when an upload doesn't fit, instead of refusing it until the night", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const mb = 1024 ** 2;
+    const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+    const version = (name: string, status: string, startedMin: number, delete_after: string | null) => {
+      tables.game_builds.push({ id: name, game_id: id, site: "snake", created_by: "dev", status, bytes: 119 * mb, files: 1, created_at: ago(startedMin), delete_after });
+      files.set(`b/${name}/index.html`, 119 * mb);
+    };
+    game().hosted_site = "snake";
+    game().max_mb = 150;
+    deps.db.rpc = async <T,>(_fn: string, args: Record<string, unknown>) => (args.p_key === "storage_mb" ? 500 : 30) as T;
+    // Four updates soon after each other: the clean-up after the last one came too early for the first two.
+    version("one", "deleting", 240, ago(220));
+    version("two", "deleting", 230, ago(190));
+    version("three", "previous", 220, new Date(now.getTime() + 30 * 86400_000).toISOString());
+    version("four", "live", 190, null);
+    const next = [{ path: "index.html", size: 119 * mb }];
+    const s = await startUpload(deps, DEV, { game_id: id, files: next });
+    expect(tables.game_builds.map((b) => b.id)).toEqual(["three", "four", s.build_id]);
+    expect([...files.keys()]).toEqual(["b/three/index.html", "b/four/index.html"]);
+
+    // What isn't due stays, and still counts: the upload before is started over, its links still work.
+    tables.game_builds.find((b) => b.id === s.build_id)!.created_at = now.toISOString();
+    const s2 = await startUpload(deps, DEV, { game_id: id, files: next });
+    tables.game_builds.find((b) => b.id === s2.build_id)!.created_at = now.toISOString();
+    await expect(startUpload(deps, DEV, { game_id: id, files: next })).rejects.toMatchObject({ code: "account_full", status: 507 });
+    expect(tables.game_builds.map((b) => b.id)).toEqual(["three", "four", s.build_id, s2.build_id]);
+  });
+
   it("remembers the link a game ran at before, so players' progress comes along", async () => {
     game().play_url = "https://lu.itch.io/snake";
     const s = await startUpload(deps, DEV, { game_id: "11111111-1111-4111-8111-111111111111", files: FILES });
