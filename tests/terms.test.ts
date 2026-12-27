@@ -97,7 +97,7 @@ describe("the privacy policy on the chat with a moderator", () => {
       [legalDe, ["„Mit einem Moderator sprechen“", "Das sehen nur du und die Moderatoren von Toki", "Chats mit einem Moderator: {keep.support|# Tag|# Tage}, nachdem sie geschlossen wurden"]],
     ] as [Record<string, string>, string[]][])
       for (const w of words) expect(t["legal.privacy.body"]).toContain(w);
-    expect(PRIVACY_DATE).toBe("2026-12-26");
+    expect(PRIVACY_DATE).toBe("2026-12-27");
   });
 });
 

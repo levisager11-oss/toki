@@ -170,7 +170,7 @@ describe("what a push says", () => {
 
   it("leads moderators to a support chat, and players to theirs", () => {
     expect(say("support", { event: "message", chat: "c1", from: "mia" }, null)).toMatchObject({ body: "@mia wrote to the moderators", url: "/mod?tab=support&chat=c1" });
-    expect(say("support", { event: "answer", chat: "c1" }, null, "de")).toMatchObject({ body: "Ein Moderator hat dir geantwortet", url: "/contact" });
+    expect(say("support", { event: "answer", chat: "c1" }, null, "de")).toMatchObject({ body: "Ein Moderator hat dir geschrieben", url: "/contact" });
     expect(say("support", { event: "closed", chat: "c1" }, null)).toMatchObject({ body: "A moderator closed your support chat", url: "/contact" });
   });
 

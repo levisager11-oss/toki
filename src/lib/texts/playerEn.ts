@@ -853,7 +853,7 @@ export const playerEn = {
   "contact.deletedLater": "It's deleted {keep.support|# day|# days} after closing.",
   "contact.err.closed": "This chat was closed in the meantime.",
   "notif.support.message": "{who} wrote to the moderators.",
-  "notif.support.answer": "A moderator answered you.",
+  "notif.support.answer": "A moderator wrote to you.",
   "notif.support.closed": "A moderator closed your support chat. You can still read it, or start a new one.",
   "notif.modGame.new": "{who} added the game “{title}”. It waits for a moderator: tap to play it and decide.",
   "notif.modGame.again": "{who} fixed the game “{title}” and asks for another look.",

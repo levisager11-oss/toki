@@ -1,6 +1,6 @@
 // "Talk to a moderator" (/contact), and the moderators' side of it (the Support tab on /mod). Who
 // may read and write what is decided in supabase/migrations/20270121090000_support_chat.sql.
-// Players never learn which moderator answers: the database doesn't tell this page either.
+// Players never learn which moderator writes: the database doesn't tell this page either.
 import { useEffect, useRef } from "react";
 import { supabase } from "./supabase";
 import { limitErrorKey, type LimitErrorKey } from "./limitValues";
@@ -53,6 +53,8 @@ export const closeSupport = (chat: string) => rpc<void>("support_close", { p_cha
 
 export const modSupport = () => rpc<SupportRow[]>("mod_support");
 export const modSupportChat = (chat: string) => rpc<SupportChat>("mod_support_chat", { p_chat: chat });
+/** A moderator writes to a player first: in their open chat, or a new one. */
+export const startSupport = (user: string, body: string) => rpc<SupportChat>("mod_support_start", { p_user: user, p_body: body });
 export const answerSupport = (chat: string, body: string) => rpc<SupportChat>("mod_support_answer", { p_chat: chat, p_body: body });
 
 export function supportErrorKey(e: unknown): LimitErrorKey | "contact.err.closed" | "mod.err.not_allowed" | "error" {
