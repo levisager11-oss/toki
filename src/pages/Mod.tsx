@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useI18n, type Key } from "../lib/i18n";
 import { useAuth } from "../lib/auth";
 import { useTitle } from "../lib/useTitle";
@@ -13,7 +13,7 @@ import { Stars } from "../components/Looks";
 import { formatDuration } from "../lib/analytics";
 import { useHosting } from "../lib/hosting";
 import { refreshBadges } from "../lib/useBadges";
-import { answerSupport, closeSupport, modSupport, modSupportChat, supportErrorKey, useSupportChanges, type SupportChat, type SupportRow } from "../lib/supportChat";
+import { answerSupport, closeSupport, SUPPORT_MAX, startSupport, modSupport, modSupportChat, supportErrorKey, useSupportChanges, type SupportChat, type SupportRow } from "../lib/supportChat";
 import { SupportThread } from "../components/SupportThread";
 import { isHostedUrl, testable } from "../lib/hostingRules";
 import { PageHead, TabPanel, Tabs } from "../components/PageHead";
@@ -80,6 +80,45 @@ function useReload(): number {
 
 const dateText = (d: string, lang: string) => new Date(d).toLocaleString(lang === "de" ? "de-CH" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
+/** "Write a message": opens the support chat with this player, without a warning or a friend request. */
+function WriteTo({ user }: { user: { id: string; username: string } }) {
+  const { t } = useI18n();
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (user.id === profile?.id) return null;
+  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>{t("mod.write")}</button>;
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      const chat = await startSupport(user.id, body.trim());
+      navigate(`/mod?tab=support&chat=${chat.id}`);
+    } catch (x) {
+      setErr(t(supportErrorKey(x)));
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="mod-form" onSubmit={send}>
+      <label>
+        {t("mod.write.to", { name: user.username })}
+        <textarea autoFocus value={body} maxLength={SUPPORT_MAX} rows={4} onChange={(e) => setBody(e.target.value)} />
+      </label>
+      <p className="sub">{t("mod.write.help")}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="actions">
+        <button type="submit" className="btn primary" disabled={busy || !body.trim()}>{t("mod.write.send")}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>{t("mod.write.cancel")}</button>
+      </div>
+    </form>
+  );
+}
+
 // ---------- games ----------
 
 /**
@@ -144,6 +183,8 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
   const [g, setG] = useState<ModGame | null | undefined>(undefined);
   const [reason, setReason] = useState<HideReason>("rules");
   const [note, setNote] = useState("");
+  // Goes with "Let it through" or "Put it back"; `note` is for sending it back, hiding or its age.
+  const [okNote, setOkNote] = useState("");
   const [age, setAge] = useState<number | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -179,6 +220,7 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
     try {
       await f();
       setNote("");
+      setOkNote("");
       setMsg(done);
       modChanged();
     } catch (e) {
@@ -210,13 +252,22 @@ function GameCard({ id, close }: { id: string; close: () => void }) {
       {msg && <p className="check good" role="status">{msg}</p>}
 
       {empty && <p className="check warn">{t("mod.games.noFiles")}</p>}
-      {g.mod_state && (
-        <div className="actions">
-          {g.mod_state === "waiting" && !empty && <Link to={`/game/${g.slug}`} className="btn">{t("mod.games.play")}</Link>}
-          <button type="button" className="btn primary" disabled={busy || empty} onClick={() => run(() => showGame(g.id, note.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"))}>
-            {t(g.mod_state === "waiting" ? "mod.games.approve" : "mod.games.show")}
-          </button>
-        </div>
+      <div className="actions">
+        {g.mod_state === "waiting" && !empty && <Link to={`/game/${g.slug}`} className="btn">{t("mod.games.play")}</Link>}
+        {g.author && g.created_by && <WriteTo key={g.created_by} user={{ id: g.created_by, username: g.author.username }} />}
+      </div>
+      {g.mod_state && !empty && (
+        <form className="mod-form" onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => showGame(g.id, okNote.trim()), t(g.mod_state === "waiting" ? "mod.games.approved" : "mod.games.back"));
+        }}>
+          <h3>{t(g.mod_state === "waiting" ? "mod.games.approve" : "mod.games.show")}</h3>
+          <label>
+            {t("mod.games.okNote")}
+            <textarea value={okNote} maxLength={500} rows={2} onChange={(e) => setOkNote(e.target.value)} placeholder={t("mod.games.okNotePlaceholder")} />
+          </label>
+          <button type="submit" className="btn primary" disabled={busy}>{t(g.mod_state === "waiting" ? "mod.games.approve" : "mod.games.show")}</button>
+        </form>
       )}
 
       <form className="mod-form" onSubmit={hide}>
@@ -541,6 +592,7 @@ function PlayerCard({ id }: { id: string }) {
       </div>
       {p.bio && <blockquote>{p.bio}</blockquote>}
       <p className="sub">{t("mod.players.reports", { open: p.reports.open, upheld: p.reports.upheld, sent: p.reports.sent })}</p>
+      <div className="actions"><WriteTo key={p.id} user={p} /></div>
 
       <ul className="mod-now">
         {current.map((c) => (

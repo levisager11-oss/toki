@@ -854,7 +854,7 @@ export const playerDe: Record<GroupKey["player"], string> = {
   "contact.deletedLater": "Er wird {keep.support|# Tag|# Tage} nach dem Schliessen gelöscht.",
   "contact.err.closed": "Dieser Chat wurde inzwischen geschlossen.",
   "notif.support.message": "{who} hat den Moderatoren geschrieben.",
-  "notif.support.answer": "Ein Moderator hat dir geantwortet.",
+  "notif.support.answer": "Ein Moderator hat dir geschrieben.",
   "notif.support.closed": "Ein Moderator hat deinen Support-Chat geschlossen. Du kannst ihn noch lesen oder einen neuen starten.",
   "notif.modGame.new": "{who} hat das Spiel „{title}“ hinzugefügt. Es wartet auf einen Moderator: Tippe, um es zu spielen und zu entscheiden.",
   "notif.modGame.again": "{who} hat das Spiel „{title}“ verbessert und bittet um einen neuen Blick.",

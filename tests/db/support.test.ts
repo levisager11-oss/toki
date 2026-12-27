@@ -21,6 +21,7 @@ const mine = (who: Who) => rpc<Chat | null>(who, "my_support");
 const close = (who: Who, chat: string) => rpc(who, "support_close", [chat], ["uuid"]);
 const answer = (who: Who, chat: string, body: string) => rpc<Chat>(who, "mod_support_answer", [chat, body], ["uuid", "text"]);
 const open = (who: Who, chat: string) => rpc<Chat>(who, "mod_support_chat", [chat], ["uuid"]);
+const write = (who: Who, user: string, body: string) => rpc<Chat>(who, "mod_support_start", [user, body], ["uuid", "text"]);
 const list = (who: Who) => rpc<{ id: string; waiting: boolean; closed_at: string | null; last: string }[]>(who, "mod_support");
 const count = async (who: Who) => (await rpc<{ support: number }>(who, "mod_counts")).support;
 const notes = (who: User) =>
@@ -157,6 +158,53 @@ describe("the moderators' list", () => {
     const c = await open(admin, answered.id);
     expect(c.user!.username).toBe(a.username);
     expect(c.messages.map((m) => [m.author, m.mod, m.mine])).toEqual([[a.username, false, false], [mod.username, true, false]]);
+  });
+});
+
+describe("a moderator writes first", () => {
+  it("opens a chat the player can answer, without saying who wrote", async () => {
+    const c = await write(mod, player.id, "  Your game lost its files, please upload them again  ");
+    expect(c).toMatchObject({ closed_at: null, user: { username: player.username }, messages: [{ mine: true, mod: true, author: mod.username, body: "Your game lost its files, please upload them again" }] });
+    expect(await notes(player)).toEqual([{ read: false, data: { chat: c.id, event: "answer" } }]);
+    expect(await count(admin)).toBe(0); // nobody waits for a moderator
+    const seen = await mine(player);
+    expect(seen).toMatchObject({ id: c.id, messages: [{ mine: false, mod: true }] });
+    expect(JSON.stringify(seen)).not.toContain(mod.username);
+    expect(JSON.stringify(seen)).not.toContain(mod.id);
+    // The answer comes to the moderator who wrote, in the same chat.
+    expect((await send(player, "Done, thanks!")).id).toBe(c.id);
+    expect(await notes(mod)).toHaveLength(1);
+    expect(await notes(admin)).toHaveLength(0);
+    expect(await count(admin)).toBe(1);
+  });
+
+  it("goes on in the player's open chat, and starts a new one after a closed one", async () => {
+    const c = await send(player, "Hello");
+    expect((await write(admin, player.id, "Hi")).id).toBe(c.id);
+    expect(await count(mod)).toBe(0);
+    await close(player, c.id);
+    const next = await write(admin, player.id, "One more thing");
+    expect(next.id).not.toBe(c.id);
+    expect(next.messages).toHaveLength(1);
+    expect(await t.admin("select id from support_chats where user_id = $1 and closed_at is null", [player.id])).toHaveLength(1);
+  });
+
+  it("reaches players who are muted, suspended or blocked the moderator", async () => {
+    await t.admin("update profiles set banned_until = now() + interval '7 days', suspended_until = now() + interval '7 days' where id = $1", [player.id]);
+    await t.admin("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [player.id, mod.id]);
+    await write(mod, player.id, "Hello");
+    expect(await notes(player)).toHaveLength(1);
+  });
+
+  it("only moderators can, never to themselves, and with a text of 1 to 1000 characters", async () => {
+    const other = await t.user();
+    await expect(write(other, player.id, "Hi")).rejects.toThrow(/not_allowed/);
+    await expect(write(null, player.id, "Hi")).rejects.toThrow(/permission denied|not_allowed/);
+    await expect(write(mod, mod.id, "Hi")).rejects.toThrow(/not_allowed/);
+    await expect(write(mod, "00000000-0000-4000-8000-00000000dead", "Hi")).rejects.toThrow(/not_found/);
+    await expect(write(mod, player.id, "  ")).rejects.toThrow(/bad_message/);
+    await expect(write(mod, player.id, "x".repeat(1001))).rejects.toThrow(/bad_message/);
+    expect(await t.admin("select 1 from support_chats where user_id in ($1, $2)", [player.id, mod.id])).toHaveLength(0);
   });
 });
 
