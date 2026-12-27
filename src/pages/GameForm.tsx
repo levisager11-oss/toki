@@ -338,15 +338,17 @@ export function GameForm() {
       let msg = "";
       try {
         const r = await gitConnect(res.data.id, gitChoice);
-        // needs_build isn't a failure: the game's settings ask whether GitHub Actions should build it.
-        if (!r.ok && r.error !== "needs_build") msg = gitFailed(t, r.error, r.engine);
-        if (r.error === "needs_build" && !orig) {
+        // Not failures: with needs_build, the game's settings ask whether GitHub Actions should build
+        // it; with retry_at, they say when Toki tries again by itself.
+        const settled = r.error === "needs_build" || !!r.retry_at;
+        if (!r.ok && !settled) msg = gitFailed(t, r.error, r.engine);
+        if (settled && !orig) {
           setProgress(null);
           setBusy(false);
           invalidateGames();
           return navigate(`/edit/${row.slug}`, { replace: true });
         }
-        if (r.error === "needs_build" && orig) loadGit(orig.id);
+        if (settled && orig) loadGit(orig.id);
       } catch (e) {
         msg = hostErrorText(t, e, maxGameBytes(orig));
       }

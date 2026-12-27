@@ -55,6 +55,7 @@ const en = {
   gameAi: "News about the AI in your games",
   gameAiAdmin: "Something about the AI in games needs a look",
   devNews: "Toki can do something new for your games. Have a look.",
+  updateFailed: "Toki couldn't update “{title}” from GitHub",
   scoreBeaten: "{who} pushed you out of the top 3 in {title}",
   levelUp: "You reached level {n} and got {tokens} Toki Tokens",
   tradeOffer: "{who} offers you a trade",
@@ -110,6 +111,7 @@ const de: Record<keyof typeof en, string> = {
   gameAi: "Neuigkeiten zur KI in deinen Spielen",
   gameAiAdmin: "Bei der KI in Spielen gibt es etwas zu prüfen",
   devNews: "Toki kann etwas Neues für deine Spiele. Schau es dir an.",
+  updateFailed: "Toki konnte „{title}“ nicht von GitHub aktualisieren",
   scoreBeaten: "{who} hat dich in {title} aus den Top 3 verdrängt",
   levelUp: "Du hast Level {n} erreicht und {tokens} Toki-Tokens bekommen",
   tradeOffer: "{who} bietet dir einen Tausch an",
@@ -209,6 +211,8 @@ export function pushMessage(p: QueuedPush, lang: string): PushMessage {
       return msg(line(d.event === "request" || d.event === "changed" ? "gameAiAdmin" : "gameAi"), "/notifications");
     case "dev_news":
       return msg(line("devNews"), "/notifications");
+    case "update_failed":
+      return msg(line("updateFailed"), slug ? `/edit/${slug}` : "/my-games", `update:${part(d.game)}`);
     case "score_beaten":
       return msg(line("scoreBeaten"), game("#scores"));
     case "level_up":

@@ -245,6 +245,8 @@ export interface GitRow extends GitChoice {
   last_message: string | null;
   error: string | null;
   updated_at: string;
+  /** with status "failed": when Toki tries again by itself (null: it doesn't) */
+  retry_at?: string | null;
   /** "action": GitHub Actions builds the game on every push (the repository holds the source) */
   build?: "none" | "action";
   /** the pull request that adds the build file, or GitHub's page to add it */
@@ -286,6 +288,8 @@ export interface GitResult {
   ok: boolean;
   error?: string;
   play_url?: string;
+  /** It didn't work yet, and Toki tries again by itself, then */
+  retry_at?: string;
   /** The repository holds the source: GitHub Actions builds it from now on */
   building?: BuildSetup;
   /** with error "cant_build": which engine */

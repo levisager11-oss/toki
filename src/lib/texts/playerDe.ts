@@ -856,6 +856,7 @@ export const playerDe: Record<GroupKey["player"], string> = {
   "notif.support.message": "{who} hat den Moderatoren geschrieben.",
   "notif.support.answer": "Ein Moderator hat dir geschrieben.",
   "notif.support.closed": "Ein Moderator hat deinen Support-Chat geschlossen. Du kannst ihn noch lesen oder einen neuen starten.",
+  "notif.updateFailed": "Toki konnte „{title}“ nicht von GitHub aktualisieren, auch nicht nach mehreren Versuchen. Die alte Version ist noch online. Tippe, um den Grund zu sehen.",
   "notif.modGame.new": "{who} hat das Spiel „{title}“ hinzugefügt. Es wartet auf einen Moderator: Tippe, um es zu spielen und zu entscheiden.",
   "notif.modGame.again": "{who} hat das Spiel „{title}“ verbessert und bittet um einen neuen Blick.",
   "notif.holiday.christmas": "Es weihnachtet auf Toki! Spiel „Geschenkeflug“: Deine erste Runde bringt dir 25 Toki-Tokens.",

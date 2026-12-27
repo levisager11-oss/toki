@@ -217,6 +217,11 @@ export function Notifications() {
           to: periodKind(period) === "month" ? `/stats?p=${period}` : `/wrapped/${period}`,
         };
       }
+      case "update_failed": {
+        const g = games?.find((x) => x.id === d.game);
+        const slug = g?.slug ?? d.slug;
+        return { line: t("notif.updateFailed", { title: g?.title ?? d.title ?? "" }), to: slug ? `/edit/${slug}` : "/my-games" };
+      }
       case "mod_game":
         return { line: t(d.again ? "notif.modGame.again" : "notif.modGame.new", { who: `@${d.from}`, title: d.title ?? "" }), to: `/mod?tab=games&game=${d.game}` };
       case "support":

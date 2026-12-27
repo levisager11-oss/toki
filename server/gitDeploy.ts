@@ -1,14 +1,16 @@
 // Games that follow a GitHub repository, like Vercel: on every push to the chosen branch (and
 // when the developer connects it), Toki downloads that commit, takes the chosen folder and puts
 // it live as the game's new version, through the same steps as any upload (server/hosting.ts).
+// When GitHub or Toki's storage doesn't answer, Toki tries again by itself (retryDue).
 // The repository is read with the Toki GitHub App; nothing is built (games that need a build
 // step use the GitHub Action from agents.md instead).
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import type { Db } from "./db.js";
+import { DbError, type Db } from "./db.js";
 import { GitHubError, type GitHubClient, type RepoClient } from "./github.js";
 import { allows } from "./githubAccess.js";
 import { finishUpload, HostingError, startUpload, type Deps, type HostUser } from "./hosting.js";
+import { R2Error } from "./r2.js";
 import { cleanPath, maxGameBytes, readTokiJson } from "../src/lib/hostingRules.js";
 import { isSourcePage } from "./assist/scan.js";
 
@@ -88,17 +90,40 @@ export interface GitRow {
   branch: string;
   folder: string;
   created_by: string | null;
+  /** Only on rows from take_git_retries: which of Toki's own tries this is, and the time its run holds the row with. */
+  tries?: number;
+  retry_at?: string | null;
 }
 
-const short = (e: unknown) => {
+/** The first new try after a failure, still in the same call. */
+export const QUICK_RETRY_MS = 5_000;
+/** The later ones, in minutes, each counted from the failure before: about 1, 5 and 15 minutes after the first. */
+const RETRY_AFTER_MIN = [1, 4, 10];
+/** By then a run is over (a server call lasts 5 minutes at most). If not, it was cut off, and the next try takes over. */
+const RUN_MS = 6 * 60_000;
+const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+/** No connection, no answer in time, or it broke off halfway. */
+const noAnswer = (e: unknown) =>
+  e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || (e instanceof TypeError && /^(fetch failed|terminated)/i.test(e.message)));
+const troubled = (status: number) => status >= 500 || status === 429;
+
+/** Whether the same update may well work a little later: whoever Toki asked had a problem, not the game. */
+function passing(e: unknown): boolean {
+  if (e instanceof GitHubError) return troubled(e.status) || /rate limit/i.test(e.message);
+  if (e instanceof R2Error || e instanceof DbError) return troubled(e.status);
+  return noAnswer(e);
+}
+
+/** `saving`: GitHub's part is done, Toki is putting the files in place. */
+const short = (e: unknown, saving: boolean) => {
   if (e instanceof HostingError) return e.code;
   if (e instanceof GitHubError) {
     if (e.message === "repo_too_big") return "repo_too_big";
-    // GitHub itself had a problem, or didn't answer: trying again later helps.
-    if (e.status >= 500 || e.status === 429 || /rate limit/i.test(e.message)) return "github_error";
-    return `github: ${e.message}`.slice(0, 300);
+    return passing(e) ? "github_error" : `github: ${e.message}`.slice(0, 300);
   }
-  if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return "github_error";
+  if (noAnswer(e)) return saving ? "storage_error" : "github_error";
+  if (passing(e)) return "storage_error";
   return e instanceof Error ? e.message.slice(0, 300) : "error";
 };
 
@@ -149,13 +174,68 @@ export async function openRepo(db: Db, gh: GitHubClient, row: GitRow, ownerId?: 
   throw new HostingError("repo_lost", 404);
 }
 
+export interface DeployResult {
+  ok: boolean;
+  error?: string;
+  play_url?: string;
+  /** When Toki tries again by itself (missing: it doesn't) */
+  retry_at?: string;
+}
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 /**
- * Deploys one commit of a game's repository. Records how it went on the game's game_git row
- * (overwritten each time) and never throws.
+ * Deploys one commit of a game's repository (without one: its branch's newest). Records how it
+ * went on the game's game_git row (overwritten each time) and never throws. When it fails for a
+ * passing reason, it is tried again after a few seconds, and then by retryDue.
  */
-export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, commit?: { sha: string; message: string }, put: typeof fetch = fetch): Promise<{ ok: boolean; error?: string; play_url?: string }> {
+export async function deployCommit(
+  deps: Deps, gh: GitHubClient, row: GitRow, commit?: { sha: string; message: string }, put: typeof fetch = fetch, wait: (ms: number) => Promise<void> = sleep,
+): Promise<DeployResult> {
+  const first = await deployOnce(deps, gh, row, commit, put);
+  if (!first.retry_at || row.tries) return first;
+  await wait(QUICK_RETRY_MS);
+  // Not when a new push (or "Update now") started meanwhile: then the row isn't waiting any more.
+  const retry_at = inMs(RUN_MS);
+  const mine = await deps.db.update("game_git", rowOf(row.game_id, first.retry_at), { retry_at }).catch(() => []);
+  if (!mine?.length) return first;
+  return deployOnce(deps, gh, { ...row, retry_at }, commit, put);
+}
+
+/**
+ * The updates whose time to be tried again has come (the database calls api/github.ts for them,
+ * see 20270123090000_git_retry.sql). Returns how many there were.
+ */
+export async function retryDue(deps: Deps, gh: GitHubClient, put: typeof fetch = fetch): Promise<number> {
+  const rows = await deps.db.rpc<GitRow[]>("take_git_retries", {});
+  await Promise.all(
+    rows.map(async (row) => {
+      if ((row.tries ?? 0) <= RETRY_AFTER_MIN.length) return deployCommit(deps, gh, row, undefined, put);
+      // Even the last try was cut off.
+      const mine = await deps.db.update("game_git", rowOf(row.game_id, row.retry_at), { status: "failed", error: "error", retry_at: null, updated_at: new Date().toISOString() }).catch(() => []);
+      if (mine?.length) await tellDeveloper(deps.db, row.game_id);
+    }),
+  );
+  return rows.length;
+}
+
+/** A game's row; with a time, only while the run or wait that set it still holds the row. */
+const rowOf = (gameId: string, retryAt?: string | null) => `game_id=eq.${gameId}${retryAt ? `&retry_at=eq.${encodeURIComponent(retryAt)}` : ""}`;
+
+/** Toki has given up on an update it had tried again: one notification to the game's developer. */
+const tellDeveloper = (db: Db, gameId: string) => db.rpc("git_update_failed", { p_game: gameId }).catch(() => {});
+
+async function deployOnce(deps: Deps, gh: GitHubClient, row: GitRow, commit: { sha: string; message: string } | undefined, put: typeof fetch): Promise<DeployResult> {
   const { db } = deps;
-  const mark = (patch: Record<string, unknown>) => db.update("game_git", `game_id=eq.${row.game_id}`, { ...patch, updated_at: new Date().toISOString() }).catch(() => {});
+  const tries = row.tries ?? 0;
+  // The newest run holds the row: an older one that is still going changes nothing any more.
+  let held = row.retry_at ?? null;
+  /** False: a newer run has taken over. */
+  const mark = async (patch: Record<string, unknown>): Promise<boolean> => {
+    const rows = await db.update("game_git", rowOf(row.game_id, held), { ...patch, updated_at: new Date().toISOString() }).catch(() => null);
+    return !held || !rows || rows.length > 0;
+  };
+  let saving = false;
   try {
     const { user, maxBytes } = await owner(db, row);
     const repo = await openRepo(db, gh, row, user.id);
@@ -164,7 +244,9 @@ export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, co
       (await repo.head(row.branch).catch((e) => {
         throw e instanceof GitHubError && (e.status === 404 || e.status === 422) ? new HostingError("no_branch") : e;
       }));
-    await mark({ status: "deploying", last_sha: head.sha, last_message: head.message || null, error: null });
+    const until = inMs(RUN_MS);
+    if (!(await mark({ status: "deploying", last_sha: head.sha, last_message: head.message || null, error: null, tries, retry_at: until }))) return { ok: false, error: "error" };
+    held = until;
     const all = readTar(gunzipSync(await repo.tarball(head.sha, Math.max(MAX_TARBALL, maxBytes)), { maxOutputLength: 1024 ** 3 }));
     // toki.json at the top of the repository may name the folder ("folder": "build").
     let folder = row.folder;
@@ -187,6 +269,7 @@ export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, co
     // No page at all, but a project to build (a Godot project, or package.json with "build").
     if (!page && isSource(filesIn(all, ""))) throw new HostingError("needs_build");
 
+    saving = true;
     const start = await startUpload(deps, user, { game_id: row.game_id, toki, files: files.map((f) => ({ path: f.path, size: f.data.length })) });
     const byPath = new Map(files.map((f) => [f.path, f.data]));
     const queue = [...start.uploads];
@@ -197,18 +280,20 @@ export async function deployCommit(deps: Deps, gh: GitHubClient, row: GitRow, co
           for (let attempt = 1; ; attempt++) {
             const res = await put(u.url, { method: "PUT", body: data as BodyInit, signal: AbortSignal.timeout(60_000) }).catch(() => null);
             if (res?.ok) break;
-            if (attempt >= 3) throw new Error(`upload of ${u.path} failed`);
+            if (attempt >= 3) throw new R2Error(`upload of ${u.path} failed`, res?.status ?? 503);
           }
         }
       }),
     );
     const done = await finishUpload(deps, user, { build_id: start.build_id, toki });
-    await mark({ status: "live", error: null });
+    await mark({ status: "live", error: null, tries: 0, retry_at: null });
     return { ok: true, play_url: done.play_url };
   } catch (e) {
-    const error = short(e);
-    await mark({ status: "failed", error });
-    return { ok: false, error };
+    const error = short(e, saving);
+    const retry_at = passing(e) && tries < RETRY_AFTER_MIN.length ? inMs(RETRY_AFTER_MIN[tries] * 60_000) : null;
+    const mine = await mark({ status: "failed", error, tries, retry_at, ...(commit ? { last_sha: commit.sha, last_message: commit.message || null } : {}) });
+    if (mine && tries > 0 && !retry_at) await tellDeveloper(db, row.game_id);
+    return retry_at ? { ok: false, error, retry_at } : { ok: false, error };
   }
 }
 

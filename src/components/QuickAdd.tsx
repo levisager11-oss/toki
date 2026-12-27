@@ -17,7 +17,7 @@ import {
   gitBuild, gitConnect, hostError, scanRepo, scanSample, scanUpload, startAdditions, uploadGame, uploadName, type GitChoice, type HostingStatus, type Proposal, type ScanResult,
 } from "../lib/hosting";
 import { HostedUpload, type Picked } from "./HostedUpload";
-import { BuildAsk, BuildInfo, GitHubFollow, gitFailed } from "./GitHubFollow";
+import { BuildAsk, BuildInfo, GitHubFollow, gitFailed, gitRetrying } from "./GitHubFollow";
 import { PageHead } from "./PageHead";
 
 type Phase = "pick" | "scanning" | "review" | "publishing" | "done";
@@ -210,7 +210,8 @@ export function QuickAdd({ hosting, onManual }: { hosting: HostingStatus; onManu
         if (!r.ok && r.error === "needs_build") {
           setAsk({ repo: git.repo, branch: git.branch });
           waitsForBuild = true;
-        } else if (!r.ok) throw new Error(r.error === "cant_build" ? gitFailed(t, r.error, r.engine) : r.error ?? "error");
+        } else if (r.retry_at) throw new Error(gitRetrying(t, lang, r.error, r.retry_at));
+        else if (!r.ok) throw new Error(r.error === "cant_build" ? gitFailed(t, r.error, r.engine) : r.error ?? "error");
         if (r.building) setBuilding({ ...r.building, repo: git.repo, branch: git.branch });
       }
       set("files", waitsForBuild ? "skip" : "ok");

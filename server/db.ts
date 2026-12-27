@@ -28,7 +28,13 @@ function restDb(auth: Record<string, string>, fetchImpl: typeof fetch) {
     if (init.prefer) headers.prefer = init.prefer;
     const res = await fetchImpl(`${SUPABASE_URL}/rest/v1/${path}`, { ...init, headers });
     const text = await res.text();
-    const body = text ? JSON.parse(text) : null;
+    let body;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch (e) {
+      // The database is down: a web page came back instead.
+      if (res.ok) throw e;
+    }
     if (!res.ok) throw new DbError(body?.message ?? res.statusText, res.status, body?.code);
     return body as T;
   }
