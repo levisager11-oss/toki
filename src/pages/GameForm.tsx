@@ -51,7 +51,7 @@ const rememberStart = (c: AddStartChoice | null) => {
     /* only a convenience */
   }
 };
-import { isOnToki, JOIN_PARAM, maxGameBytes, siteFor, siteUrl } from "../lib/hostingRules";
+import { isHostedUrl, isOnToki, JOIN_PARAM, maxGameBytes, siteFor, siteUrl } from "../lib/hostingRules";
 import { PageHead } from "../components/PageHead";
 
 
@@ -267,6 +267,12 @@ export function GameForm() {
   const fromGit = hosted && effMode === "github";
   const previewCover = cover || coverFor(effectiveSlug || "game", null);
 
+  /** Where the game runs. A link elsewhere starts empty, not with the game's address on Toki. */
+  const pickMode = (m: "upload" | "github" | "link") => {
+    setMode(m);
+    if (m === "link" && isHostedUrl(url.trim(), hosting?.domain)) setUrl("");
+  };
+
   const onTitle = (v: string) => {
     setTitle(v);
     if (!slugEdited) setSlug(slugify(v));
@@ -284,6 +290,8 @@ export function GameForm() {
       // carry players' progress over from there); the server then sets the new one.
       playUrl = orig ? orig.play_url : siteUrl(siteFor(effectiveSlug), hosting!.domain!);
     } else if (!/^https:\/\//i.test(playUrl)) return setErr(t("form.badUrl"));
+    // Toki's own address isn't a link elsewhere: the game's files would go, and nothing be left there.
+    else if (isHostedUrl(playUrl, hosting?.domain)) return setErr(t("form.tokiUrl"));
     const players = Math.round(Number(maxPlayers));
     const row = {
       slug: effectiveSlug,
@@ -458,7 +466,7 @@ export function GameForm() {
               <div className="seg" role="radiogroup" aria-labelledby="where-label">
                 {(["upload", "github", "link"] as const).map((m) => (
                   <label key={m} className={effMode === m ? "on" : ""}>
-                    <input type="radio" name="where" value={m} checked={effMode === m} onChange={() => setMode(m)} />
+                    <input type="radio" name="where" value={m} checked={effMode === m} onChange={() => pickMode(m)} />
                     {t(`host.mode.${m}`)}
                   </label>
                 ))}

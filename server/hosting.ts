@@ -9,7 +9,7 @@ import type { Db } from "./db.js";
 import { decrypt } from "./secrets.js";
 import { r2, r2Configured, UPLOAD_LINK_S, type R2, type R2Config } from "./r2.js";
 import {
-  isHostedUrl, isSmallVersion, KEEP_PREVIOUS_DAYS, maxGameBytes, planFiles, readTokiJson, siteFor, siteUrl, type PlanError, type TokiJson,
+  isHostedUrl, isOnToki, isSmallVersion, KEEP_PREVIOUS_DAYS, maxGameBytes, planFiles, readTokiJson, siteFor, siteUrl, type PlanError, type TokiJson,
 } from "../src/lib/hostingRules.js";
 
 /** All games together stay below Cloudflare's free 10 GB. */
@@ -463,6 +463,24 @@ export async function rollBack(deps: Deps, user: HostUser, b: Record<string, unk
   const playUrl = siteUrl(prev.site, config.domain, prev.entry);
   await db.update("games", `id=eq.${game.id}`, { play_url: playUrl, site_hidden: !!game.mod_state });
   return { play_url: playUrl };
+}
+
+// ---------- away from Toki ----------
+
+/** The game moved to a link elsewhere: its hosted versions are deleted at the next clean-up. */
+export async function unhostGame(deps: Deps, user: HostUser, b: Record<string, unknown>): Promise<{ ok: true }> {
+  const { db, store, config } = deps;
+  if (typeof b.game_id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.game_id)) throw new HostingError("bad_request");
+  const [game] = await db.select<GameRow>("games", `id=eq.${b.game_id}&select=${GAME_COLS}`);
+  if (!game) throw new HostingError("no_game", 404);
+  if (!may(user, game)) throw new HostingError("not_allowed", 403);
+  // Still at its address on Toki: without its files there would be nothing left to play.
+  if (isOnToki({ hosted_site: game.hosted_site, play_url: game.play_url ?? "" }, config.domain)) throw new HostingError("still_on_toki", 409);
+  await db.update("game_builds", `game_id=eq.${game.id}`, { status: "deleting", delete_after: (deps.now?.() ?? new Date()).toISOString() });
+  if (game.hosted_site) await removePointers(store, game.hosted_site);
+  await hideTest(deps, game);
+  await db.remove("game_git", `game_id=eq.${game.id}`);
+  return { ok: true };
 }
 
 // ---------- clean-up ----------

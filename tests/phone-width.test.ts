@@ -18,4 +18,10 @@ describe("page never wider than the screen", () => {
     expect(rule(".app")).toMatch(/overflow-x: clip/);
     expect(rule(".app")).not.toMatch(/overflow(-x)?: hidden/);
   });
+  it("keeps the moderators' cards and forms as wide as the screen, however long a choice or address is", () => {
+    // A grid column is otherwise as wide as its widest content, e.g. a <select>'s longest choice.
+    for (const card of [".mod-card", ".mod-form"]) expect(rule(card)).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
+    expect(rule(".mod-form label")).toMatch(/min-width: 0/);
+    expect(rule(".tag-pick")).toMatch(/min-width: 0/);
+  });
 });

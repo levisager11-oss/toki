@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { supabase } from "../lib/supabase";
@@ -61,6 +61,17 @@ export function HostedUpload({ picked, onPick, gameId, hosted, progress, maxByte
   const [err, setErr] = useState("");
   const [reading, setReading] = useState(false);
   const [over, setOver] = useState(false);
+  // The versions Toki has of this game; null while loading (or when that failed).
+  const [builds, setBuilds] = useState<Build[] | null>(null);
+  const loadBuilds = useCallback(async () => {
+    if (!gameId || !hosted) return;
+    const { data } = await supabase.from("game_builds").select("id,status,version,live_at,delete_after,bytes").eq("game_id", gameId).in("status", ["live", "previous"]).order("created_at", { ascending: false });
+    setBuilds(data as Build[] | null);
+  }, [gameId, hosted]);
+  useEffect(() => {
+    void loadBuilds();
+  }, [loadBuilds]);
+  const noFiles = !!builds && !builds.some((b) => b.status === "live");
 
   const take = async (list: File[]) => {
     setErr("");
@@ -81,7 +92,8 @@ export function HostedUpload({ picked, onPick, gameId, hosted, progress, maxByte
 
   return (
     <div className="host-box">
-      {hosted && !picked && (
+      {hosted && !picked && noFiles && <p className="check warn">{t("host.noFiles")}</p>}
+      {hosted && !picked && !noFiles && (
         <p className="check good">
           {t("host.live")} <a href={hosted} target="_blank" rel="noreferrer">{hosted.replace(/^https:\/\//, "")}</a>
         </p>
@@ -92,7 +104,7 @@ export function HostedUpload({ picked, onPick, gameId, hosted, progress, maxByte
         onDragLeave={() => setOver(false)}
         onDrop={async (e) => { e.preventDefault(); setOver(false); take(await droppedFiles(e)); }}
       >
-        <p>{hosted ? t("host.dropNew") : t("host.drop")}</p>
+        <p>{hosted && !noFiles ? t("host.dropNew") : t("host.drop")}</p>
         <div className="actions">
           <label className="btn file">
             {t("host.pickFile")}
@@ -118,7 +130,7 @@ export function HostedUpload({ picked, onPick, gameId, hosted, progress, maxByte
         </div>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      {gameId && hosted && <Versions gameId={gameId} />}
+      {gameId && hosted && builds && <Versions gameId={gameId} builds={builds} reload={loadBuilds} />}
       <p className="host-more">
         <Link to="/my-games#upload-keys">{t("host.agentLink")}</Link>
       </p>
@@ -136,17 +148,10 @@ interface Build {
 }
 
 /** The live version and the one before it (kept 30 days), with "Roll back". */
-function Versions({ gameId }: { gameId: string }) {
+function Versions({ gameId, builds, reload }: { gameId: string; builds: Build[]; reload: () => Promise<void> }) {
   const { t, lang } = useI18n();
-  const [builds, setBuilds] = useState<Build[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const load = () =>
-    supabase.from("game_builds").select("id,status,version,live_at,delete_after,bytes").eq("game_id", gameId).in("status", ["live", "previous"]).order("created_at", { ascending: false })
-      .then(({ data }) => setBuilds((data ?? []) as Build[]));
-  useEffect(() => {
-    load();
-  }, [gameId]);
   const prev = builds.find((b) => b.status === "previous" && b.delete_after && new Date(b.delete_after) > new Date());
   if (!prev) return null;
   const date = (s: string | null) => (s ? new Date(s).toLocaleDateString(lang === "de" ? "de-CH" : "en-GB") : "");
@@ -156,7 +161,7 @@ function Versions({ gameId }: { gameId: string }) {
     try {
       await rollBackGame(gameId);
       setMsg(t("host.rolledBack"));
-      await load();
+      await reload();
     } catch (e) {
       setMsg(hostErrorText(t, e));
     }
