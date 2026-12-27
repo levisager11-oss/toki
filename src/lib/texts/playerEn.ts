@@ -855,6 +855,7 @@ export const playerEn = {
   "notif.support.message": "{who} wrote to the moderators.",
   "notif.support.answer": "A moderator wrote to you.",
   "notif.support.closed": "A moderator closed your support chat. You can still read it, or start a new one.",
+  "notif.updateFailed": "Toki couldn't update “{title}” from GitHub, even after trying again. The old version is still up. Tap to see why.",
   "notif.modGame.new": "{who} added the game “{title}”. It waits for a moderator: tap to play it and decide.",
   "notif.modGame.again": "{who} fixed the game “{title}” and asks for another look.",
   "notif.holiday.christmas": "It's Christmas on Toki! Play Sleigh drop: your first round gives you 25 Toki Tokens.",

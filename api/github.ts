@@ -1,9 +1,10 @@
 // Developers: connect Toki's GitHub App to their account, and list the repositories it can use.
 // GitHub: push events of the app (games that follow a repository update by themselves).
+// The database: has updates tried again that failed for a passing reason (?action=retry).
 import { waitUntil } from "@vercel/functions";
 import { serviceDb } from "../server/db.js";
 import { githubConfigured, serverEnv } from "../server/env.js";
-import { deployCommit, gamesForPush, validSignature, type PushEvent } from "../server/gitDeploy.js";
+import { deployCommit, gamesForPush, retryDue, validSignature, type PushEvent } from "../server/gitDeploy.js";
 import { github, GitHubError } from "../server/github.js";
 import { allows } from "../server/githubAccess.js";
 import { hostingDeps, r2Config } from "../server/hosting.js";
@@ -80,9 +81,27 @@ async function webhook(request: Request, event: string): Promise<Response> {
   return json({ ok: true, games: hit.rows.length }, 202);
 }
 
+/**
+ * The database calls this when a failed update is due to be tried again
+ * (supabase/migrations/20270123090000_git_retry.sql). It needs no login: it only does what the
+ * database says is due, once, so calling it can't start anything else.
+ */
+async function retry(): Promise<Response> {
+  const base = serverEnv();
+  if (!base.serviceKey) return json({ error: "not_configured" }, 503);
+  const db = serviceDb(base.serviceKey);
+  const { env } = await withSecrets(db, base);
+  const { config } = await r2Config(db, base.serviceKey);
+  if (!config || !githubConfigured(env.github)) return json({ error: "not_configured" }, 503);
+  // Answers at once; the updates go on after (the database doesn't wait for them).
+  waitUntil(retryDue(hostingDeps(db, config), github(env.github)).catch(() => 0));
+  return json({ ok: true }, 202);
+}
+
 export async function POST(request: Request) {
   const event = request.headers.get("x-github-event");
   if (event) return webhook(request, event);
+  if (new URL(request.url).searchParams.get("action") === "retry") return retry();
   const ctx = await context(request, ["admin", "creator"]);
   if (ctx instanceof Response) return ctx;
   if (!githubConfigured(ctx.env.github)) return json({ error: "not_configured" }, 503);

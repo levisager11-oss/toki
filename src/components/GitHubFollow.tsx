@@ -20,6 +20,19 @@ export function gitFailed(t: ReturnType<typeof useI18n>["t"], error: string | un
   return code === "error" ? t("git.failed", { error: error ?? "" }) : t(`host.err.${code}`, { mb: "100 MB" });
 }
 
+/**
+ * An update that didn't work yet and that Toki tries again by itself: why, and when. The database
+ * looks once a minute, so it starts with the next full minute.
+ */
+export function gitRetrying(t: ReturnType<typeof useI18n>["t"], lang: string, error: string | null | undefined, retryAt: string): string {
+  const time = new Date(Math.ceil(Date.parse(retryAt) / 60_000) * 60_000).toLocaleTimeString(lang === "de" ? "de-CH" : "en", { hour: "2-digit", minute: "2-digit" });
+  return t(gitErrorCode(error) === "github_error" ? "git.retry.github" : "git.retry.toki", { time });
+}
+
+/** While an update runs, the page looks again this often; after a planned try, this much later. */
+const RUNNING_MS = 10_000;
+const AFTER_RETRY_MS = 30_000;
+
 /** How often the build panel asks GitHub while something is happening, and for how long at most. */
 const POLL_MS = 10_000;
 const POLL_FOR_MS = 15 * 60_000;
@@ -276,6 +289,22 @@ export function GitHubFollow({ gameId, row, choice, onChoice, onChanged }: {
 
   const connectGitHub = () => window.location.assign(githubConnectLink(info!, window.location.pathname));
 
+  // Toki tries a failed update again by itself: how that went shows here without a reload. Not
+  // while another repository is being picked (a fresh row closes that part).
+  const retryAt = row && row.build !== "action" ? row.retry_at : null;
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
+  useEffect(() => {
+    if (!retryAt || editing || busy) return;
+    const look = () => { if (!document.hidden) changed.current(); };
+    const id = window.setInterval(look, row?.status === "failed" ? Math.max(0, Date.parse(retryAt) - Date.now()) + AFTER_RETRY_MS : RUNNING_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [row, retryAt, editing, busy]);
+
   const run = async (what: "deploy" | "stop" | "build") => {
     if (!gameId) return;
     setBusy(true);
@@ -283,7 +312,8 @@ export function GitHubFollow({ gameId, row, choice, onChoice, onChanged }: {
     try {
       if (what === "deploy" || what === "build") {
         const r: GitResult = what === "build" ? await gitBuild(gameId) : await gitDeploy(gameId);
-        if (!r.ok) setErr(gitFailed(t, r.error, r.engine));
+        // The box above says when Toki tries again.
+        if (!r.ok && !r.retry_at) setErr(gitFailed(t, r.error, r.engine));
       } else await gitDisconnect(gameId);
     } catch (e) {
       setErr(t(`host.err.${hostError(e)}`, { mb: "100 MB" }));
@@ -310,7 +340,8 @@ export function GitHubFollow({ gameId, row, choice, onChoice, onChanged }: {
             </p>
           )}
           {/* The build panel below says why a build failed, and asks about building. */}
-          {row.status === "failed" && row.error && row.error !== "needs_build" && !(row.build === "action" && /^(build|pr_refused): /.test(row.error)) && (
+          {row.status === "failed" && retryAt && <p className="sub">{gitRetrying(t, lang, row.error, retryAt)}</p>}
+          {row.status === "failed" && !retryAt && row.error && row.error !== "needs_build" && !(row.build === "action" && /^(build|pr_refused): /.test(row.error)) && (
             <p className="sub">{t("git.error", { error: hostError(gitErrorCode(row.error)) === "error" ? row.error : t(`host.err.${hostError(gitErrorCode(row.error))}`, { mb: "100 MB" }) })}</p>
           )}
           {row.status === "failed" && gitErrorCode(row.error) === "repo_lost" && info?.installUrl && (

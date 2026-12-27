@@ -447,6 +447,8 @@ export const devEn = {
   "git.status.live": "Live from",
   "git.status.failed": "The last update failed:",
   "git.error": "Why: {error}",
+  "git.retry.github": "GitHub didn't answer as expected. Toki tries again by itself at {time}.",
+  "git.retry.toki": "Toki couldn't save the new version. It tries again by itself at {time}.",
   "git.failed": "The update from GitHub failed: {error}",
   "git.deployNow": "Update now",
   "git.deploying": "Updating from GitHub…",

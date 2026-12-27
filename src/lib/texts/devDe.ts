@@ -449,6 +449,8 @@ export const devDe: Record<GroupKey["dev"], string> = {
   "git.status.live": "Live von",
   "git.status.failed": "Das letzte Update ist fehlgeschlagen:",
   "git.error": "Grund: {error}",
+  "git.retry.github": "GitHub hat nicht wie erwartet geantwortet. Toki versucht es um {time} von selbst nochmal.",
+  "git.retry.toki": "Toki konnte die neue Version nicht speichern. Es versucht es um {time} von selbst nochmal.",
   "git.failed": "Das Update von GitHub ist fehlgeschlagen: {error}",
   "git.deployNow": "Jetzt aktualisieren",
   "git.deploying": "Wird von GitHub aktualisiert…",

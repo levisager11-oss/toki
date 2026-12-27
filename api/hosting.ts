@@ -369,7 +369,7 @@ async function git(w: Who, b: Record<string, unknown>, origin: string): Promise<
     await w.db.insert(
       "game_git?on_conflict=game_id",
       // repo_id: which repository uploads from GitHub Actions must come from is learned anew (server/actionsAuth.ts).
-      { ...row, status: "waiting", error: null, build: "none", build_pr: null, repo_id: null, updated_at: new Date().toISOString() },
+      { ...row, status: "waiting", error: null, build: "none", build_pr: null, repo_id: null, tries: 0, retry_at: null, updated_at: new Date().toISOString() },
       "resolution=merge-duplicates,return=minimal",
     );
   } else if (b.action === "git_deploy") {
@@ -393,7 +393,8 @@ async function git(w: Who, b: Record<string, unknown>, origin: string): Promise<
     if ("cannot" in can) return json({ ok: false, error: "cant_build", engine: can.cannot }, 422);
     return json({ ok: false, error: "needs_build" });
   }
-  return json(out, out.ok ? 200 : 422);
+  // retry_at: it didn't work yet, and Toki tries again by itself. Not an error to act on.
+  return json(out, out.ok ? 200 : out.retry_at ? 202 : 422);
 }
 
 /** For an app made before Toki listened to pushes: the secret set on GitHub for its webhook. */
