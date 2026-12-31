@@ -1,10 +1,11 @@
 // "Happy New Year!" at midnight on the player's own clock, over whatever page is open: fireworks all
 // over the screen, or just a line where they would be in the way (src/lib/newYear.ts decides).
+// Before the fireworks, the last ten seconds of the year count down in big numbers.
 // Whoever wasn't there gets a shorter one the first time they open Toki on January 1.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/i18n";
-import { greetedYear, greetingStyle, newYearGreeting, setGreeted, showShots } from "../lib/newYear";
-import { msUntilMidnight, now, useSeasonLook } from "../lib/season";
+import { greetedYear, greetingStyle, lastSeconds, newYearGreeting, setGreeted, showShots, untilNextLook } from "../lib/newYear";
+import { now, useSeasonLook } from "../lib/season";
 import { keepOnTop } from "../lib/topLayer";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { drawShow } from "../pixel/newYear";
@@ -19,9 +20,15 @@ export default function NewYearMoment({ gamePage }: { gamePage: boolean }) {
   const look = useSeasonLook();
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   // Decided when it starts, so going to another page doesn't change it halfway.
-  const [greeting, setGreeting] = useState<{ year: number; seconds: number; style: "sky" | "line" } | null>(null);
+  const [greeting, setGreeting] = useState<{ year: number; seconds: number; style: "sky" | "line"; counted: boolean } | null>(null);
+  const [left, setLeft] = useState<number | null>(null);
+  // Whoever closes the big numbers is busy: midnight is only a line for them.
+  const [closed, setClosed] = useState(false);
   const style = useRef<"sky" | "line">("line");
-  style.current = greetingStyle({ gamePage, look: !!look, still });
+  style.current = closed ? "line" : greetingStyle({ gamePage, look: !!look, still });
+  const counting = left !== null && style.current === "sky";
+  const counted = useRef(false);
+  counted.current = counting;
 
   useEffect(() => {
     const before = now().getMonth() === 11;
@@ -29,14 +36,14 @@ export default function NewYearMoment({ gamePage }: { gamePage: boolean }) {
     const check = () => {
       clearTimeout(timer);
       const d = now();
-      // Looks again at midnight, or in a while: a device that slept wakes up too late.
-      if (d.getMonth() === 11) timer = setTimeout(check, Math.min(msUntilMidnight(d) + 10, 60_000));
+      if (d.getMonth() === 11) timer = setTimeout(check, untilNextLook(d));
+      setLeft(lastSeconds(d));
       if (document.hidden) return; // it comes when the player is back
       const there = before && d.getHours() === 0 && d.getMinutes() === 0;
       const kind = newYearGreeting(d, greetedYear(), there);
       if (!kind) return;
       setGreeted(d.getFullYear());
-      setGreeting({ year: d.getFullYear(), seconds: SECONDS[kind], style: style.current });
+      setGreeting({ year: d.getFullYear(), seconds: SECONDS[kind], style: style.current, counted: counted.current });
     };
     check();
     document.addEventListener("visibilitychange", check);
@@ -58,11 +65,28 @@ export default function NewYearMoment({ gamePage }: { gamePage: boolean }) {
     };
   }, [greeting]);
 
+  useEffect(() => {
+    if (!counting) return;
+    const close = () => setClosed(true);
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [counting]);
+
+  if (counting)
+    return (
+      <div className="new-year counting" onClick={() => setClosed(true)}>
+        <Show seconds={0} />
+        <p role="timer">
+          <span>{t("season.newYearIn")}</span>
+          <b key={left}>{left}</b>
+        </p>
+      </div>
+    );
   if (!greeting) return null;
   const text = t("season.happyNewYear", { year: greeting.year });
   if (greeting.style === "line") return <Line text={text} />;
   return (
-    <div className="new-year" role="status" onClick={() => setGreeting(null)} style={{ animationDuration: `${greeting.seconds}s` }}>
+    <div className={`new-year ${greeting.counted ? "counted" : ""}`} role="status" onClick={() => setGreeting(null)} style={{ animationDuration: `${greeting.seconds}s` }}>
       <Show seconds={greeting.seconds} />
       <p>{text}</p>
     </div>
@@ -76,6 +100,7 @@ function Line({ text }: { text: string }) {
   return <p ref={ref} className="new-year-line" role="status">{text}</p>;
 }
 
+/** The fireworks, over a city at night. With no seconds only the city. */
 function Show({ seconds }: { seconds: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

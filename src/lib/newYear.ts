@@ -11,6 +11,22 @@ export function countdown(ms: number): string {
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
 
+const BIG = 10;
+const untilNewYear = (d: Date) => new Date(d.getFullYear() + 1, 0, 1).getTime() - d.getTime();
+
+/** The last seconds of the year, shown big all over the screen: 10 to 1. */
+export function lastSeconds(d: Date): number | null {
+  const s = Math.ceil(untilNewYear(d) / 1000);
+  return s <= BIG ? s : null;
+}
+
+/** How long until the clock has to be looked at again (ms): right after each of the last seconds, and
+    before that at least once a minute, because a device that slept wakes up too late. */
+export function untilNextLook(d: Date): number {
+  const ms = untilNewYear(d);
+  return ms > BIG * 1000 ? Math.min(ms - BIG * 1000 + 10, 60_000) : (ms % 1000) + 10;
+}
+
 /**
  * The full greeting for whoever has Toki open at midnight (`crossed`), a short one for the first
  * visit on January 1. `seen` is the year this device was last greeted for ("?": it can't remember).
