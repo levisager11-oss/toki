@@ -3,6 +3,15 @@
 .new-year canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 .new-year p { position: relative; margin: 0; font-family: var(--f-px); font-size: clamp(32px, 8vw, 84px); line-height: 1.15; text-align: center; color: #ffd23f; text-shadow: 4px 4px 0 #07071c, -2px -2px 0 #07071c, 2px -2px 0 #07071c, -2px 2px 0 #07071c; }
 @keyframes new-year { 0% { opacity: 0; } 4% { opacity: 1; } 92% { opacity: 1; } 100% { opacity: 0; } }
+/* The last ten seconds: the city is already there, and the fireworks go on from it without fading in. */
+.new-year.counting { animation: new-year-in .6s linear both; }
+.new-year.counted { animation-name: new-year-out; }
+@keyframes new-year-in { from { opacity: 0; } }
+@keyframes new-year-out { 92% { opacity: 1; } 100% { opacity: 0; } }
+.new-year.counting p { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.new-year.counting span { font-size: clamp(20px, 4vw, 40px); }
+.new-year.counting b { font-weight: 400; font-size: min(44vw, 52vh, 420px); line-height: .72; animation: new-year-tick .3s steps(4); }
+@keyframes new-year-tick { from { transform: scale(1.35); } }
 /* Next to a game, or over one in fullscreen: it takes no tap away from it. It is a popover (src/lib/topLayer.ts):
    top, right, height and overflow undo the browser's own popover look. */
 .new-year-line { position: fixed; z-index: 60; inset: auto auto calc(24px + var(--tabbar-h, 0px)) 50%; height: auto; overflow: visible; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 12px 16px; font-weight: 700; color: #ffd23f; background: #131340; border: 2px solid #ffd23f; box-shadow: 4px 4px 0 rgb(0 0 0 / .4); pointer-events: none; }

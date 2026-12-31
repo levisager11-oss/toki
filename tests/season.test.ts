@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lastSeasonYear, lookOn, msUntilMidnight, seasonAt, setLook } from "../src/lib/season";
-import { countdown, greetedYear, greetingStyle, newYearGreeting, setGreeted, showShots } from "../src/lib/newYear";
+import { countdown, greetedYear, greetingStyle, lastSeconds, newYearGreeting, setGreeted, showShots, untilNextLook } from "../src/lib/newYear";
 
 // Always the device's own clock: these are local times.
 const at = (y: number, m: number, d: number, h = 12, min = 0, s = 0) => new Date(y, m - 1, d, h, min, s);
@@ -60,6 +60,34 @@ describe("New Year's Eve", () => {
     expect(countdown(8_001)).toBe("0:09");
     expect(countdown(0)).toBe("0:00");
     expect(countdown(-5)).toBe("0:00");
+  });
+
+  it("shows the last ten seconds of the year big, from 10 to 1", () => {
+    expect(lastSeconds(at(2026, 12, 31, 23, 59, 49))).toBeNull();
+    expect(lastSeconds(at(2026, 12, 31, 23, 59, 50))).toBe(10);
+    expect(lastSeconds(at(2026, 12, 31, 23, 59, 55))).toBe(5);
+    expect(lastSeconds(new Date(2026, 11, 31, 23, 59, 59, 999))).toBe(1);
+    expect(lastSeconds(at(2027, 1, 1, 0, 0, 0))).toBeNull();
+    // Only that midnight, not the others of the season.
+    expect(lastSeconds(at(2026, 12, 30, 23, 59, 55))).toBeNull();
+  });
+
+  it("looks at the clock often enough to show every one of them, and midnight on time", () => {
+    for (const start of [at(2026, 12, 31, 23, 57, 13), new Date(2026, 11, 31, 23, 59, 49, 995), new Date(2026, 11, 31, 23, 59, 50, 3)]) {
+      const seen: (number | null)[] = [];
+      let t = start.getTime();
+      let looks = 0;
+      for (; new Date(t).getMonth() === 11; t += untilNextLook(new Date(t))) {
+        const s = lastSeconds(new Date(t));
+        if (s !== null && s !== seen[seen.length - 1]) seen.push(s);
+        looks++;
+      }
+      expect(seen).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+      expect(t - at(2027, 1, 1, 0, 0, 0).getTime()).toBeLessThan(50);
+      expect(looks).toBeLessThan(20);
+    }
+    // A device that slept wakes up too late for a long timer.
+    expect(untilNextLook(at(2026, 12, 26, 12))).toBeLessThanOrEqual(60_000);
   });
 
   it("fills the screen, except where that would be in the way", () => {
