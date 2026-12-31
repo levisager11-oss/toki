@@ -1,10 +1,11 @@
 // "Happy New Year!" at midnight on the player's own clock, over whatever page is open: fireworks all
 // over the screen, or just a line where they would be in the way (src/lib/newYear.ts decides).
 // Whoever wasn't there gets a shorter one the first time they open Toki on January 1.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import { greetedYear, greetingStyle, newYearGreeting, setGreeted, showShots } from "../lib/newYear";
 import { msUntilMidnight, now, useSeasonLook } from "../lib/season";
+import { keepOnTop } from "../lib/topLayer";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { drawShow } from "../pixel/newYear";
 import "./NewYearMoment.css";
@@ -59,13 +60,20 @@ export default function NewYearMoment({ gamePage }: { gamePage: boolean }) {
 
   if (!greeting) return null;
   const text = t("season.happyNewYear", { year: greeting.year });
-  if (greeting.style === "line") return <p className="new-year-line" role="status">{text}</p>;
+  if (greeting.style === "line") return <Line text={text} />;
   return (
     <div className="new-year" role="status" onClick={() => setGreeting(null)} style={{ animationDuration: `${greeting.seconds}s` }}>
       <Show seconds={greeting.seconds} />
       <p>{text}</p>
     </div>
   );
+}
+
+/** Also over a game in fullscreen. */
+function Line({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => (ref.current ? keepOnTop(ref.current) : undefined), []);
+  return <p ref={ref} className="new-year-line" role="status">{text}</p>;
 }
 
 function Show({ seconds }: { seconds: number }) {
